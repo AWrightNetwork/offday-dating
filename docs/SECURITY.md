@@ -24,7 +24,7 @@ Audit findings (2026-11-29 audit of the Claude artifact prototype) and their sta
 4. Run `npm run test:db` before every merge (CI does this).
 
 ## Open items
-- Email notifications and Supabase custom SMTP (the built-in email sender is rate-limited and not for production).
+- Custom SMTP done (Resend, domain-scoped key). Email notifications for matches/messages still to build.
 - Rate limiting on likes and messages (Supabase/Vercel free tiers have basic limits only).
 - Supabase advisors to be run after the migration is applied.
 - Legal review of privacy policy and terms.
