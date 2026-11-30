@@ -231,3 +231,30 @@ nav.side { display: none; }
 .prow select { flex: 1 1 120px; height: 40px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; font-size: 14px; font-weight: 600; padding: 0 8px; }
 .prow select.dt { flex: 0 0 86px; }
 .prow .replaces { flex-basis: 100%; color: var(--mute); font-size: 12px; padding-left: 30px; }
+
+/* ---------- Sign-in: stacked on phones, split screen on desktop ---------- */
+.auth { min-height: 100vh; background: var(--bg); max-width: 480px; margin: 0 auto; }
+.auth .hero { margin: 0; padding: 40px 22px 28px; position: relative; overflow: hidden; }
+.auth .hero .brandbar { margin-bottom: 0; }
+.auth .hero-mark { display: none; }
+.auth-form { padding: 22px 18px 40px; }
+.auth-form h2 { margin-top: 0; }
+@media (min-width: 960px) {
+  .auth { max-width: none; margin: 0; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  .auth .hero { border-radius: 0; padding: 48px 64px; display: flex; flex-direction: column; min-height: 100vh; box-sizing: border-box; }
+  .auth .hero .brand img { height: 40px; }
+  .auth .hero-copy { margin-top: auto; margin-bottom: auto; max-width: 560px; position: relative; z-index: 1; }
+  .auth .hero h1 { font-size: clamp(44px, 4.6vw, 68px); line-height: 1.02; letter-spacing: -.04em; }
+  .auth .hero p { font-size: 20px; margin-top: 18px; }
+  .auth .hero .pills { margin-top: 28px; }
+  .auth .hero .pills span { font-size: 15px; padding: 9px 16px; }
+  .auth .hero-mark { display: block; position: absolute; right: -110px; bottom: -90px; width: 360px; opacity: .12; }
+  .auth .hero-mark svg { width: 100%; height: auto; display: block; }
+  .auth .hero-mark .pinmark path:first-child { fill: #fff; stroke: #fff; }
+  .auth .hero-mark .pin-level { fill: #fff; }
+  .auth .hero-mark .pin-heart { fill: #2944e6; }
+  .auth-form { display: grid; place-items: center; padding: 48px; }
+  .auth-box { width: 100%; max-width: 420px; }
+  .auth-box h2 { font-size: 30px; letter-spacing: -.03em; }
+  .auth .foot { text-align: left; }
+}
