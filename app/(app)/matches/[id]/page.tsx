@@ -8,6 +8,7 @@ import { IconBack, IconSend } from '@/components/icons';
 import { fmtDate, type Shared, type Card } from '@/lib/format';
 import PlanCard from '@/components/PlanCard';
 import PlanSheet from '@/components/PlanSheet';
+import ActionMenu from '@/components/ActionMenu';
 import { type Plan, shareText } from '@/lib/plans';
 
 type Msg = { id: number; sender_id: string; body: string; created_at: string };
@@ -25,6 +26,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [shared, setShared] = useState<Shared[]>([]);
   const [planOpen, setPlanOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const loadPlans = useCallback(() => {
     createClient().from('plans').select('*, city:cities(name, region, country)').eq('match_id', id).order('created_at')
       .then(({ data }) => setPlans((data ?? []) as unknown as Plan[]));
@@ -98,6 +100,9 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
           <Avatar name={other.first_name} url={other.photo_path ? urls[other.photo_path] : undefined} size={40} />
           <span><b>{other.first_name}</b><small>{other.next_shared ? `Same city · ${fmtDate(other.next_shared)}` : 'Matched'}</small></span>
         </Link>
+        <button className="more" aria-label={`Options for ${other.first_name}`} onClick={() => setMenuOpen(true)}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
+        </button>
       </div>
       <div className="msgs" style={{ paddingBottom: 150 }}>
         {more && <button className="btn small ghost" style={{ alignSelf: 'center' }} onClick={loadEarlier}>Load earlier messages</button>}
@@ -119,6 +124,8 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
         <button aria-label="Send"><IconSend /></button>
       </form>
       </div>
+      <ActionMenu open={menuOpen} onClose={() => setMenuOpen(false)} name={other.first_name} otherId={other.other_id} matchId={id}
+        onShareDate={nextPlan ? shareNext : undefined} />
       <PlanSheet open={planOpen} onClose={() => setPlanOpen(false)} matchId={id} name={other.first_name} shared={shared} onSent={loadPlans} />
     </>
   );

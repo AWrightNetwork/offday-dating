@@ -1,8 +1,11 @@
 'use client';
+/* eslint-disable @next/next/no-img-element */
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import Avatar from '@/components/Avatar';
+import SwipeRow from '@/components/SwipeRow';
+import ActionMenu from '@/components/ActionMenu';
 import { usePhotoUrls } from '@/components/usePhotoUrls';
 import { fmtDate } from '@/lib/format';
 
@@ -11,28 +14,73 @@ type M = { match_id: string; other_id: string; first_name: string; photo_path: s
 
 export default function Matches() {
   const [rows, setRows] = useState<M[] | null>(null);
-  useEffect(() => { createClient().rpc('my_matches').then(({ data }) => setRows((data ?? []) as M[])); }, []);
+  const [muted, setMuted] = useState<Set<string>>(new Set());
+  const [menu, setMenu] = useState<{ row: M; start: 'menu' | 'report' | 'confirm-unmatch' } | null>(null);
+  const load = useCallback(() => {
+    const sb = createClient();
+    sb.rpc('my_matches').then(({ data }) => setRows((data ?? []) as M[]));
+    sb.from('match_mutes').select('match_id').then(({ data }) => setMuted(new Set((data ?? []).map((d) => d.match_id as string))));
+  }, []);
+  useEffect(load, [load]);
   const urls = usePhotoUrls((rows ?? []).map((r) => r.photo_path));
+
+  async function toggleMute(r: M) {
+    const sb = createClient();
+    if (muted.has(r.match_id)) await sb.from('match_mutes').delete().eq('match_id', r.match_id);
+    else await sb.from('match_mutes').insert({ match_id: r.match_id });
+    load();
+  }
+  async function markRead(r: M) {
+    await createClient().rpc('mark_match_read', { target_match: r.match_id });
+    setRows((list) => (list ?? []).map((x) => (x.match_id === r.match_id ? { ...x, unread: false } : x)));
+  }
+
+  const fresh = (rows ?? []).filter((r) => !r.last_body);
+  const convos = (rows ?? []).filter((r) => r.last_body);
   return (
     <>
-      <h1>Matches</h1>
-      <p className="sub">Mutual likes. Plan the off day.</p>
+      <h1>Messages</h1>
       {rows === null ? <p className="meta">Loading…</p> : rows.length === 0 ? (
         <div className="empty"><b>No matches yet</b>When you and someone both like each other, they show up here.</div>
       ) : (
-        <div className="list">
-          {rows.map((r) => (
-            <Link key={r.match_id} className="item" href={`/matches/${r.match_id}`}>
-              <Avatar name={r.first_name} url={r.photo_path ? urls[r.photo_path] : undefined} />
-              <span style={{ flex: 1 }}>
-                <b>{r.first_name}</b>
-                <small>{r.last_body ? `${r.last_from_me ? 'You: ' : ''}${r.last_body.slice(0, 60)}` : r.next_shared ? `Same city · ${fmtDate(r.next_shared)}` : 'Say hi'}</small>
-              </span>
-              {r.unread && <span className="dot" aria-label="Unread" />}
-            </Link>
-          ))}
-        </div>
+        <>
+          {fresh.length > 0 && (
+            <>
+              <div className="section-label">NEW MATCHES</div>
+              <div className="newmatches">
+                {fresh.map((r) => (
+                  <Link key={r.match_id} href={`/matches/${r.match_id}`}>
+                    <span className="ring">{r.photo_path && urls[r.photo_path] ? <img src={urls[r.photo_path]} alt="" /> : r.first_name.charAt(0)}</span>
+                    <b>{r.first_name}</b><small>{r.next_shared ? fmtDate(r.next_shared) : 'Say hi'}</small>
+                  </Link>
+                ))}
+              </div>
+            </>
+          )}
+          {convos.length > 0 && <div className="section-label">CONVERSATIONS</div>}
+          <div className="list">
+            {convos.map((r) => (
+              <SwipeRow key={r.match_id} href={`/matches/${r.match_id}`} muted={muted.has(r.match_id)}
+                onMute={() => toggleMute(r)} onRead={() => markRead(r)}
+                onUnmatch={() => setMenu({ row: r, start: 'confirm-unmatch' })} onReport={() => setMenu({ row: r, start: 'report' })}
+                onMenu={() => setMenu({ row: r, start: 'menu' })}>
+                <Avatar name={r.first_name} url={r.photo_path ? urls[r.photo_path] : undefined} />
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <b>{r.first_name}{muted.has(r.match_id) && <span className="meta" style={{ fontSize: 12 }}> · muted</span>}</b>
+                  <small style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: r.unread ? 700 : 500, color: r.unread ? 'var(--ink)' : undefined }}>
+                    {`${r.last_from_me ? 'You: ' : ''}${r.last_body}`}
+                  </small>
+                  {r.next_shared && <small style={{ color: 'var(--blue-ink)', fontWeight: 700 }}>Same city · {fmtDate(r.next_shared)}</small>}
+                </span>
+                {r.unread && <span className="dot" aria-label="Unread" />}
+              </SwipeRow>
+            ))}
+          </div>
+          {convos.length > 0 && <p className="meta" style={{ textAlign: 'center', marginTop: 14 }}>Swipe a conversation left for options, right to mark it read.</p>}
+        </>
       )}
+      {menu && <ActionMenu open onClose={() => { setMenu(null); load(); }} name={menu.row.first_name} otherId={menu.row.other_id}
+        matchId={menu.row.match_id} startWith={menu.start} />}
     </>
   );
 }

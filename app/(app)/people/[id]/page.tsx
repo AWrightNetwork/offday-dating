@@ -3,10 +3,10 @@ import { NO_BACKGROUND_CHECKS } from '@/lib/legal';
 import Link from 'next/link';
 import { use, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import ProfileCard from '@/components/ProfileCard';
+import ProfileView from '@/components/ProfileView';
 import MatchScreen from '@/components/MatchScreen';
-import SafetyActions from '@/components/SafetyActions';
-import { IconX, IconCheck, IconBack } from '@/components/icons';
+import ActionMenu from '@/components/ActionMenu';
+import { IconX, IconBack } from '@/components/icons';
 import type { Card } from '@/lib/format';
 
 export default function Person({ params }: { params: Promise<{ id: string }> }) {
@@ -14,6 +14,7 @@ export default function Person({ params }: { params: Promise<{ id: string }> }) 
   const [card, setCard] = useState<Card | null | undefined>(undefined);
   const [liked, setLiked] = useState(false);
   const [match, setMatch] = useState<string | null>(null);
+  const [menu, setMenu] = useState(false);
   useEffect(() => {
     const sb = createClient();
     sb.rpc('get_profile_card', { target: id }).then(({ data }) => setCard(((data ?? []) as Card[])[0] ?? null));
@@ -28,17 +29,25 @@ export default function Person({ params }: { params: Promise<{ id: string }> }) 
   if (card === null) return <div className="empty"><b>Profile not available</b>This person isn&apos;t visible to you right now.</div>;
   return (
     <>
-      <div className="top"><button className="back" aria-label="Back" onClick={() => history.back()}><IconBack /></button></div>
-      <ProfileCard card={card}>
-        {card.match_id ? <Link className="btn" style={{ marginTop: 16 }} href={`/matches/${card.match_id}`}>Message {card.first_name}</Link>
-          : liked ? <p className="meta" style={{ marginTop: 14 }}>You liked {card.first_name}. If they like you back, you&apos;ll match.</p>
-          : <div className="actions">
+      <div className="profile-top">
+        <button className="back" aria-label="Back" onClick={() => history.back()}><IconBack /></button>
+        <button className="more" aria-label={`Options for ${card.first_name}`} onClick={() => setMenu(true)}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
+        </button>
+      </div>
+      <ProfileView card={card} />
+      <p className="disclosure small" style={{ marginBottom: 120 }}>{NO_BACKGROUND_CHECKS} <Link href="/safety">Safety tips</Link></p>
+      <div className="profile-bar">
+        {card.match_id ? <Link className="btn" href={`/matches/${card.match_id}`}>Message {card.first_name}</Link>
+          : liked ? <p className="meta" style={{ margin: 0, textAlign: 'center' }}>You liked {card.first_name}. If they like you back, you&apos;ll match.</p>
+          : <div className="actions" style={{ margin: 0 }}>
               <button className="round" aria-label={`Pass on ${card.first_name}`} onClick={pass}><IconX /></button>
-              <button className="round like" aria-label={`Like ${card.first_name}`} onClick={like}><IconCheck /></button>
+              <button className="round like" aria-label={`Like ${card.first_name}`} onClick={like}>
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-8-5.2-8-11.2A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8C20 15.8 12 21 12 21z" /></svg>
+              </button>
             </div>}
-      </ProfileCard>
-      <SafetyActions id={card.id} name={card.first_name} />
-      <p className="disclosure small">{NO_BACKGROUND_CHECKS} <Link href="/safety">Safety tips</Link></p>
+      </div>
+      <ActionMenu open={menu} onClose={() => setMenu(false)} name={card.first_name} otherId={card.id} matchId={card.match_id ?? undefined} />
       {match && <MatchScreen name={card.first_name} city={card.shared[0]?.city} matchId={match} onClose={() => setMatch(null)} />}
     </>
   );

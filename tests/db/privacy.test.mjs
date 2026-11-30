@@ -35,6 +35,7 @@ await db.exec(`insert into public.cities (name, region, country, timezone, ascii
   update public.cities set population = 3900000 where name = 'Los Angeles';`);
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261130000510_city_import_functions.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261130000600_off_day_plans.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261130000700_unmatch_and_mute.sql', import.meta.url), 'utf8'));
 const WORLD = JSON.parse(readFileSync(new URL('../../data/world-cities.json', import.meta.url), 'utf8'));
 
 const U = {
@@ -299,6 +300,34 @@ await test('World city loader: inserts, links suburbs to metros, is idempotent, 
   const la = (await db.query(`select lat, geonameid from public.cities where name = 'Los Angeles'`)).rows[0];
   assert.ok(la.lat > 33 && la.lat < 35 && la.geonameid, 'featured city got coordinates');
   await fails(as(U.amy, 'select public.import_cities($1)', ['[]']), /permission denied/);
+});
+
+// Fresh pair for mute and unmatch.
+const G = '00000000-0000-4000-8000-0000000000a7', H = '00000000-0000-4000-8000-0000000000a8';
+await db.query('insert into auth.users (id) values ($1), ($2)', [G, H]);
+await mk(G, 'Gia'); await mk(H, 'Hal');
+await db.query("update public.profiles set status = 'approved' where id in ($1, $2)", [G, H]);
+await as(G, 'insert into public.stops (user_id, stop_date, city_id) values ($1, $2, $3)', [G, day(12), CHI]);
+await as(H, 'insert into public.stops (user_id, stop_date, city_id) values ($1, $2, $3)', [H, day(12), CHI]);
+await as(G, 'select public.like_member($1)', [H]);
+const gh = (await as(H, 'select public.like_member($1) m', [G]))[0].m;
+await test('Muting a chat: new messages arrive already read for the person who muted', async () => {
+  assert.ok(gh);
+  await as(H, 'insert into public.match_mutes (match_id) values ($1)', [gh]);
+  await as(H, 'select public.mark_match_read($1)', [gh]);
+  await as(G, 'insert into public.messages (match_id, body) values ($1, $2)', [gh, 'hey']);
+  const unread = await as(H, "select count(*)::int n from public.notifications where match_id = $1 and kind = 'message' and read_at is null", [gh]);
+  assert.equal(unread[0].n, 0);
+  await fails(as(U.cal, 'insert into public.match_mutes (match_id) values ($1)', [gh]), /row-level security/);
+  assert.equal((await as(G, 'select * from public.match_mutes')).length, 0, 'mutes are private');
+});
+await test('Unmatching ends the chat for both and neither sees the other in Discover again', async () => {
+  await fails(as(U.cal, 'select public.unmatch($1)', [gh]), /not available/);
+  await as(G, 'select public.unmatch($1)', [gh]);
+  assert.equal((await as(H, 'select * from public.my_matches()')).length, 0);
+  await fails(as(H, 'insert into public.messages (match_id, body) values ($1, $2)', [gh, 'still?']), /row-level security/);
+  assert.ok(!(await as(H, 'select id from public.discover_feed()')).some((r) => r.id === G));
+  assert.ok(!(await as(G, 'select id from public.discover_feed()')).some((r) => r.id === H));
 });
 
 // ---------------------------------------------------------------- report
