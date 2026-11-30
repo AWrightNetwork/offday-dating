@@ -12,3 +12,7 @@
 | D8 | Low | Tabs overwrote likes | Fixed by design | One row per like, no whole-list writes |
 | D9 | Low | Local "today" | Fixed (built) | Upcoming computed per city time zone in SQL |
 | N1 | High | New: members with no tour name were invisible to members who hid from their tour (NULL comparison) | Fixed (DB-tested) | Found by tests 2026-11-29; `coalesce` in `can_discover` |
+
+## 2026-11-30
+- D-PDF-WORKER (fixed before release): the sign-in middleware also guarded `/pdf.worker.min.mjs`, so the PDF reader got the sign-in page instead of its worker. Static `.mjs` and `.ico` files are now excluded from the guard. Found by a headless upload test with a real 14-page routing.
+- D-DEPS (open, low): `npm audit` reports postcss advisories inside Next.js 15's build tooling (processes only our own CSS, never member input). Fix: upgrade to Next.js 16 in a dedicated change with full retest.

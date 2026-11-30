@@ -258,3 +258,8 @@ nav.side { display: none; }
   .auth-box h2 { font-size: 30px; letter-spacing: -.03em; }
   .auth .foot { text-align: left; }
 }
+.upload { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 12px; border: 2px dashed #c9cee0; border-radius: 18px; background: var(--tint); color: var(--blue-ink); cursor: pointer; position: relative; }
+.upload:hover { border-color: var(--blue); }
+.upload:focus-within { outline: 3px solid var(--blue); outline-offset: 2px; }
+.upload b { display: block; font-size: 15px; } .upload small { display: block; color: var(--mute); font-size: 12px; font-weight: 600; }
+.upload input { position: absolute; width: 1px; height: 1px; opacity: 0; }

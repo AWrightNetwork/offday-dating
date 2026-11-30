@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useReference, cityLabel } from './useReference';
 import { parseSchedule, type DayType } from '@/lib/parseSchedule';
 import { fmtDate, localToday, DAY_LABEL } from '@/lib/format';
+import { readScheduleFile } from '@/lib/readScheduleFile';
 
 type Row = { date: string; cityId: number | null; dayType: DayType; raw: string; place: string; keep: boolean };
 
@@ -16,6 +17,7 @@ export default function PasteSchedule({ uid, existing, onDone }: { uid: string; 
   const [edits, setEdits] = useState<Record<string, Partial<Row>>>({});
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
+  const [reading, setReading] = useState('');
   const today = localToday();
 
   const rows: Row[] = useMemo(() => {
@@ -26,6 +28,14 @@ export default function PasteSchedule({ uid, existing, onDone }: { uid: string; 
   }, [text, cities, today, edits]);
   const ready = rows.filter((r) => r.keep && r.cityId);
   const edit = (date: string, patch: Partial<Row>) => setEdits((e) => ({ ...e, [date]: { ...e[date], ...patch } }));
+
+  async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0]; e.target.value = '';
+    if (!f) return;
+    setMsg(''); setReading(`Reading ${f.name}…`);
+    try { setEdits({}); setText(await readScheduleFile(f)); setReading(`Read ${f.name}. Check the dates below.`); }
+    catch (err) { setReading(''); setMsg(err instanceof Error ? err.message : 'Could not read that file.'); }
+  }
 
   async function save() {
     setSaving(true); setMsg('');
@@ -42,8 +52,14 @@ export default function PasteSchedule({ uid, existing, onDone }: { uid: string; 
       <button type="button" className="btn" onClick={() => setOpen(true)}>Paste a whole schedule</button>
       <Sheet open={open} onClose={() => setOpen(false)} title="Add your whole schedule" tall>
         <h2 style={{ marginTop: 0 }}>Add your whole schedule</h2>
-        <p className="meta" style={{ marginTop: -6 }}>Paste a day sheet, itinerary, call sheet or routing. We&apos;ll find the dates and cities. Nothing is saved until you tap Add.</p>
-        <label className="field" htmlFor="paste"><span>Pasted schedule</span>
+        <p className="meta" style={{ marginTop: -6 }}>Upload or paste a day sheet, itinerary, call sheet or routing. We&apos;ll find the dates and cities. Nothing is saved until you tap Add.</p>
+        <label className="upload" htmlFor="sched-file">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14" /></svg>
+          <span><b>Upload a file</b><small>PDF, .txt or .csv · read on your device, never uploaded</small></span>
+          <input id="sched-file" type="file" accept=".pdf,.txt,.csv,.tsv,application/pdf,text/plain,text/csv" onChange={onFile} />
+        </label>
+        {reading && <p className="meta" role="status">{reading}</p>}
+        <label className="field" htmlFor="paste"><span>Or paste it here</span>
           <textarea id="paste" value={text} onChange={(e) => setText(e.target.value)} style={{ height: 120, fontSize: 14 }}
             placeholder={'Fri Dec 4 — Ball Arena, Denver CO\n12/5 OFF Denver\nDec 7 Kansas City, MO'} />
         </label>
