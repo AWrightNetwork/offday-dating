@@ -22,6 +22,8 @@ export default function Privacy() {
       <p>You can delete your account in Me at any time. This permanently removes your profile, photos, travel dates, likes, matches and messages. Reports you made about others may be kept without your name to protect members.</p>
       <h2>Where data is stored</h2>
       <p>Data is stored with Supabase (database, sign-in and files) and the app is hosted on Vercel, in the United States.</p>
+      <h2>Credits</h2>
+      <p>City data from <a href="https://www.geonames.org/">GeoNames</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
       <h2>Contact</h2>
       <p>Questions or requests: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
     </LegalPage>

@@ -33,7 +33,7 @@ export default function Admin() {
     try {
       const r = await fetch('/api/admin/import-cities', { method: 'POST' });
       const j = await r.json();
-      setCityMsg(r.ok ? `Done: ${j.inserted} cities added, ${j.linked} linked to their metro area, ${j.total_cities} cities in total.` : `Stopped: ${j.error}`);
+      setCityMsg(r.ok ? `Done: ${j.inserted} cities added, ${j.linked} linked to their metro area${j.total_cities ? `, ${j.total_cities} cities in total` : ''}.` : `Stopped: ${j.error}`);
     } catch { setCityMsg('The request failed. Try again; it is safe to run more than once.'); }
   };
   if (members === null) return <p className="meta">Loading…</p>;

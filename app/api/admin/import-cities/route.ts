@@ -33,6 +33,6 @@ export async function POST() {
     if (r.error) return NextResponse.json({ error: `metros at ${i}: ${r.error.message}`, inserted, linked }, { status: 500 });
     linked += r.data as number;
   }
-  const { count } = await admin.from('cities').select('id', { count: 'exact', head: true });
+  const { count } = await admin.from('cities').select('*', { count: 'exact', head: true });
   return NextResponse.json({ ok: true, featured_updated: geo.data, inserted, linked, total_cities: count });
 }
