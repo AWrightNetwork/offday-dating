@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useReference, cityLabel } from './useReference';
 import { fmtDate, localToday, DAY_LABEL } from '@/lib/format';
 import { IconX } from './icons';
+import PasteSchedule from './PasteSchedule';
 
 type Stop = { id: string; stop_date: string; city_id: number; day_type: 'show' | 'off' | 'travel' };
 
@@ -34,6 +35,8 @@ export default function RoutingEditor({ uid }: { uid: string }) {
   const shown = stops.filter((s) => past || s.stop_date >= today);
   return (
     <>
+      <PasteSchedule uid={uid} existing={stops.map((s) => s.stop_date)} onDone={load} />
+      <p className="meta" style={{ margin: '8px 0 14px' }}>Or add dates one at a time below.</p>
       {err && <div className="note warn" role="alert">{err}</div>}
       {shown.length === 0 && <p className="meta">No upcoming dates yet.</p>}
       {shown.map((s) => (

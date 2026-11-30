@@ -11,3 +11,4 @@
 | 2026-11-30 | 0.2.1 | New Off Day Dating logo: wordmark in the header, desktop sidebar and sign-in (white version), new pin-and-heart app icon, home-screen icon and favicon. |
 | 2026-11-30 | 0.2.2 | Launch splash: the heart pin fills with cobalt, spins, then opens into the app (once per session; skipped instantly on reload; static for reduced-motion users). Page loads show a looping pin fill. |
 | 2026-11-30 | 0.3.0 | Discover is a real swipe deck: drag right to like, left to pass (card tilts, LIKE/PASS stamps, springs back under 30%), tap to open the profile, Pass / Info / Like buttons. Tested with real pointer drags in a headless browser. |
+| 2026-11-30 | 0.3.1 | Paste a whole schedule (Me → My travel schedule): finds dates, cities and off/travel days; review each row, pick the nearest city for unknown ones, then add all at once. Reusable slide-up sheet (drag down, tap outside or Escape to close). Parser unit-tested; live check by Aubrey pending. |
