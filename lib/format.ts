@@ -1,0 +1,25 @@
+// Stops are calendar dates in the city's own time zone. Format them as dates, never as instants,
+// so "2026-03-14" reads as Mar 14 everywhere.
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+export function fmtDate(iso: string): string {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return `${DAYS[wd]}, ${MONTHS[m - 1]} ${d}`;
+}
+
+export function localToday(): string {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+}
+
+export const DAY_LABEL: Record<string, string> = { off: 'Off day', show: 'Show day', travel: 'Travel day' };
+
+export type Shared = { date: string; city: string; my_day: string; their_day: string };
+
+export type Card = {
+  id: string; first_name: string; age: number; role_title: string | null; role_category: string | null;
+  home_city: string | null; bio: string | null; mode: 'date' | 'crew' | 'both'; verified: boolean;
+  photo_paths: string[]; shared: Shared[]; match_id?: string | null;
+};

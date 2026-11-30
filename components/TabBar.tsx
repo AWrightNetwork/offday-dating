@@ -1,0 +1,42 @@
+'use client';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { createClient } from '@/lib/supabase/client';
+import { IconCards, IconCross, IconChat, IconMe } from './icons';
+
+const TABS = [
+  { href: '/discover', label: 'Discover', Icon: IconCards },
+  { href: '/crossroads', label: 'Crossroads', Icon: IconCross },
+  { href: '/matches', label: 'Matches', Icon: IconChat },
+  { href: '/me', label: 'Me', Icon: IconMe },
+];
+
+export default function TabBar({ userId }: { userId: string }) {
+  const path = usePathname();
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    const sb = createClient();
+    const load = () => sb.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null)
+      .then(({ count }) => setUnread(count ?? 0));
+    load();
+    const ch = sb.channel('notif-' + userId)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` }, load)
+      .subscribe();
+    return () => { sb.removeChannel(ch); };
+  }, [userId]);
+  if (/^\/matches\/.+/.test(path)) return null; // the chat screen has its own composer
+  return (
+    <nav className="tabs" aria-label="Main">
+      {TABS.map(({ href, label, Icon }) => {
+        const on = path.startsWith(href);
+        return (
+          <Link key={href} href={href} aria-current={on ? 'page' : undefined} aria-label={label}>
+            <Icon />{on && label}
+            {href === '/matches' && unread > 0 && !on && <span className="unread" aria-label={`${unread} unread`} />}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}

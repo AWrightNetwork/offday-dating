@@ -1,0 +1,69 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { createClient } from '@/lib/supabase/client';
+import { usePhotoUrls } from './usePhotoUrls';
+import { IconX } from './icons';
+
+type Photo = { id: string; storage_path: string; position: number };
+
+// Re-draws the image on a canvas before upload. The new JPEG carries no EXIF data,
+// so GPS location and camera details never leave the member's phone (audit C8).
+async function cleanImage(file: File): Promise<Blob> {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bmp.width * scale); canvas.height = Math.round(bmp.height * scale);
+  canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('encode failed'))), 'image/jpeg', 0.86));
+}
+
+export default function PhotoManager({ uid }: { uid: string }) {
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [msg, setMsg] = useState('');
+  const urls = usePhotoUrls(photos.map((p) => p.storage_path));
+  const load = () => createClient().from('photos').select('id, storage_path, position').order('position').then(({ data }) => setPhotos(data ?? []));
+  useEffect(() => { load(); }, []);
+
+  async function add(file?: File) {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) return setMsg('Choose a photo (JPEG, PNG or WebP).');
+    setMsg('Uploading…');
+    try {
+      const blob = await cleanImage(file);
+      const id = crypto.randomUUID();
+      const path = `${uid}/${id}.jpg`;
+      const sb = createClient();
+      const up = await sb.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+      if (up.error) throw up.error;
+      const pos = photos.length ? Math.max(...photos.map((p) => p.position)) + 1 : 0;
+      const ins = await sb.from('photos').insert({ id, user_id: uid, storage_path: path, position: pos });
+      if (ins.error) { await sb.storage.from('photos').remove([path]); throw ins.error; }
+      setMsg(''); load();
+    } catch { setMsg('Upload failed. Try a different photo.'); }
+  }
+  async function remove(p: Photo) {
+    const sb = createClient();
+    await sb.storage.from('photos').remove([p.storage_path]);  // file deleted, not orphaned
+    await sb.from('photos').delete().eq('id', p.id);
+    load();
+  }
+  return (
+    <>
+      <div className="photos">
+        {photos.map((p, i) => (
+          <div className="slot" key={p.id} style={{ borderStyle: 'solid', borderColor: 'transparent' }}>
+            {urls[p.storage_path] && <img src={urls[p.storage_path]} alt={i === 0 ? 'Main photo' : `Photo ${i + 1}`} />}
+            <button className="x" aria-label={`Remove photo ${i + 1}`} onClick={() => remove(p)}><IconX /></button>
+          </div>
+        ))}
+        {photos.length < 6 && (
+          <label className="slot" htmlFor="photo-in" style={{ cursor: 'pointer' }}>
+            <span className="pill">Add photo</span>
+            <input id="photo-in" type="file" accept="image/jpeg,image/png,image/webp" className="sr" onChange={(e) => add(e.target.files?.[0])} />
+          </label>
+        )}
+      </div>
+      {msg && <p className="meta" role="status">{msg}</p>}
+    </>
+  );
+}

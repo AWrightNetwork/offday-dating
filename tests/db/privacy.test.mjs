@@ -1,0 +1,217 @@
+// Privacy and security tests for the Off Day database.
+// Runs the real migration in an in-memory Postgres (PGlite), with a small stand-in for
+// Supabase's auth schema, then tries to break every privacy rule as different members.
+// Run: npm run test:db
+import { PGlite } from '@electric-sql/pglite';
+import { citext } from '@electric-sql/pglite/contrib/citext';
+import { readFileSync } from 'node:fs';
+import { strict as assert } from 'node:assert';
+
+const db = new PGlite({ extensions: { citext } });
+const results = [];
+async function test(name, fn) {
+  try { await fn(); results.push({ name, ok: true }); }
+  catch (e) { results.push({ name, ok: false, err: e.message }); }
+}
+
+// ---- Supabase stand-ins (auth.users, auth.uid(), roles) ----
+await db.exec(`
+  create role anon nologin; create role authenticated nologin;
+  create schema auth;
+  create table auth.users (id uuid primary key);
+  create function auth.uid() returns uuid language sql stable as
+    $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  grant usage on schema auth to anon, authenticated;
+  grant execute on function auth.uid() to anon, authenticated;
+  grant usage on schema public to anon, authenticated;
+`);
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261130000100_core_schema.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../../supabase/seed.sql', import.meta.url), 'utf8'));
+
+const U = {
+  admin: '00000000-0000-4000-8000-000000000001', amy: '00000000-0000-4000-8000-0000000000a1',
+  ben: '00000000-0000-4000-8000-0000000000b1', cal: '00000000-0000-4000-8000-0000000000c1',
+  dee: '00000000-0000-4000-8000-0000000000d1', eve: '00000000-0000-4000-8000-0000000000e1',
+};
+for (const id of Object.values(U)) await db.query('insert into auth.users (id) values ($1)', [id]);
+await db.query('insert into public.admins (user_id) values ($1)', [U.admin]);
+
+const city = async (n) => (await db.query('select id from public.cities where name = $1', [n])).rows[0].id;
+const DEN = await city('Denver'), KC = await city('Kansas City'), OMA = await city('Omaha'), CHI = await city('Chicago');
+const day = (n) => { const d = new Date(Date.now() + n * 864e5); return d.toISOString().slice(0, 10); };
+
+// Run SQL as a signed-in member (or anon when user is null). Always resets afterwards.
+async function as(user, sql, params = []) {
+  await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${user || ''}', false);`);
+  await db.exec(user ? 'set role authenticated' : 'set role anon');
+  try { return (await db.query(sql, params)).rows; }
+  finally { await db.exec('reset role'); }
+}
+const fails = async (p, re) => { let ok = false; try { await p; } catch (e) { ok = re ? re.test(e.message) : true; if (!ok) throw new Error('wrong error: ' + e.message); } if (!ok) throw new Error('expected an error, call succeeded'); };
+
+// ---- members create their own profiles and routing ----
+const mk = (u, name, extra = '') => as(u, `insert into public.profiles (id, first_name, birth_date, mode${extra ? ', ' + extra.split('=')[0] : ''}) values ($1, $2, '1994-05-01', 'both'${extra ? ', ' + extra.split('=')[1] : ''})`, [u, name]);
+await mk(U.admin, 'Aubrey');
+await mk(U.amy, 'Amy', "tour_name='Spring Arena Run'");
+await mk(U.ben, 'Ben', "tour_name='Velvet Hours Tour'");
+await mk(U.cal, 'Cal', "tour_name='spring arena run'");   // same tour as Amy, different spelling
+await mk(U.dee, 'Dee');
+await mk(U.eve, 'Eve');
+await as(U.amy, 'insert into public.stops (user_id, stop_date, city_id, day_type) values ($1,$2,$3,$6), ($1,$4,$5,$7)', [U.amy, day(5), DEN, day(6), KC, 'off', 'show']);
+await as(U.ben, 'insert into public.stops (user_id, stop_date, city_id, day_type) values ($1,$2,$3,$6), ($1,$4,$5,$7)', [U.ben, day(5), DEN, day(6), OMA, 'show', 'show']);
+await as(U.cal, 'insert into public.stops (user_id, stop_date, city_id) values ($1,$2,$3)', [U.cal, day(5), DEN]);
+await as(U.dee, 'insert into public.stops (user_id, stop_date, city_id) values ($1,$2,$3)', [U.dee, day(5), DEN]);
+await as(U.eve, 'insert into public.stops (user_id, stop_date, city_id) values ($1,$2,$3)', [U.eve, day(20), CHI]);
+
+// ---------------------------------------------------------------- tests
+await test('Anonymous visitors cannot read profiles', () => fails(as(null, 'select * from public.profiles'), /permission denied/));
+await test('Anonymous visitors cannot call discover', () => fails(as(null, 'select * from public.discover_feed()'), /permission denied/));
+
+await test('Under-18 birth date is rejected', async () => {
+  await db.query("insert into auth.users (id) values ('00000000-0000-4000-8000-0000000000f1')");
+  await fails(as('00000000-0000-4000-8000-0000000000f1', `insert into public.profiles (id, first_name, birth_date) values ('00000000-0000-4000-8000-0000000000f1', 'Kid', $1)`, [day(-365 * 17)]), /adults_only/);
+});
+await test('A member cannot create a profile for someone else', async () => {
+  await db.query("insert into auth.users (id) values ('00000000-0000-4000-8000-0000000000f2')");
+  await fails(as(U.amy, `insert into public.profiles (id, first_name, birth_date) values ('00000000-0000-4000-8000-0000000000f2', 'X', '1990-01-01')`), /row-level security/);
+});
+await test('A member cannot approve or verify themselves', () => fails(as(U.amy, "update public.profiles set status = 'approved', verification = 'verified' where id = $1", [U.amy]), /permission denied/));
+await test('A member cannot change their birth date after signup', () => fails(as(U.amy, "update public.profiles set birth_date = '2001-01-01' where id = $1", [U.amy]), /permission denied/));
+
+await test('A member reads only their own profile row (tour name, company, birth date stay private)', async () => {
+  const rows = await as(U.amy, 'select id from public.profiles');
+  assert.deepEqual(rows.map((r) => r.id), [U.amy]);
+});
+await test('A member cannot list anyone else\'s routing', async () => {
+  const rows = await as(U.amy, 'select user_id from public.stops');
+  assert.ok(rows.every((r) => r.user_id === U.amy) && rows.length === 2);
+});
+await test('A member cannot add stops to someone else\'s routing', () => fails(as(U.amy, 'insert into public.stops (user_id, stop_date, city_id) values ($1,$2,$3)', [U.ben, day(9), DEN]), /row-level security/));
+await test('Internal helpers (shared_stops, can_discover) cannot be called directly', async () => {
+  await fails(as(U.amy, 'select * from public.shared_stops($1,$2)', [U.amy, U.ben]), /permission denied/);
+  await fails(as(U.amy, 'select public.can_discover($1,$2)', [U.amy, U.ben]), /permission denied/);
+});
+
+await test('Pending (unapproved) members see nobody and are seen by nobody', async () => {
+  assert.equal((await as(U.amy, 'select * from public.discover_feed()')).length, 0);
+});
+await test('Non-admins cannot approve members or create invites', async () => {
+  await fails(as(U.amy, "select public.admin_set_member($1, 'approved')", [U.amy]), /admins only/);
+  await fails(as(U.amy, "select public.admin_create_invite('FREEPASS1')"), /admins only/);
+});
+// Admin approves Amy, Ben, Cal, Dee; Eve redeems an invite.
+for (const u of [U.amy, U.ben, U.cal, U.dee]) await as(U.admin, "select public.admin_set_member($1, 'approved')", [u]);
+await as(U.admin, "select public.admin_create_invite('FOUNDING-ONE')");
+await test('A founding invite approves the member who redeems it, once', async () => {
+  assert.equal((await as(U.eve, "select public.redeem_invite('founding-one') as ok"))[0].ok, true);
+  assert.equal((await as(U.dee, "select public.redeem_invite('founding-one') as ok"))[0].ok, false);
+});
+
+await test('Discover shows only shared stops, never the rest of a member\'s routing', async () => {
+  const rows = await as(U.amy, 'select id, shared from public.discover_feed()');
+  const ben = rows.find((r) => r.id === U.ben);
+  assert.ok(ben, 'Ben should be discoverable');
+  assert.equal(ben.shared.length, 1);
+  assert.equal(ben.shared[0].city, 'Denver');               // shared
+  assert.ok(!JSON.stringify(ben).includes('Omaha'));          // Ben's other stop is not revealed
+  assert.ok(!JSON.stringify(rows).includes('Velvet Hours'));  // tour names never leave the database
+});
+await test('Shared cities sort first in Discover', async () => {
+  const rows = await as(U.amy, 'select id, next_shared from public.discover_feed()');
+  assert.ok(rows[0].next_shared !== null);
+  assert.equal(rows.at(-1).id, U.eve); // Eve shares nothing with Amy
+});
+await test('Hide me from my own tour is enforced in the database (spelling-insensitive)', async () => {
+  const rows = await as(U.amy, 'select id from public.discover_feed()');
+  assert.ok(!rows.some((r) => r.id === U.cal));
+  assert.equal((await as(U.amy, 'select * from public.get_profile_card($1)', [U.cal])).length, 0);
+  await fails(as(U.amy, 'select public.like_member($1)', [U.cal]), /not available/);
+  const cross = await as(U.amy, 'select people from public.crossroads()');
+  assert.ok(!JSON.stringify(cross).includes(U.cal));
+});
+await test('Snoozed members disappear from Discover and Crossroads', async () => {
+  await as(U.dee, 'update public.profiles set snoozed = true where id = $1', [U.dee]);
+  assert.ok(!(await as(U.amy, 'select id from public.discover_feed()')).some((r) => r.id === U.dee));
+  assert.ok(!JSON.stringify(await as(U.amy, 'select people from public.crossroads()')).includes(U.dee));
+  await as(U.dee, 'update public.profiles set snoozed = false where id = $1', [U.dee]);
+});
+await test('Dating-only and crew-only members do not see each other', async () => {
+  await as(U.dee, "update public.profiles set mode = 'crew' where id = $1", [U.dee]);
+  await as(U.amy, "update public.profiles set mode = 'date' where id = $1", [U.amy]);
+  assert.ok(!(await as(U.amy, 'select id from public.discover_feed()')).some((r) => r.id === U.dee));
+  await as(U.dee, "update public.profiles set mode = 'both' where id = $1", [U.dee]);
+  await as(U.amy, "update public.profiles set mode = 'both' where id = $1", [U.amy]);
+});
+await test('Reveal city on the day hides a far-off overlap until the day before', async () => {
+  await as(U.dee, 'update public.profiles set reveal_city_on_day = true where id = $1', [U.dee]);
+  const dee = (await as(U.amy, 'select id, shared from public.discover_feed()')).find((r) => r.id === U.dee);
+  assert.equal(dee.shared.length, 0);
+  assert.ok(!JSON.stringify(await as(U.amy, 'select people from public.crossroads()')).includes(U.dee));
+  await as(U.dee, 'update public.profiles set reveal_city_on_day = false where id = $1', [U.dee]);
+});
+
+await test('Likes are private: the liked member cannot see who liked them', async () => {
+  await as(U.amy, 'select public.like_member($1)', [U.ben]);
+  assert.equal((await as(U.ben, 'select * from public.likes')).length, 0);
+  assert.equal((await as(U.amy, 'select * from public.likes')).length, 1);
+});
+await test('A member cannot write likes directly (no faking a like)', () => fails(as(U.ben, 'insert into public.likes (liker_id, likee_id) values ($1,$2)', [U.cal, U.ben]), /permission denied/));
+let matchId;
+await test('A mutual like creates one match and notifies both members', async () => {
+  matchId = (await as(U.ben, 'select public.like_member($1) as m', [U.amy]))[0].m;
+  assert.ok(matchId);
+  assert.equal((await as(U.amy, "select * from public.notifications where kind = 'match'")).length, 1);
+  assert.equal((await as(U.ben, "select * from public.notifications where kind = 'match'")).length, 1);
+  assert.equal((await as(U.amy, 'select * from public.my_matches()'))[0].other_id, U.ben);
+});
+await test('Matched members can message each other', async () => {
+  await as(U.amy, 'insert into public.messages (match_id, body) values ($1, $2)', [matchId, 'Tacos Friday?']);
+  const rows = await as(U.ben, 'select sender_id, body from public.messages where match_id = $1', [matchId]);
+  assert.equal(rows.length, 1); assert.equal(rows[0].sender_id, U.amy);
+});
+await test('A new message notifies the other member', async () => {
+  assert.equal((await as(U.ben, "select * from public.notifications where kind = 'message'")).length, 1);
+});
+await test('Nobody outside the match can read its messages', async () => {
+  assert.equal((await as(U.eve, 'select * from public.messages')).length, 0);
+  assert.equal((await as(U.cal, 'select * from public.messages where match_id = $1', [matchId])).length, 0);
+});
+await test('Nobody outside the match can post into it', () => fails(as(U.eve, 'insert into public.messages (match_id, body) values ($1, $2)', [matchId, 'hi']), /row-level security/));
+await test('A member cannot send a message as someone else', () => fails(as(U.amy, 'insert into public.messages (match_id, sender_id, body) values ($1, $2, $3)', [matchId, U.ben, 'fake']), /permission denied/));
+await test('Members cannot see other people\'s matches', async () => {
+  assert.equal((await as(U.eve, 'select * from public.matches')).length, 0);
+});
+
+await test('Blocking ends the match and stops all contact both ways', async () => {
+  await as(U.ben, "select public.block_member($1, 'Harassment', 'test')", [U.amy]);
+  await fails(as(U.amy, 'insert into public.messages (match_id, body) values ($1, $2)', [matchId, 'still there?']), /row-level security/);
+  await fails(as(U.ben, 'insert into public.messages (match_id, body) values ($1, $2)', [matchId, 'bye']), /row-level security/);
+  assert.equal((await as(U.amy, 'select * from public.my_matches()')).length, 0);
+  assert.equal((await as(U.amy, 'select * from public.get_profile_card($1)', [U.ben])).length, 0);
+  assert.ok(!(await as(U.amy, 'select id from public.discover_feed()')).some((r) => r.id === U.ben));
+  await fails(as(U.amy, 'select public.like_member($1)', [U.ben]), /not available/);
+});
+await test('Blocks are private: the blocked member cannot see the block', async () => {
+  assert.equal((await as(U.amy, 'select * from public.blocks')).length, 0);
+  assert.equal((await as(U.ben, 'select * from public.blocks')).length, 1);
+});
+await test('Reports reach admins, not the reported member', async () => {
+  assert.equal((await as(U.amy, 'select * from public.reports')).length, 0);
+  assert.equal((await as(U.admin, 'select * from public.reports')).length, 1);
+  assert.equal((await as(U.ben, 'select * from public.reports')).length, 1);
+});
+await test('Non-admins cannot read the member queue', async () => {
+  assert.equal((await as(U.amy, 'select * from public.admin_member_queue()')).length, 0);
+  assert.ok((await as(U.admin, 'select * from public.admin_member_queue()')).length >= 5);
+});
+await test('Deleting an account removes the member\'s data everywhere', async () => {
+  await db.query('delete from auth.users where id = $1', [U.eve]);
+  assert.equal((await db.query('select count(*)::int n from public.profiles where id = $1', [U.eve])).rows[0].n, 0);
+  assert.equal((await db.query('select count(*)::int n from public.stops where user_id = $1', [U.eve])).rows[0].n, 0);
+});
+
+// ---------------------------------------------------------------- report
+const pass = results.filter((r) => r.ok).length;
+for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : '\n      ' + r.err}`);
+console.log(`\n${pass}/${results.length} privacy tests passed`);
+process.exit(pass === results.length ? 0 : 1);
