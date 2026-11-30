@@ -5,7 +5,7 @@
 | Source control | GitHub `AWrightNetwork/offday-dating` (private) | github.com |
 | Database, auth, storage, realtime | Supabase project `mbfzhkphtkcvljdzebop`, org "Off Day Dating" (Free plan), us-east-1 | supabase.com |
 | Hosting | Vercel project `offday-dating` (`prj_1xwQGJoAbLYVIFUAocsEmFIu5PSd`), deployments protected by Vercel login until launch | vercel.com |
-| Domain | offdaydating.com (GoDaddy DNS: A @ → Vercel, CNAME www → Vercel; www redirects to apex). Connected 2026-11-29 | godaddy.com |
+| Domain | App at app.offdaydating.com (GoDaddy CNAME app → Vercel). offdaydating.com and www stay on the GoDaddy landing site. | godaddy.com |
 
 Separation from AWN: different GitHub repo, different Supabase organization and project, different Vercel project, no shared credentials or data.
 
