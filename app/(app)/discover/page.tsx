@@ -1,9 +1,8 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import ProfileCard from '@/components/ProfileCard';
+import SwipeDeck from '@/components/SwipeDeck';
 import MatchScreen from '@/components/MatchScreen';
-import { IconX, IconCheck } from '@/components/icons';
 import type { Card } from '@/lib/format';
 
 export default function Discover() {
@@ -18,32 +17,26 @@ export default function Discover() {
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  async function decide(card: Card, like: boolean) {
+  async function decide(card: Card, like: boolean): Promise<boolean> {
     setBusy(true); setError('');
     const sb = createClient();
     const res = like ? await sb.rpc('like_member', { target: card.id }) : await sb.rpc('pass_member', { target: card.id });
     setBusy(false);
-    if (res.error) return setError('That did not save. Try again.');
+    if (res.error) { setError('That did not save. Try again.'); return false; }
     setCards((c) => (c ?? []).filter((x) => x.id !== card.id));
     if (like && res.data) setMatch({ id: res.data as string, name: card.first_name, city: card.shared[0]?.city });
     if ((cards?.length ?? 0) <= 2) load();
+    return true;
   }
 
-  const card = cards?.[0];
   return (
     <>
-      <h1>Discover</h1>
-      <p className="sub">People who share a city and a date with you come first.</p>
+      <h1 className="sr">Discover</h1>
       {error && <div className="note warn" role="alert">{error}</div>}
-      {cards === null ? <p className="meta">Loading…</p> : card ? (
-        <ProfileCard card={card}>
-          <div className="actions">
-            <button className="round" aria-label={`Pass on ${card.first_name}`} disabled={busy} onClick={() => decide(card, false)}><IconX /></button>
-            <button className="round like" aria-label={`Like ${card.first_name}`} disabled={busy} onClick={() => decide(card, true)}><IconCheck /></button>
-          </div>
-        </ProfileCard>
+      {cards === null ? <div className="loader"><span className="meta">Loading…</span></div> : cards.length ? (
+        <SwipeDeck cards={cards} busy={busy} onDecide={decide} />
       ) : (
-        <div className="empty"><b>You&apos;ve seen everyone for now</b>Add more dates in Me to find people in more cities. New members show up here as soon as they&apos;re approved.</div>
+        <div className="empty"><b>You&apos;ve seen everyone for now</b>Add more dates in My Off Day to meet people in more cities. New members show up here as soon as they&apos;re approved.</div>
       )}
       {match && <MatchScreen name={match.name} city={match.city} matchId={match.id} onClose={() => setMatch(null)} />}
     </>
