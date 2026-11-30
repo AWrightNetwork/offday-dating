@@ -40,3 +40,10 @@ Next.js App Router. `middleware.ts` refreshes the Supabase session and redirects
 ## Environments
 - Production: Supabase `mbfzhkphtkcvljdzebop` + Vercel production.
 - Development: local Next.js against the same project until a second free project or Supabase branching is approved (branching is a paid feature). Vercel preview deployments for every branch.
+
+## Cities (2026-11-30)
+- `public.cities` holds featured cities (hand-added, always loaded by the schedule reader) and ~24k GeoNames cities (CC BY 4.0; attribution kept in `data/world-cities.json`).
+- `metro_id` links a suburb to its metro (nearest featured or 300k+ city within 40 km, same country, chains collapsed). A trigger saves every stop under its metro, so matching code compares a single city id.
+- Search: `search_cities(q)` (members only). Unknown places in pasted schedules: `guess_cities(places[])`.
+- Loading: `/api/admin/import-cities` (admin session required; service role on the server) calls `import_cities`, `link_city_metros`, `set_featured_city_geo` (service_role only). Idempotent.
+- Limit: `cities.id` is smallint (max 32,767). Widen to integer before adding more than ~8k further cities.
