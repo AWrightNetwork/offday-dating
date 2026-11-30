@@ -90,3 +90,4 @@ Run by Aubrey with two email accounts; confirmed from live database counts (no m
 | Admin role granted by owner (SQL editor) | Pass | 1 admin |
 
 Still to run: Test 2 (external account outside the organization), Test 3 (live attack attempts with a member's own sign-in), Test 4 (five-person pilot).
+- 2026-11-30 (Aubrey, Safari desktop): signed out and back in on app.offdaydating.com; "Your sign-in link" email arrived at her inbox after the hello@ mailbox was added; desktop sidebar renders with Discover / Crossroads / Messages (unread count) / Me. PASS. Note: logo shows twice on desktop (sidebar + content header); remove the content header logo on wide screens in the interaction rebuild.
