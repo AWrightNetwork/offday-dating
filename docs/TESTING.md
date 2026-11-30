@@ -52,3 +52,26 @@ Limits: PGlite stands in for Supabase. Storage and realtime policies are not cov
 3. Security: repeat forbidden actions against the live API with a member's token.
 4. Five-person pilot.
 5. Founding 50 only after the pilot passes.
+
+## Live database checks (Supabase project mbfzhkphtkcvljdzebop, 2026-11-29)
+Migrations `core_schema` and `storage_realtime` applied; 55 cities and 15 role categories loaded.
+
+Privilege probe on the live database (every row must be `false`): 11 / 11 passed.
+
+| Check | Allowed? |
+| --- | --- |
+| Anonymous: read profiles | false |
+| Anonymous: read stops | false |
+| Anonymous: read messages | false |
+| Anonymous: call discover_feed | false |
+| Member: call shared_stops directly | false |
+| Member: call can_discover directly | false |
+| Member: update own status | false |
+| Member: update own birth date | false |
+| Member: set message sender | false |
+| Member: insert likes directly | false |
+| Member: read invites | false |
+
+Supabase security advisor: 0 errors. Notes reviewed and accepted:
+- `invites`, `invite_redemptions` have RLS with no policies: intentional (reachable only through `redeem_invite` / admin functions).
+- SECURITY DEFINER functions callable by signed-in members: intentional; each checks the caller (`auth.uid()`, `is_admin()`) and returns only safe columns. Internal helpers are not callable.

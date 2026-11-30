@@ -9,8 +9,6 @@
 --    they themselves share with that member.
 --  * Messages can be read and written only by the two people in an active match.
 
-create extension if not exists citext;
-
 -- ---------------------------------------------------------------- types
 create type public.member_mode as enum ('date', 'crew', 'both');
 create type public.member_status as enum ('pending', 'approved', 'suspended');
@@ -155,7 +153,7 @@ create table public.notifications (
 create index notifications_user_idx on public.notifications (user_id, created_at desc);
 
 create table public.invites (
-  code        citext primary key check (char_length(code) between 6 and 40),
+  code        text primary key check (char_length(code) between 6 and 40 and code = lower(code)),
   note        text,
   created_by  uuid references auth.users (id) on delete set null,
   max_uses    smallint not null default 1 check (max_uses > 0),
@@ -165,7 +163,7 @@ create table public.invites (
 );
 
 create table public.invite_redemptions (
-  code     citext not null references public.invites (code) on delete cascade,
+  code     text not null references public.invites (code) on delete cascade,
   user_id  uuid not null references public.profiles (id) on delete cascade,
   used_at  timestamptz not null default now(),
   primary key (code, user_id)
@@ -178,7 +176,7 @@ returns boolean language sql stable security definer set search_path = public as
 $$;
 
 create or replace function public.norm_text(t text)
-returns text language sql immutable as $$
+returns text language sql immutable set search_path = public as $$
   select nullif(regexp_replace(lower(btrim(coalesce(t, ''))), '[^a-z0-9]+', ' ', 'g'), '');
 $$;
 
@@ -242,7 +240,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 create or replace function public.age_years(d date)
-returns int language sql immutable as $$ select extract(year from age(current_date, d))::int; $$;
+returns int language sql stable set search_path = public as $$ select extract(year from age(current_date, d))::int; $$;
 
 -- Caller-scoped checks that policies may call (they reveal nothing about other pairs).
 create or replace function public.can_send_in(target_match uuid)
@@ -351,7 +349,7 @@ grant update (read_at) on public.notifications to authenticated;
 
 -- ---------------------------------------------------------------- triggers
 create or replace function public.touch_updated_at()
-returns trigger language plpgsql as $$ begin new.updated_at := now(); return new; end; $$;
+returns trigger language plpgsql set search_path = public as $$ begin new.updated_at := now(); return new; end; $$;
 create trigger profiles_touch before update on public.profiles for each row execute function public.touch_updated_at();
 
 -- Tell both members about a new message (one unread notification per match at a time).
@@ -502,7 +500,7 @@ returns boolean language plpgsql security definer set search_path = public as $$
 declare inv public.invites;
 begin
   if auth.uid() is null then raise exception 'not signed in'; end if;
-  select * into inv from public.invites where code = invite_code::citext for update;
+  select * into inv from public.invites where code = lower(btrim(invite_code)) for update;
   if not found or inv.uses >= inv.max_uses or (inv.expires_at is not null and inv.expires_at < now()) then
     return false;
   end if;
@@ -547,7 +545,7 @@ create or replace function public.admin_create_invite(invite_code text, uses sma
 returns void language plpgsql security definer set search_path = public as $$
 begin
   if not public.is_admin() then raise exception 'admins only'; end if;
-  insert into public.invites (code, max_uses, note, created_by) values (invite_code, uses, note, auth.uid());
+  insert into public.invites (code, max_uses, note, created_by) values (lower(btrim(invite_code)), uses, note, auth.uid());
 end; $$;
 
 create or replace function public.admin_member_queue()

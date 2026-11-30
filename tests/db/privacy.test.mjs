@@ -3,11 +3,10 @@
 // Supabase's auth schema, then tries to break every privacy rule as different members.
 // Run: npm run test:db
 import { PGlite } from '@electric-sql/pglite';
-import { citext } from '@electric-sql/pglite/contrib/citext';
 import { readFileSync } from 'node:fs';
 import { strict as assert } from 'node:assert';
 
-const db = new PGlite({ extensions: { citext } });
+const db = new PGlite();
 const results = [];
 async function test(name, fn) {
   try { await fn(); results.push({ name, ok: true }); }
