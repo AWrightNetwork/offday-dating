@@ -75,3 +75,18 @@ Privilege probe on the live database (every row must be `false`): 11 / 11 passed
 Supabase security advisor: 0 errors. Notes reviewed and accepted:
 - `invites`, `invite_redemptions` have RLS with no policies: intentional (reachable only through `redeem_invite` / admin functions).
 - SECURITY DEFINER functions callable by signed-in members: intentional; each checks the caller (`auth.uid()`, `is_admin()`) and returns only safe columns. Internal helpers are not callable.
+
+## Test 1: two independent accounts — PASSED (2026-11-29, live app offday-dating.vercel.app)
+Run by Aubrey with two email accounts; confirmed from live database counts (no message content read).
+
+| Step | Result | Evidence |
+| --- | --- | --- |
+| Email sign-in, profile creation | Pass | 2 profiles |
+| Invite code created by admin and redeemed | Pass | 1 invite, 1 redemption, both members approved |
+| Overlapping routing | Pass | 2 stops, same city and date |
+| Photo upload to private bucket | Pass | 1 photo row, 1 storage file |
+| Discover, mutual like, match | Pass | 2 likes, 1 match, 2 match notifications |
+| Messages both ways | Pass | 2 messages from 2 distinct senders, 0 from outside the match, 2 message notifications |
+| Admin role granted by owner (SQL editor) | Pass | 1 admin |
+
+Still to run: Test 2 (external account outside the organization), Test 3 (live attack attempts with a member's own sign-in), Test 4 (five-person pilot).

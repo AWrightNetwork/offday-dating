@@ -30,4 +30,4 @@ Status: BUILT = code complete and type-checked; DB-TESTED = enforced by database
 | Off-day planner | NOT STARTED | After pilot |
 | Off Day+, Festival Mode, native apps | DEFERRED | Not before the core is proven |
 
-Nothing is LIVE-TESTED yet: the database has not been applied to Supabase and the app is not deployed.
+LIVE-TESTED on 2026-11-29 (Test 1, two accounts): sign-in, profile, invite redemption, routing overlap, photo upload, Discover, like, match, messaging, notifications, admin.
