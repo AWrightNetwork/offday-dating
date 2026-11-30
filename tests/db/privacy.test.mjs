@@ -15,7 +15,7 @@ async function test(name, fn) {
 
 // ---- Supabase stand-ins (auth.users, auth.uid(), roles) ----
 await db.exec(`
-  create role anon nologin; create role authenticated nologin;
+  create role anon nologin; create role authenticated nologin; create role service_role nologin;
   create schema auth;
   create table auth.users (id uuid primary key);
   create function auth.uid() returns uuid language sql stable as
@@ -27,6 +27,14 @@ await db.exec(`
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261130000100_core_schema.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/seed.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261130000300_entertainment_roles.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261130000500_global_cities_schema.sql', import.meta.url), 'utf8'));
+await db.exec(`insert into public.cities (name, region, country, timezone, ascii_name, population, metro_id)
+  select 'Inglewood', 'CA', 'US', 'America/Los_Angeles', 'Inglewood', 107000, id from public.cities where name = 'Los Angeles';
+  insert into public.cities (name, region, country, timezone, ascii_name, population) values
+  ('Lagos', null, 'NG', 'Africa/Lagos', 'Lagos', 9000000), ('Las Palmas', null, 'ES', 'Atlantic/Canary', 'Las Palmas', 380000);
+  update public.cities set population = 3900000 where name = 'Los Angeles';`);
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261130000510_city_import_functions.sql', import.meta.url), 'utf8'));
+const WORLD = JSON.parse(readFileSync(new URL('../../data/world-cities.json', import.meta.url), 'utf8'));
 
 const U = {
   admin: '00000000-0000-4000-8000-000000000001', amy: '00000000-0000-4000-8000-0000000000a1',
@@ -224,6 +232,46 @@ await test('Entertainment industries are offered as role groups', async () => {
   const rows = await as(U.amy, 'select name, industry from public.role_categories');
   const inds = new Set(rows.map((r) => r.industry));
   for (const i of ['Touring and live music', 'Film and TV', 'Sports', 'Theater and touring shows', 'Other travel for work']) assert.ok(inds.has(i), i);
+});
+
+await test('A stop saved in a suburb counts as its metro (Inglewood -> Los Angeles)', async () => {
+  const ing = (await db.query("select id from public.cities where name = 'Inglewood'")).rows[0].id;
+  const la = (await db.query("select id from public.cities where name = 'Los Angeles'")).rows[0].id;
+  await as(U.amy, 'insert into public.stops (user_id, stop_date, city_id) values ($1, $2, $3)', [U.amy, day(40), ing]);
+  const r = (await db.query('select city_id from public.stops where user_id = $1 and stop_date = $2', [U.amy, day(40)])).rows[0];
+  assert.equal(r.city_id, la);
+});
+await test('City search ranks featured and larger cities first, and shows the metro', async () => {
+  const rows = await as(U.amy, "select * from public.search_cities('la', 5)");
+  assert.equal(rows[0].name, 'Las Vegas', 'featured first');
+  const ing = await as(U.amy, "select * from public.search_cities('ingle')");
+  assert.equal(ing[0].metro_name, 'Los Angeles');
+  assert.equal((await as(U.amy, "select * from public.search_cities('a')")).length, 0, 'needs 2+ letters');
+});
+await test('Place guesses pick the longest whole-word city name', async () => {
+  const g = await as(U.amy, "select * from public.guess_cities(array['Some Festival Inglewood CA', 'Private Wedding France'])");
+  assert.equal(g.length, 1); assert.equal(g[0].place, 'Some Festival Inglewood CA');
+});
+await test('Signed-out visitors cannot search cities', () => fails(as(null, "select * from public.search_cities('den')"), /permission denied/));
+
+await test('World city loader: inserts, links suburbs to metros, is idempotent, and is service-role only', async () => {
+  const want = new Set(['Long Beach', 'Oakland', 'Lagos', 'Kapolei', 'Ikeja']);
+  const sample = WORLD.cities.filter((r) => want.has(r[1]) || (typeof r[9] === 'number' && WORLD.cities.some((x) => want.has(x[1]) && x[0] === r[9])));
+  const sampleIds = new Set(sample.map((r) => r[0]));
+  const metros = WORLD.cities.filter((r) => sample.some((x) => x[9] === r[0]) && !sampleIds.has(r[0]));
+  const batch = [...sample, ...metros];
+  await db.query('select public.set_featured_city_geo($1)', [JSON.stringify(WORLD.curated)]);
+  const first = (await db.query('select public.import_cities($1) n', [JSON.stringify(batch)])).rows[0].n;
+  const again = (await db.query('select public.import_cities($1) n', [JSON.stringify(batch)])).rows[0].n;
+  assert.ok(first >= 3); assert.equal(again, 0, 'second run adds nothing');
+  await db.query('select public.link_city_metros($1)', [JSON.stringify(batch.filter((r) => r[9] !== null).map((r) => [r[0], r[9]]))]);
+  const lb = (await db.query(`select m.name from public.cities c join public.cities m on m.id = c.metro_id where c.name = 'Long Beach' and c.country = 'US'`)).rows[0];
+  assert.equal(lb?.name, 'Los Angeles', 'Long Beach counts as Los Angeles');
+  const oak = (await db.query(`select m.name from public.cities c join public.cities m on m.id = c.metro_id where c.name = 'Oakland'`)).rows[0];
+  assert.equal(oak?.name, 'San Francisco');
+  const la = (await db.query(`select lat, geonameid from public.cities where name = 'Los Angeles'`)).rows[0];
+  assert.ok(la.lat > 33 && la.lat < 35 && la.geonameid, 'featured city got coordinates');
+  await fails(as(U.amy, 'select public.import_cities($1)', ['[]']), /permission denied/);
 });
 
 // ---------------------------------------------------------------- report

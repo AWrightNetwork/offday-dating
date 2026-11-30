@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { useReference, cityLabel } from './useReference';
+import { useReference } from './useReference';
+import CityPicker from './CityPicker';
 import { NO_BACKGROUND_CHECKS } from '@/lib/legal';
 
 export type ProfileValues = {
@@ -12,7 +13,7 @@ export type ProfileValues = {
 export default function ProfileForm({ initial, isNew, onSave, saving }: {
   initial: ProfileValues; isNew: boolean; saving: boolean; onSave: (v: ProfileValues) => void;
 }) {
-  const { cities, roles } = useReference();
+  const { roles } = useReference();
   const [v, setV] = useState<ProfileValues>(initial);
   const [adult, setAdult] = useState(!isNew);
   const [terms, setTerms] = useState(!isNew);
@@ -49,12 +50,7 @@ export default function ProfileForm({ initial, isNew, onSave, saving }: {
           <input id="rtitle" maxLength={60} placeholder="Monitor engineer, 1st AD, stage manager" value={v.role_title} onChange={(e) => set('role_title', e.target.value)} />
         </label>
       </div>
-      <label className="field" htmlFor="home"><span>Home base</span>
-        <select id="home" value={v.home_city_id ?? ''} onChange={(e) => set('home_city_id', e.target.value ? Number(e.target.value) : null)}>
-          <option value="">Choose a city</option>
-          {cities.map((c) => <option key={c.id} value={c.id}>{cityLabel(c)}</option>)}
-        </select>
-      </label>
+      <CityPicker label="Home base" value={v.home_city_id} onChange={(id) => set('home_city_id', id)} placeholder="Search any city" />
       <label className="field" htmlFor="bio"><span>My perfect off day</span>
         <textarea id="bio" maxLength={500} placeholder="Sleep past call time, find the best tacos in town…" value={v.bio} onChange={(e) => set('bio', e.target.value)} />
       </label>

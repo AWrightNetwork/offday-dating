@@ -1,0 +1,64 @@
+'use client';
+import { useEffect, useId, useRef, useState } from 'react';
+import { createClient } from '@/lib/supabase/client';
+import { cityLabel } from './useReference';
+
+type Hit = { id: number; name: string; region: string | null; country: string; metro_name: string | null };
+
+/** Type-ahead city search over the world city list. Calls onChange with the chosen city id. */
+export default function CityPicker({ value, onChange, label, placeholder = 'Search any city', required = false, compact = false }: {
+  value: number | null; onChange: (id: number | null) => void; label: string; placeholder?: string; required?: boolean; compact?: boolean;
+}) {
+  const id = useId();
+  const [text, setText] = useState('');
+  const [hits, setHits] = useState<Hit[]>([]);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  // Show the current city's name.
+  useEffect(() => {
+    if (!value) { setText(''); return; }
+    createClient().from('cities').select('id, name, region, country').eq('id', value).maybeSingle()
+      .then(({ data }) => { if (data) setText(cityLabel(data)); });
+  }, [value]);
+
+  function search(q: string) {
+    setText(q); setOpen(true); setActive(0);
+    clearTimeout(timer.current);
+    if (q.trim().length < 2) { setHits([]); return; }
+    timer.current = setTimeout(async () => {
+      const { data } = await createClient().rpc('search_cities', { q: q.trim(), max_results: 8 });
+      setHits((data ?? []) as Hit[]);
+    }, 160);
+  }
+  function choose(h: Hit) { onChange(h.id); setText(cityLabel(h)); setOpen(false); setHits([]); }
+
+  return (
+    <div className={compact ? 'citypick compact' : 'citypick field'}>
+      {!compact && <label htmlFor={id}><span>{label}</span></label>}
+      <input id={id} type="text" role="combobox" aria-expanded={open && hits.length > 0} aria-controls={`${id}-list`}
+        aria-autocomplete="list" aria-label={compact ? label : undefined} autoComplete="off" required={required && !value}
+        placeholder={placeholder} value={text}
+        onChange={(e) => search(e.target.value)} onFocus={(e) => e.target.select()}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onKeyDown={(e) => {
+          if (!open || !hits.length) return;
+          if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, hits.length - 1)); }
+          if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
+          if (e.key === 'Enter') { e.preventDefault(); choose(hits[active]); }
+          if (e.key === 'Escape') setOpen(false);
+        }} />
+      {open && hits.length > 0 && (
+        <ul id={`${id}-list`} role="listbox" className="citylist">
+          {hits.map((h, i) => (
+            <li key={h.id} role="option" aria-selected={i === active} onMouseDown={(e) => { e.preventDefault(); choose(h); }}>
+              <b>{h.name}</b> <span>{cityLabel(h).slice(h.name.length + 2)}</span>
+              {h.metro_name && <small>Counts as {h.metro_name}</small>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

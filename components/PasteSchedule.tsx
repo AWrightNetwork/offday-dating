@@ -1,8 +1,9 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Sheet from './Sheet';
 import { createClient } from '@/lib/supabase/client';
-import { useReference, cityLabel } from './useReference';
+import { useReference } from './useReference';
+import CityPicker from './CityPicker';
 import { parseSchedule, type DayType } from '@/lib/parseSchedule';
 import { fmtDate, localToday, DAY_LABEL } from '@/lib/format';
 import { readScheduleFile } from '@/lib/readScheduleFile';
@@ -11,21 +12,40 @@ type Row = { date: string; cityId: number | null; dayType: DayType; raw: string;
 
 /** Paste a day sheet, itinerary or routing; review what was found; add it all at once. */
 export default function PasteSchedule({ uid, existing, onDone }: { uid: string; existing: string[]; onDone: () => void }) {
-  const { cities } = useReference();
+  const { cities } = useReference(true);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const [edits, setEdits] = useState<Record<string, Partial<Row>>>({});
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
   const [reading, setReading] = useState('');
+  const [guesses, setGuesses] = useState<Record<string, number>>({});
   const today = localToday();
 
-  const rows: Row[] = useMemo(() => {
+  const parsed = useMemo(() => {
     if (!text.trim() || !cities.length) return [];
-    return parseSchedule(text, cities, today)
-      .filter((l) => l.date && l.date >= today)
-      .map((l) => ({ date: l.date!, cityId: l.cityId, dayType: l.dayType, raw: l.raw, place: l.place, keep: !!l.cityId, ...edits[l.date!] }));
-  }, [text, cities, today, edits]);
+    return parseSchedule(text, cities, today).filter((l) => l.date && l.date >= today);
+  }, [text, cities, today]);
+
+  // Places the phone couldn't match (smaller cities, suburbs): ask the server's world list.
+  useEffect(() => {
+    const places = parsed.filter((l) => !l.cityId && l.place).map((l) => l.place);
+    if (!places.length) return;
+    let live = true;
+    const t = setTimeout(() => createClient().rpc('guess_cities', { places }).then(({ data }) => {
+      if (!live || !data) return;
+      const byPlace = new Map((data as { place: string; id: number }[]).map((g) => [g.place, g.id]));
+      const next: Record<string, number> = {};
+      for (const l of parsed) { const id = !l.cityId ? byPlace.get(l.place) : undefined; if (id) next[l.date!] = id; }
+      setGuesses(next);
+    }), 400);
+    return () => { live = false; clearTimeout(t); };
+  }, [parsed]);
+
+  const rows: Row[] = parsed.map((l) => {
+    const cityId = l.cityId ?? guesses[l.date!] ?? null;
+    return { date: l.date!, cityId, dayType: l.dayType, raw: l.raw, place: l.place, keep: !!cityId, ...edits[l.date!] };
+  });
   const ready = rows.filter((r) => r.keep && r.cityId);
   const edit = (date: string, patch: Partial<Row>) => setEdits((e) => ({ ...e, [date]: { ...e[date], ...patch } }));
 
@@ -33,7 +53,7 @@ export default function PasteSchedule({ uid, existing, onDone }: { uid: string; 
     const f = e.target.files?.[0]; e.target.value = '';
     if (!f) return;
     setMsg(''); setReading(`Reading ${f.name}…`);
-    try { setEdits({}); setText(await readScheduleFile(f)); setReading(`Read ${f.name}. Check the dates below.`); }
+    try { setEdits({}); setGuesses({}); setText(await readScheduleFile(f)); setReading(`Read ${f.name}. Check the dates below.`); }
     catch (err) { setReading(''); setMsg(err instanceof Error ? err.message : 'Could not read that file.'); }
   }
 
@@ -73,11 +93,8 @@ export default function PasteSchedule({ uid, existing, onDone }: { uid: string; 
                 <div key={r.date} className={r.cityId ? 'prow' : 'prow need'}>
                   <input type="checkbox" aria-label={`Include ${fmtDate(r.date)}`} checked={r.keep} onChange={(e) => edit(r.date, { keep: e.target.checked })} />
                   <b>{fmtDate(r.date)}</b>
-                  <label className="sr" htmlFor={`pc-${r.date}`}>City for {fmtDate(r.date)}</label>
-                  <select id={`pc-${r.date}`} value={r.cityId ?? ''} onChange={(e) => edit(r.date, { cityId: e.target.value ? Number(e.target.value) : null, keep: !!e.target.value })}>
-                    <option value="">{r.cityId ? '' : 'Pick nearest city'}</option>
-                    {cities.map((c) => <option key={c.id} value={c.id}>{cityLabel(c)}</option>)}
-                  </select>
+                  <CityPicker compact label={`City for ${fmtDate(r.date)}`} value={r.cityId} placeholder="Pick nearest city"
+                    onChange={(id) => edit(r.date, { cityId: id, keep: !!id })} />
                   <label className="sr" htmlFor={`pt-${r.date}`}>Day type for {fmtDate(r.date)}</label>
                   <select id={`pt-${r.date}`} className="dt" value={r.dayType} onChange={(e) => edit(r.date, { dayType: e.target.value as DayType })}>
                     {Object.entries(DAY_LABEL).map(([k, v]) => <option key={k} value={k}>{v.replace(' day', '')}</option>)}

@@ -11,6 +11,7 @@ export default function Admin() {
   const [reports, setReports] = useState<Report[]>([]);
   const [code, setCode] = useState('');
   const [msg, setMsg] = useState('');
+  const [cityMsg, setCityMsg] = useState('');
   const load = () => {
     const sb = createClient();
     sb.rpc('admin_member_queue').then(({ data }) => setMembers((data ?? []) as Member[]));
@@ -26,6 +27,14 @@ export default function Admin() {
     e.preventDefault();
     const { error } = await createClient().rpc('admin_create_invite', { invite_code: code.trim(), uses: 1 });
     setMsg(error ? 'Could not create that code (it may already exist).' : `Invite ${code.trim()} created.`); setCode('');
+  };
+  const importCities = async () => {
+    setCityMsg('Loading world cities… this takes about a minute. Keep this page open.');
+    try {
+      const r = await fetch('/api/admin/import-cities', { method: 'POST' });
+      const j = await r.json();
+      setCityMsg(r.ok ? `Done: ${j.inserted} cities added, ${j.linked} linked to their metro area, ${j.total_cities} cities in total.` : `Stopped: ${j.error}`);
+    } catch { setCityMsg('The request failed. Try again; it is safe to run more than once.'); }
   };
   if (members === null) return <p className="meta">Loading…</p>;
   if (members.length === 0) return <div className="empty"><b>Admins only</b></div>;
@@ -72,6 +81,10 @@ export default function Admin() {
           </tbody>
         </table>
       </div>
+      <h2>World cities</h2>
+      <p className="meta">One-time setup: adds about 24,000 cities worldwide (every city over 15,000 people) and links suburbs to their metro area. Safe to run again.</p>
+      <button className="btn small" onClick={importCities}>Load world cities</button>
+      {cityMsg && <p className="meta" role="status">{cityMsg}</p>}
       <p className="meta" style={{ marginTop: 12 }}>Only mark someone verified after checking their entertainment or travel work (for example a laminate, credits, a call sheet, or a reference you trust). See docs/MODERATION.md.</p>
     </>
   );
