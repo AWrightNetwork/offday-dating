@@ -1,6 +1,6 @@
 # Testing results
 
-## Database privacy tests: 33 / 33 passed (2026-11-29)
+## Database privacy tests: 36 / 36 passed (2026-11-30)
 Command: `npm run test:db`. Runs the real migration in an in-memory Postgres (PGlite) with stand-ins for Supabase's `auth` schema, then attempts each forbidden action as a signed-in member or anonymous visitor.
 
 ```
