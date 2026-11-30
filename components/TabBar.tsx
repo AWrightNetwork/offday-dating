@@ -26,6 +26,11 @@ export default function TabBar({ userId }: { userId: string }) {
       .subscribe();
     return () => { sb.removeChannel(ch); };
   }, [userId]);
+  // Home-screen icon badge mirrors the unread count (where the device supports it).
+  useEffect(() => {
+    const n = navigator as Navigator & { setAppBadge?: (c: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
+    if (unread > 0) n.setAppBadge?.(unread).catch(() => {}); else n.clearAppBadge?.().catch(() => {});
+  }, [unread]);
   const inChat = /^\/matches\/.+/.test(path); // the chat screen has its own composer on phones
   return (
     <>

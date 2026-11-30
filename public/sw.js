@@ -1,0 +1,26 @@
+// Off Day service worker: shows push notifications and opens the right screen when tapped.
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+
+self.addEventListener('push', (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch { d = { title: 'Off Day', body: event.data && event.data.text() }; }
+  const title = d.title || 'Off Day';
+  event.waitUntil(Promise.all([
+    self.registration.showNotification(title, {
+      body: d.body || '', tag: d.tag || 'offday', renotify: true,
+      icon: '/icon-192.png', badge: '/icon-192.png', data: { url: d.url || '/discover' },
+    }),
+    (typeof d.badge === 'number' && self.navigator && self.navigator.setAppBadge) ? self.navigator.setAppBadge(d.badge).catch(() => {}) : Promise.resolve(),
+  ]));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || '/discover', self.location.origin).href;
+  event.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of all) { if (c.url.startsWith(self.location.origin)) { await c.focus(); return c.navigate(url); } }
+    return self.clients.openWindow(url);
+  })());
+});

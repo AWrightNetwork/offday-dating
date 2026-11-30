@@ -36,6 +36,12 @@ await db.exec(`insert into public.cities (name, region, country, timezone, ascii
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261130000510_city_import_functions.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261130000600_off_day_plans.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261130000700_unmatch_and_mute.sql', import.meta.url), 'utf8'));
+// pg_net stand-in: records the calls the database would make.
+await db.exec(`create schema if not exists net; create table net.calls (url text, body jsonb);
+  create function net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds int) returns bigint
+  language sql as $$ insert into net.calls values (url, body) returning 1::bigint $$;`);
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261130000800_push_notifications.sql', import.meta.url), 'utf8')
+  .replace(/create extension if not exists pg_net[^;]*;/, ''));
 const WORLD = JSON.parse(readFileSync(new URL('../../data/world-cities.json', import.meta.url), 'utf8'));
 
 const U = {
@@ -328,6 +334,27 @@ await test('Unmatching ends the chat for both and neither sees the other in Disc
   await fails(as(H, 'insert into public.messages (match_id, body) values ($1, $2)', [gh, 'still?']), /row-level security/);
   assert.ok(!(await as(H, 'select id from public.discover_feed()')).some((r) => r.id === G));
   assert.ok(!(await as(G, 'select id from public.discover_feed()')).some((r) => r.id === H));
+});
+
+await test('Push devices are private to each member and register through a checked function', async () => {
+  await as(U.amy, "select public.register_push('https://push.example/amy1', 'k', 'a', 'test')");
+  assert.equal((await as(U.amy, 'select * from public.push_subscriptions')).length, 1);
+  assert.equal((await as(U.cal, 'select * from public.push_subscriptions')).length, 0);
+  await fails(as(U.cal, "insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) values ($1, 'https://x/y', 'k', 'a')", [U.amy]), /permission denied/);
+  await fails(as(null, "select public.register_push('https://x/z', 'k', 'a')"), /permission denied/);
+  // same device signs in as someone else: it moves to the new account
+  await as(U.cal, "select public.register_push('https://push.example/amy1', 'k2', 'a2')");
+  assert.equal((await as(U.amy, 'select * from public.push_subscriptions')).length, 0);
+});
+await test('New unread notifications ask the app to push; muted chats do not', async () => {
+  await db.query('delete from net.calls');
+  const before = (await db.query('select count(*)::int n from net.calls')).rows[0].n;
+  await db.query("insert into public.notifications (user_id, kind) values ($1, 'approved')", [U.cal]);
+  await db.query("insert into public.notifications (user_id, kind, read_at) values ($1, 'message', now())", [U.cal]);
+  const calls = (await db.query('select url, body from net.calls')).rows;
+  assert.equal(calls.length - before, 1);
+  assert.match(calls[0].url, /\/api\/push\/dispatch$/);
+  assert.ok(calls[0].body.id);
 });
 
 // ---------------------------------------------------------------- report

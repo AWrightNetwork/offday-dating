@@ -1,0 +1,60 @@
+import { NextResponse } from 'next/server';
+import webpush from 'web-push';
+import { createAdminClient } from '@/lib/supabase/admin';
+
+// Called by the database when a notification is created. Carries only an id; everything is re-checked here:
+// the notification must exist, be unread, be recent and not already pushed. Each one is pushed at most once.
+export async function POST(req: Request) {
+  const { id } = await req.json().catch(() => ({ id: null }));
+  if (!Number.isInteger(id)) return NextResponse.json({ ok: false }, { status: 400 });
+  const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY, priv = process.env.VAPID_PRIVATE_KEY;
+  if (!pub || !priv) return NextResponse.json({ ok: false, error: 'push not configured' }, { status: 503 });
+  webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:hello@offdaydating.com', pub, priv);
+
+  const db = createAdminClient();
+  const since = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+  // Claim it: only one request can flip pushed_at from null.
+  const { data: n } = await db.from('notifications').update({ pushed_at: new Date().toISOString() })
+    .eq('id', id).is('pushed_at', null).is('read_at', null).gte('created_at', since)
+    .select('id, user_id, kind, match_id').maybeSingle();
+  if (!n) return NextResponse.json({ ok: true, skipped: true });
+
+  let name = 'Someone';
+  if (n.match_id) {
+    const { data: m } = await db.from('matches').select('user_a, user_b').eq('id', n.match_id).maybeSingle();
+    const other = m ? (m.user_a === n.user_id ? m.user_b : m.user_a) : null;
+    if (other) { const { data: p } = await db.from('profiles').select('first_name').eq('id', other).maybeSingle(); if (p) name = p.first_name; }
+  }
+  let title = 'Off Day', body = 'You have something new.', url = '/discover';
+  if (n.kind === 'match') { title = 'It’s a match'; body = `You and ${name} liked each other. Plan the off day.`; url = `/matches/${n.match_id}`; }
+  if (n.kind === 'message') { title = name; body = 'Sent you a message'; url = `/matches/${n.match_id}`; }
+  if (n.kind === 'plan') {
+    const { data: recent } = await db.from('plans').select('status, created_at, responded_at').eq('match_id', n.match_id!)
+      .order('created_at', { ascending: false }).limit(10);
+    const pl = (recent ?? []).sort((a, b) => (b.responded_at ?? b.created_at).localeCompare(a.responded_at ?? a.created_at))[0];
+    title = 'Off-day plan';
+    body = !pl ? `${name} sent an off-day plan`
+      : pl.status === 'accepted' ? `${name} accepted your plan`
+      : pl.status === 'declined' ? `${name} can’t make it`
+      : pl.status === 'cancelled' ? `${name} cancelled a plan`
+      : `${name} suggested an off-day plan`;
+    url = `/matches/${n.match_id}`;
+  }
+  if (n.kind === 'approved') { title = 'You’re in'; body = 'Welcome to Off Day. Add your schedule to see who’s in your next city.'; url = '/me'; }
+  if (n.kind === 'verified') { title = 'You’re verified'; body = 'Your profile now shows the Verified badge.'; url = '/me'; }
+
+  const { count } = await db.from('notifications').select('*', { count: 'exact', head: true }).eq('user_id', n.user_id).is('read_at', null);
+  const payload = JSON.stringify({ title, body, url, tag: n.match_id ?? n.kind, badge: count ?? 0 });
+  const { data: subs } = await db.from('push_subscriptions').select('id, endpoint, p256dh, auth').eq('user_id', n.user_id);
+  let sent = 0;
+  await Promise.all((subs ?? []).map(async (s) => {
+    try {
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 60 * 60 * 24, urgency: 'high' });
+      sent++;
+    } catch (e) {
+      const code = (e as { statusCode?: number }).statusCode;
+      if (code === 404 || code === 410) await db.from('push_subscriptions').delete().eq('id', s.id); // device unsubscribed
+    }
+  }));
+  return NextResponse.json({ ok: true, sent });
+}

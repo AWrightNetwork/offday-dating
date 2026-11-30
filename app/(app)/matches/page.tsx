@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import Avatar from '@/components/Avatar';
 import SwipeRow from '@/components/SwipeRow';
 import ActionMenu from '@/components/ActionMenu';
+import PushToggle from '@/components/PushToggle';
 import { usePhotoUrls } from '@/components/usePhotoUrls';
 import { fmtDate } from '@/lib/format';
 
@@ -40,6 +41,7 @@ export default function Matches() {
   return (
     <>
       <h1>Messages</h1>
+      <PushToggle compact />
       {rows === null ? <p className="meta">Loading…</p> : rows.length === 0 ? (
         <div className="empty"><b>No matches yet</b>When you and someone both like each other, they show up here.</div>
       ) : (
