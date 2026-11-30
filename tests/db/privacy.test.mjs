@@ -357,6 +357,67 @@ await test('New unread notifications ask the app to push; muted chats do not', a
   assert.ok(calls[0].body.id);
 });
 
+// ---------------------------------------------------------------- Crossroads home + alerts
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261130000900_crossroads_home.sql', import.meta.url), 'utf8'));
+const P = '00000000-0000-4000-8000-00000000c0f1', Q = '00000000-0000-4000-8000-00000000c0f2',
+      R = '00000000-0000-4000-8000-00000000c0f3', S = '00000000-0000-4000-8000-00000000c0f4';
+await db.query('insert into auth.users (id) values ($1), ($2), ($3), ($4)', [P, Q, R, S]);
+await mk(P, 'Pia'); await mk(Q, 'Quin'); await mk(R, 'Rae', "tour_name='North Loop'"); await mk(S, 'Sol', "tour_name='north loop'");
+await db.query("update public.profiles set status = 'approved' where id in ($1, $2, $3, $4)", [P, Q, R, S]);
+await db.query("update public.profiles set hide_from_own_tour = true, home_city_id = $2 where id = $1", [R, OMA]);
+const OFFP = [P, day(30), OMA, 'off'];
+await as(P, 'insert into public.stops (user_id, stop_date, city_id, day_type) values ($1,$2,$3,$4), ($1,$5,$6,$7)', [...OFFP, day(31), KC, 'show']);
+const crossAlerts = (u) => as(u, "select about_date::text d, about_city c from public.notifications where kind = 'crossroad' and read_at is null");
+
+await test('Crossroads alert: someone new on your date notifies you once, not the uploader', async () => {
+  await as(Q, 'insert into public.stops (user_id, stop_date, city_id, day_type) values ($1,$2,$3,$4), ($1,$5,$6,$7)', [Q, day(30), OMA, 'off', day(31), KC, 'show']);
+  const a = await crossAlerts(P);
+  assert.equal(a.length, 1, 'one alert even though two dates overlap');
+  assert.equal(a[0].d, day(30)); assert.equal(a[0].c, OMA);
+  assert.equal((await crossAlerts(Q)).length, 0, 'the uploader is not alerted');
+});
+await test('Crossroads alert: no second alert while the first is unread; opening Crossroads clears it', async () => {
+  await as(R, 'insert into public.stops (user_id, stop_date, city_id) values ($1,$2,$3)', [R, day(30), OMA]);
+  assert.equal((await crossAlerts(P)).length, 1);
+  await as(P, 'select public.mark_crossroads_read()');
+  assert.equal((await crossAlerts(P)).length, 0);
+});
+await test('Crossroads alert: re-saving the same stop does not alert; moving it to a shared city does', async () => {
+  await as(Q, "update public.stops set day_type = 'off' where user_id = $1 and stop_date = $2", [Q, day(31)]);
+  assert.equal((await crossAlerts(P)).length, 0, 'same city, same date: nothing new');
+  await as(Q, 'insert into public.stops (user_id, stop_date, city_id) values ($1,$2,$3)', [Q, day(32), DEN]);
+  await as(P, 'insert into public.stops (user_id, stop_date, city_id) values ($1,$2,$3)', [P, day(32), CHI]);
+  await as(P, 'select public.mark_crossroads_read()');
+  await as(Q, 'update public.stops set city_id = $3 where user_id = $1 and stop_date = $2', [Q, day(32), CHI]);
+  assert.equal((await crossAlerts(P)).length, 1);
+  await as(P, 'select public.mark_crossroads_read()');
+});
+await test('Crossroads alert: hidden-from-tour and blocked members are never alerted', async () => {
+  await as(S, 'insert into public.stops (user_id, stop_date, city_id) values ($1,$2,$3)', [S, day(30), OMA]);
+  assert.equal((await crossAlerts(R)).length, 0, 'same tour, hide on');
+  await as(S, "select public.block_member($1, 'Harassment', 'test')", [Q]);
+  await as(Q, 'select public.mark_crossroads_read()');
+  await as(S, 'insert into public.stops (user_id, stop_date, city_id) values ($1,$2,$3)', [S, day(31), KC]);
+  assert.ok(!(await crossAlerts(Q)).some((r) => r.d === day(31)), 'blocked member is not told');
+});
+await test('Crossroads alert functions cannot be called by members or visitors', async () => {
+  await fails(as(P, "select public.notify_new_crossroads('[]'::jsonb)"), /permission denied/);
+  await fails(as(null, 'select public.mark_crossroads_read()'), /permission denied/);
+  await fails(as(null, 'select * from public.crossroads()'), /permission denied/);
+});
+await test('Crossroads feed: both-off first, crossing counts, local flag, nothing beyond shared stops', async () => {
+  const rows = await as(P, 'select stop_date::text d, city_name, my_day, people from public.crossroads()');
+  const oma = rows.find((r) => r.d === day(30));
+  const ids = oma.people.map((x) => x.id);
+  assert.equal(ids[0], Q, 'Quin is also off: listed first');
+  assert.equal(oma.people[0].tier, 0);
+  assert.equal(oma.people[0].crossings, 3, 'Pia and Quin share three dates');
+  const rae = oma.people.find((x) => x.id === R);
+  assert.equal(rae.is_local, true, 'Rae lives in Omaha');
+  assert.equal(rae.crossings, 1);
+  assert.ok(!JSON.stringify(rows).includes('tour_name') && !JSON.stringify(rows).includes('birth_date'));
+});
+
 // ---------------------------------------------------------------- report
 const pass = results.filter((r) => r.ok).length;
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : '\n      ' + r.err}`);

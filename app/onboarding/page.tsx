@@ -48,7 +48,7 @@ export default function Onboarding() {
       if (error) return setErr('Could not load your account. Reload to try again.');
       if (!p) return setStep(0);
       let saved = NaN; try { saved = Number(localStorage.getItem(KEY)); } catch {}
-      if (!Number.isFinite(saved) || saved < 1) return router.replace('/discover'); // an existing member, not mid-setup
+      if (!Number.isFinite(saved) || saved < 1) return router.replace('/crossroads'); // an existing member, not mid-setup
       setFirst(p.first_name); setRoleCat(p.role_category_id); setRoleTitle(p.role_title ?? ''); setHome(p.home_city_id);
       setBio(p.bio ?? ''); setMode(p.mode);
       setDisc({ tour_name: p.tour_name ?? '', company: p.company ?? '', hide_from_own_tour: p.hide_from_own_tour, hide_from_company: p.hide_from_company, reveal_city_on_day: p.reveal_city_on_day, snoozed: p.snoozed });
@@ -76,7 +76,7 @@ export default function Onboarding() {
   async function finish() {
     try { localStorage.removeItem(KEY); } catch {}
     const { data } = await createClient().from('profiles').select('status').eq('id', uid!).maybeSingle();
-    router.replace(data?.status === 'approved' ? '/discover' : '/pending'); router.refresh();
+    router.replace(data?.status === 'approved' ? '/crossroads' : '/pending'); router.refresh();
   }
 
   const maxBirth = new Date(Date.now() - 18 * 365.25 * 864e5).toISOString().slice(0, 10);

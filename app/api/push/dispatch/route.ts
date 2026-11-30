@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import webpush from 'web-push';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { fmtDate } from '@/lib/format';
 
 // Called by the database when a notification is created. Carries only an id; everything is re-checked here:
 // the notification must exist, be unread, be recent and not already pushed. Each one is pushed at most once.
@@ -16,7 +17,7 @@ export async function POST(req: Request) {
   // Claim it: only one request can flip pushed_at from null.
   const { data: n } = await db.from('notifications').update({ pushed_at: new Date().toISOString() })
     .eq('id', id).is('pushed_at', null).is('read_at', null).gte('created_at', since)
-    .select('id, user_id, kind, match_id').maybeSingle();
+    .select('id, user_id, kind, match_id, about_date, about_city').maybeSingle();
   if (!n) return NextResponse.json({ ok: true, skipped: true });
 
   let name = 'Someone';
@@ -25,7 +26,7 @@ export async function POST(req: Request) {
     const other = m ? (m.user_a === n.user_id ? m.user_b : m.user_a) : null;
     if (other) { const { data: p } = await db.from('profiles').select('first_name').eq('id', other).maybeSingle(); if (p) name = p.first_name; }
   }
-  let title = 'Off Day', body = 'You have something new.', url = '/discover';
+  let title = 'Off Day', body = 'You have something new.', url = '/crossroads';
   if (n.kind === 'match') { title = 'It’s a match'; body = `You and ${name} liked each other. Plan the off day.`; url = `/matches/${n.match_id}`; }
   if (n.kind === 'message') { title = name; body = 'Sent you a message'; url = `/matches/${n.match_id}`; }
   if (n.kind === 'plan') {
@@ -39,6 +40,18 @@ export async function POST(req: Request) {
       : pl.status === 'cancelled' ? `${name} cancelled a plan`
       : `${name} suggested an off-day plan`;
     url = `/matches/${n.match_id}`;
+  }
+  if (n.kind === 'crossroad') {
+    // No names on the lock screen: only your own city and date.
+    const [{ data: c }, { data: st }] = await Promise.all([
+      db.from('cities').select('name').eq('id', n.about_city ?? -1).maybeSingle(),
+      db.from('stops').select('day_type').eq('user_id', n.user_id).eq('stop_date', n.about_date ?? '').maybeSingle(),
+    ]);
+    const when = n.about_date ? fmtDate(n.about_date) : 'an upcoming date';
+    title = 'New crossroads';
+    body = c ? `Someone new will be in ${c.name} on ${when}${st?.day_type === 'off' ? ', your off day' : ''}.`
+      : 'Someone new is crossing your route.';
+    url = '/crossroads';
   }
   if (n.kind === 'approved') { title = 'You’re in'; body = 'Welcome to Off Day. Add your schedule to see who’s in your next city.'; url = '/me'; }
   if (n.kind === 'verified') { title = 'You’re verified'; body = 'Your profile now shows the Verified badge.'; url = '/me'; }

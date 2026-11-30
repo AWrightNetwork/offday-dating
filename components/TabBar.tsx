@@ -7,8 +7,8 @@ import { createClient } from '@/lib/supabase/client';
 import { IconCards, IconCross, IconChat, IconMe } from './icons';
 
 const TABS = [
-  { href: '/discover', label: 'Discover', Icon: IconCards },
   { href: '/crossroads', label: 'Crossroads', Icon: IconCross },
+  { href: '/discover', label: 'Discover', Icon: IconCards },
   { href: '/matches', label: 'Messages', Icon: IconChat },
   { href: '/me', label: 'Me', Icon: IconMe },
 ];
@@ -16,10 +16,15 @@ const TABS = [
 export default function TabBar({ userId }: { userId: string }) {
   const path = usePathname();
   const [unread, setUnread] = useState(0);
+  const [newCross, setNewCross] = useState(false);
   useEffect(() => {
     const sb = createClient();
-    const load = () => sb.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null)
-      .then(({ count }) => setUnread(count ?? 0));
+    const load = () => {
+      sb.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null).neq('kind', 'crossroad')
+        .then(({ count }) => setUnread(count ?? 0));
+      sb.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null).eq('kind', 'crossroad')
+        .then(({ count }) => setNewCross((count ?? 0) > 0));
+    };
     load();
     const ch = sb.channel('notif-' + userId)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` }, load)
@@ -35,13 +40,14 @@ export default function TabBar({ userId }: { userId: string }) {
   return (
     <>
       <nav className="side" aria-label="Main">
-        <Link href="/discover" className="side-brand" aria-label="Off Day Dating home"><img src="/brand/wordmark.png" alt="Off Day Dating" width={176} height={32} /></Link>
+        <Link href="/crossroads" className="side-brand" aria-label="Off Day Dating home"><img src="/brand/wordmark.png" alt="Off Day Dating" width={176} height={32} /></Link>
         {TABS.map(({ href, label, Icon }) => {
           const on = path.startsWith(href);
           return (
             <Link key={href} href={href} aria-current={on ? 'page' : undefined}>
               <Icon /><span>{label}</span>
               {href === '/matches' && unread > 0 && <span className="count" aria-label={`${unread} unread`}>{unread}</span>}
+              {href === '/crossroads' && newCross && !on && <span className="count" aria-label="New crossroads">New</span>}
             </Link>
           );
         })}
@@ -55,6 +61,7 @@ export default function TabBar({ userId }: { userId: string }) {
               <Link key={href} href={href} aria-current={on ? 'page' : undefined} aria-label={label}>
                 <Icon />{on && label}
                 {href === '/matches' && unread > 0 && !on && <span className="unread" aria-label={`${unread} unread`} />}
+                {href === '/crossroads' && newCross && !on && <span className="unread" aria-label="New crossroads" />}
               </Link>
             );
           })}

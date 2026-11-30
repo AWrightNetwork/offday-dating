@@ -28,7 +28,7 @@ export default function Pending() {
         </label>
         <button className="btn" disabled={busy}>{busy ? 'Checking…' : 'Join'}</button>
       </form>
-      <p className="meta" style={{ marginTop: 20 }}>Already approved? <a href="/discover">Go to Discover</a></p>
+      <p className="meta" style={{ marginTop: 20 }}>Already approved? <a href="/crossroads">Go to Crossroads</a></p>
     </main>
   );
 }

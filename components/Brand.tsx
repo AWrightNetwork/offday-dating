@@ -3,7 +3,7 @@ import Link from 'next/link';
 export default function Brand({ right, white = false }: { right?: React.ReactNode; white?: boolean }) {
   return (
     <div className="top brandbar">
-      <Link href="/discover" className="brand" aria-label="Off Day Dating home">
+      <Link href="/crossroads" className="brand" aria-label="Off Day Dating home">
         <img src={white ? '/brand/wordmark-white.png' : '/brand/wordmark.png'} alt="Off Day Dating" width={154} height={28} />
       </Link>
       {right}

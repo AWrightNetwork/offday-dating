@@ -9,7 +9,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(Promise.all([
     self.registration.showNotification(title, {
       body: d.body || '', tag: d.tag || 'offday', renotify: true,
-      icon: '/icon-192.png', badge: '/icon-192.png', data: { url: d.url || '/discover' },
+      icon: '/icon-192.png', badge: '/icon-192.png', data: { url: d.url || '/crossroads' },
     }),
     (typeof d.badge === 'number' && self.navigator && self.navigator.setAppBadge) ? self.navigator.setAppBadge(d.badge).catch(() => {}) : Promise.resolve(),
   ]));
@@ -17,7 +17,7 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = new URL((event.notification.data && event.notification.data.url) || '/discover', self.location.origin).href;
+  const url = new URL((event.notification.data && event.notification.data.url) || '/crossroads', self.location.origin).href;
   event.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const c of all) { if (c.url.startsWith(self.location.origin)) { await c.focus(); return c.navigate(url); } }
