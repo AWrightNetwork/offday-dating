@@ -4,3 +4,4 @@
 | --- | --- | --- |
 | 2026-11-29 | 0.1.0 | Initial standalone codebase: schema, privacy rules, 33 DB tests, Next.js app. Not yet deployed. |
 | 2026-11-29 | 0.1.1 | Deployed to offday-dating.vercel.app on Supabase project mbfzhkphtkcvljdzebop. Test 1 (two accounts) passed. |
+| 2026-11-29 | 0.1.2 | offdaydating.com connected; sign-in links use the real domain. |
