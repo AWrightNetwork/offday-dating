@@ -34,6 +34,7 @@ await db.exec(`insert into public.cities (name, region, country, timezone, ascii
   ('Lagos', null, 'NG', 'Africa/Lagos', 'Lagos', 9000000), ('Las Palmas', null, 'ES', 'Atlantic/Canary', 'Las Palmas', 380000);
   update public.cities set population = 3900000 where name = 'Los Angeles';`);
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261130000510_city_import_functions.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261130000600_off_day_plans.sql', import.meta.url), 'utf8'));
 const WORLD = JSON.parse(readFileSync(new URL('../../data/world-cities.json', import.meta.url), 'utf8'));
 
 const U = {
@@ -190,6 +191,28 @@ await test('Members cannot see other people\'s matches', async () => {
   assert.equal((await as(U.eve, 'select * from public.matches')).length, 0);
 });
 
+let planId;
+await test('Plan our off day: a matched member proposes on a shared date; the other is notified', async () => {
+  planId = (await as(U.amy, "select public.propose_plan($1, $2, 'afternoon', '11:00', 'coffee', 'Union Station', null) p", [matchId, day(5)]))[0].p;
+  assert.ok(planId);
+  const seen = await as(U.ben, 'select place, status, city_id from public.plans where match_id = $1', [matchId]);
+  assert.equal(seen.length, 1); assert.equal(seen[0].place, 'Union Station'); assert.equal(seen[0].city_id, DEN);
+  const n = await as(U.ben, "select count(*)::int n from public.notifications where kind = 'plan'");
+  assert.equal(n[0].n, 1);
+});
+await test('Plans need a date both members share in the same city', () =>
+  fails(as(U.amy, "select public.propose_plan($1, $2, 'evening', null, 'food', 'Somewhere', null)", [matchId, day(6)]), /no shared city/));
+await test('Nobody outside the match can see or propose plans', async () => {
+  assert.equal((await as(U.cal, 'select * from public.plans')).length, 0);
+  await fails(as(U.cal, "select public.propose_plan($1, $2, 'evening', null, 'food', 'X spot', null)", [matchId, day(5)]), /not available/);
+});
+await test('Only the other member can accept; plans cannot be written directly', async () => {
+  await fails(as(U.amy, "select public.respond_plan($1, 'accepted')", [planId]), /not allowed/);
+  await fails(as(U.amy, "update public.plans set status = 'accepted' where id = $1", [planId]), /permission denied/);
+  await fails(as(U.amy, "insert into public.plans (match_id, proposer_id, plan_date, city_id, slot, kind, place) values ($1,$2,$3,$4,'morning','coffee','x y')", [matchId, U.amy, day(5), DEN]), /permission denied/);
+  await as(U.ben, "select public.respond_plan($1, 'accepted')", [planId]);
+  assert.equal((await as(U.amy, 'select status from public.plans where id = $1', [planId]))[0].status, 'accepted');
+});
 await test('Blocking ends the match and stops all contact both ways', async () => {
   await as(U.ben, "select public.block_member($1, 'Harassment', 'test')", [U.amy]);
   await fails(as(U.amy, 'insert into public.messages (match_id, body) values ($1, $2)', [matchId, 'still there?']), /row-level security/);
@@ -198,6 +221,10 @@ await test('Blocking ends the match and stops all contact both ways', async () =
   assert.equal((await as(U.amy, 'select * from public.get_profile_card($1)', [U.ben])).length, 0);
   assert.ok(!(await as(U.amy, 'select id from public.discover_feed()')).some((r) => r.id === U.ben));
   await fails(as(U.amy, 'select public.like_member($1)', [U.ben]), /not available/);
+});
+await test('After a block, plans disappear and no new plans can be made', async () => {
+  assert.equal((await as(U.amy, 'select * from public.plans')).length, 0);
+  await fails(as(U.amy, "select public.propose_plan($1, $2, 'evening', null, 'food', 'Somewhere', null)", [matchId, day(5)]), /not available/);
 });
 await test('Blocks are private: the blocked member cannot see the block', async () => {
   assert.equal((await as(U.amy, 'select * from public.blocks')).length, 0);
