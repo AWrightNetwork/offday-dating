@@ -43,7 +43,7 @@ export default function Discover() {
           </div>
         </ProfileCard>
       ) : (
-        <div className="empty"><b>You&apos;ve seen everyone for now</b>Add more routing in Me to find people in more cities. New members show up here as soon as they&apos;re approved.</div>
+        <div className="empty"><b>You&apos;ve seen everyone for now</b>Add more dates in Me to find people in more cities. New members show up here as soon as they&apos;re approved.</div>
       )}
       {match && <MatchScreen name={match.name} city={match.city} matchId={match.id} onClose={() => setMatch(null)} />}
     </>

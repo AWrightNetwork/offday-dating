@@ -3,7 +3,7 @@ import type { Metadata, Viewport } from 'next';
 
 export const metadata: Metadata = {
   title: 'Off Day Dating',
-  description: 'Dating for people who live on the road. Same city, same off day.',
+  description: 'Dating and friends for people in entertainment who travel for work. Same city, same off day.',
   appleWebApp: { capable: true, title: 'Off Day', statusBarStyle: 'default' },
   icons: { icon: '/icon-192.png', apple: '/apple-touch-icon.png' },
 };

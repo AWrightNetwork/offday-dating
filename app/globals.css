@@ -126,7 +126,38 @@ nav.tabs .unread { position: absolute; top: 10px; right: 10px; width: 9px; heigh
 table.admin { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.admin td, table.admin th { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-.prose { font-size: 15px; } .prose h2 { font-size: 17px; }
+.prose { font-size: 15px; } .prose h2 { font-size: 17px; } .prose h3 { font-size: 15px; margin: 16px 0 4px; }
+.disclosure { font-weight: 800; text-transform: uppercase; font-size: 16px; line-height: 1.35; letter-spacing: .01em; margin: 14px 0; }
+.disclosure.small { color: var(--mute); }
+.hero { margin: -20px -18px 20px; padding: 56px 22px 28px; color: #fff; background: radial-gradient(120% 90% at 80% 0%, #4a63ff 0%, #2944e6 38%, #14205f 100%); border-radius: 0 0 28px 28px; }
+.hero h1 { font-size: 34px; color: #fff; }
+.hero p { margin: 6px 0 0; font-weight: 600; opacity: .9; }
+.hero .brand, .hero .brand small { color: #fff; }
+.hero .pills { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+.hero .pills span { background: rgba(255,255,255,.16); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 700; }
+.foot { margin-top: 28px; font-size: 13px; color: var(--mute); text-align: center; }
+
+/* Desktop: left sidebar (design guide), phones keep the bottom tab bar. */
+nav.side { display: none; }
+@media (min-width: 960px) {
+  body { background: var(--page); }
+  nav.side { display: flex; flex-direction: column; gap: 4px; position: fixed; top: 0; bottom: 0; left: 0; width: 248px; padding: 24px 16px; background: #fff; border-right: 1px solid var(--line); z-index: 7; }
+  nav.side a { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 14px; border-radius: 14px; color: var(--ink); text-decoration: none; font-weight: 700; font-size: 15px; }
+  nav.side a:hover { background: var(--soft); }
+  nav.side a[aria-current='page'] { background: var(--tint); color: var(--blue-ink); }
+  nav.side .side-brand { font-size: 24px; font-weight: 800; letter-spacing: -.03em; margin-bottom: 18px; height: auto; }
+  nav.side .side-brand:hover { background: none; }
+  nav.side .side-brand small { font-size: 13px; color: var(--mute); font-weight: 600; letter-spacing: 0; }
+  nav.side .count { margin-left: auto; min-width: 22px; height: 22px; border-radius: 999px; background: var(--blue); color: #fff; font-size: 12px; display: grid; place-items: center; padding: 0 6px; }
+  nav.side .side-foot { margin-top: auto; font-size: 12px; color: var(--mute); padding: 0 14px; }
+  nav.side .side-foot a { display: inline; height: auto; padding: 0; font-size: 12px; font-weight: 600; color: var(--mute); }
+  nav.tabs { display: none; }
+  .app-main { margin-left: 248px; padding: 32px 24px; }
+  .app-main .shell { max-width: 640px; min-height: calc(100vh - 64px); border-radius: 28px; padding: 28px 32px 48px; box-shadow: 0 2px 6px rgba(27,27,31,.04), 0 16px 36px rgba(27,27,31,.06); }
+  .app-main .composer { left: calc(248px + (100% - 248px) / 2); width: min(640px, calc(100% - 296px)); border-radius: 20px 20px 0 0; }
+  .app-main .msgs { padding-bottom: 110px; }
+}
+
 
 @media (prefers-reduced-motion: no-preference) {
   .card, .match { animation: rise .28s ease-out; }

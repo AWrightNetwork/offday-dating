@@ -19,9 +19,14 @@ export default function Login() {
   }
   return (
     <main className="shell">
+      <div className="hero">
+        <h1>Your next city could change everything.</h1>
+        <p>Same city. Same off day. For people in entertainment who travel for work.</p>
+        <div className="pills"><span>Dating</span><span>Industry friends</span><span>On the road</span></div>
+      </div>
       <Brand />
-      <h1>Sign in</h1>
-      <p className="sub">We&apos;ll email you a sign-in link. No password to remember.</p>
+      <h2>Join Off Day or sign in</h2>
+      <p className="sub">We&apos;ll email you a link. No password to remember. Membership is by invitation during the founding beta.</p>
       {state === 'sent' ? (
         <div className="note good" role="status">Check your email for a link to {email}. It expires in one hour.</div>
       ) : (
@@ -33,6 +38,7 @@ export default function Login() {
           <button className="btn" disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : 'Email me a sign-in link'}</button>
         </form>
       )}
+      <p className="foot"><a href="/safety">Safety</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></p>
     </main>
   );
 }

@@ -26,6 +26,7 @@ await db.exec(`
 `);
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261130000100_core_schema.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/seed.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261130000300_entertainment_roles.sql', import.meta.url), 'utf8'));
 
 const U = {
   admin: '00000000-0000-4000-8000-000000000001', amy: '00000000-0000-4000-8000-0000000000a1',
@@ -49,7 +50,7 @@ async function as(user, sql, params = []) {
 const fails = async (p, re) => { let ok = false; try { await p; } catch (e) { ok = re ? re.test(e.message) : true; if (!ok) throw new Error('wrong error: ' + e.message); } if (!ok) throw new Error('expected an error, call succeeded'); };
 
 // ---- members create their own profiles and routing ----
-const mk = (u, name, extra = '') => as(u, `insert into public.profiles (id, first_name, birth_date, mode${extra ? ', ' + extra.split('=')[0] : ''}) values ($1, $2, '1994-05-01', 'both'${extra ? ', ' + extra.split('=')[1] : ''})`, [u, name]);
+const mk = (u, name, extra = '') => as(u, `insert into public.profiles (id, first_name, birth_date, mode, terms_version${extra ? ', ' + extra.split('=')[0] : ''}) values ($1, $2, '1994-05-01', 'both', '2026-11-30'${extra ? ', ' + extra.split('=')[1] : ''})`, [u, name]);
 await mk(U.admin, 'Aubrey');
 await mk(U.amy, 'Amy', "tour_name='Spring Arena Run'");
 await mk(U.ben, 'Ben', "tour_name='Velvet Hours Tour'");
@@ -68,11 +69,11 @@ await test('Anonymous visitors cannot call discover', () => fails(as(null, 'sele
 
 await test('Under-18 birth date is rejected', async () => {
   await db.query("insert into auth.users (id) values ('00000000-0000-4000-8000-0000000000f1')");
-  await fails(as('00000000-0000-4000-8000-0000000000f1', `insert into public.profiles (id, first_name, birth_date) values ('00000000-0000-4000-8000-0000000000f1', 'Kid', $1)`, [day(-365 * 17)]), /adults_only/);
+  await fails(as('00000000-0000-4000-8000-0000000000f1', `insert into public.profiles (id, first_name, birth_date, terms_version) values ('00000000-0000-4000-8000-0000000000f1', 'Kid', $1, 'v1')`, [day(-365 * 17)]), /adults_only/);
 });
 await test('A member cannot create a profile for someone else', async () => {
   await db.query("insert into auth.users (id) values ('00000000-0000-4000-8000-0000000000f2')");
-  await fails(as(U.amy, `insert into public.profiles (id, first_name, birth_date) values ('00000000-0000-4000-8000-0000000000f2', 'X', '1990-01-01')`), /row-level security/);
+  await fails(as(U.amy, `insert into public.profiles (id, first_name, birth_date, terms_version) values ('00000000-0000-4000-8000-0000000000f2', 'X', '1990-01-01', 'v1')`), /row-level security/);
 });
 await test('A member cannot approve or verify themselves', () => fails(as(U.amy, "update public.profiles set status = 'approved', verification = 'verified' where id = $1", [U.amy]), /permission denied/));
 await test('A member cannot change their birth date after signup', () => fails(as(U.amy, "update public.profiles set birth_date = '2001-01-01' where id = $1", [U.amy]), /permission denied/));
@@ -207,6 +208,22 @@ await test('Deleting an account removes the member\'s data everywhere', async ()
   await db.query('delete from auth.users where id = $1', [U.eve]);
   assert.equal((await db.query('select count(*)::int n from public.profiles where id = $1', [U.eve])).rows[0].n, 0);
   assert.equal((await db.query('select count(*)::int n from public.stops where user_id = $1', [U.eve])).rows[0].n, 0);
+});
+
+await test('A profile cannot be created without accepting the terms', async () => {
+  await db.query("insert into auth.users (id) values ('00000000-0000-4000-8000-0000000000f3')");
+  await fails(as('00000000-0000-4000-8000-0000000000f3', `insert into public.profiles (id, first_name, birth_date) values ('00000000-0000-4000-8000-0000000000f3', 'NoTerms', '1990-01-01')`), /terms_required/);
+});
+await test('Terms acceptance time is stamped by the server and cannot be set by the client', async () => {
+  const r = (await db.query('select terms_version, terms_accepted_at from public.profiles where id = $1', [U.amy])).rows[0];
+  assert.equal(r.terms_version, '2026-11-30'); assert.ok(r.terms_accepted_at);
+  await db.query("insert into auth.users (id) values ('00000000-0000-4000-8000-0000000000f4')");
+  await fails(as('00000000-0000-4000-8000-0000000000f4', `insert into public.profiles (id, first_name, birth_date, terms_version, terms_accepted_at) values ('00000000-0000-4000-8000-0000000000f4', 'Faker', '1990-01-01', 'v1', '2000-01-01')`), /permission denied/);
+});
+await test('Entertainment industries are offered as role groups', async () => {
+  const rows = await as(U.amy, 'select name, industry from public.role_categories');
+  const inds = new Set(rows.map((r) => r.industry));
+  for (const i of ['Touring and live music', 'Film and TV', 'Sports', 'Theater and touring shows', 'Other travel for work']) assert.ok(inds.has(i), i);
 });
 
 // ---------------------------------------------------------------- report

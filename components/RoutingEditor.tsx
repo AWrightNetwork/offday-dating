@@ -68,7 +68,7 @@ export default function RoutingEditor({ uid }: { uid: string }) {
           </label>
         </div>
         <button className="btn ghost">+ Add stop</button>
-        <p className="meta" style={{ marginTop: 8 }}>Your routing is private. Others only ever see the days you share a city with them.</p>
+        <p className="meta" style={{ marginTop: 8 }}>Your travel schedule is private. Others only ever see the days you share a city with them.</p>
       </form>
     </>
   );

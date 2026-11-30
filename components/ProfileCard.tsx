@@ -11,7 +11,7 @@ export default function ProfileCard({ card, children }: { card: Card; children?:
     <div className="card">
       <div className="photo">
         {main ? <img src={main} alt={`Photo of ${card.first_name}`} /> : <span className="ini">{card.first_name.charAt(0).toUpperCase()}</span>}
-        {card.verified && <span className="badge">Verified crew</span>}
+        {card.verified && <span className="badge">Verified</span>}
         {next && <span className="chip">Same city · {fmtDate(next.date)}{card.shared.length > 1 ? ` +${card.shared.length - 1}` : ''}</span>}
       </div>
       <div className="body">

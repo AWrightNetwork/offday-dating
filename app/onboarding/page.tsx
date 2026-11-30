@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import Brand from '@/components/Brand';
 import ProfileForm, { type ProfileValues } from '@/components/ProfileForm';
 import { createClient } from '@/lib/supabase/client';
+import { TERMS_VERSION } from '@/lib/legal';
 
 export default function Onboarding() {
   const router = useRouter();
@@ -25,7 +26,7 @@ export default function Onboarding() {
     if (!uid) return;
     setSaving(true); setError('');
     // insert, never upsert: an existing profile can't be overwritten from here
-    const { error: e } = await createClient().from('profiles').insert({ id: uid, ...v, first_name: v.first_name.trim() });
+    const { error: e } = await createClient().from('profiles').insert({ id: uid, ...v, first_name: v.first_name.trim(), terms_version: TERMS_VERSION });
     setSaving(false);
     if (e) return setError(e.message.includes('adults_only') ? 'Off Day is for adults 18 and over.' : 'Could not save your profile. Try again.');
     router.replace('/pending');
@@ -34,7 +35,7 @@ export default function Onboarding() {
     <main className="shell">
       <Brand />
       <h1>Welcome to Off Day</h1>
-      <p className="sub">Set up your profile. You&apos;ll add your routing and photos next.</p>
+      <p className="sub">Set up your profile. You&apos;ll add your travel dates and photos next.</p>
       {error && <div className="note warn" role="alert">{error}</div>}
       {uid ? <ProfileForm isNew saving={saving} onSave={save}
         initial={{ first_name: '', birth_date: '', role_category_id: null, role_title: '', home_city_id: null, bio: '', mode: 'both' }} />

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 
-const REASONS = ['Harassment or abuse', 'Fake profile or not crew', 'Under 18', 'Inappropriate photos', 'Spam or scam', 'Other'];
+const REASONS = ['Harassment or abuse', 'Fake profile or not in the industry', 'Under 18', 'Inappropriate photos', 'Spam or scam', 'Other'];
 
 export default function SafetyActions({ id, name }: { id: string; name: string }) {
   const router = useRouter();

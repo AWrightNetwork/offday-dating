@@ -7,3 +7,4 @@
 | 2026-11-29 | 0.1.2 | offdaydating.com connected; sign-in links use the real domain. |
 | 2026-11-29 | 0.1.3 | App moves to app.offdaydating.com (offdaydating.com stays the GoDaddy landing site). Installable on phones (web app manifest, home-screen icon, full-screen). |
 | 2026-11-29 | 0.1.4 | Sign-in email from no-reply@offdaydating.com via Resend; verified by sign-in on app.offdaydating.com. |
+| 2026-11-30 | 0.2.0 | Entertainment-first positioning (roles grouped by industry: touring, film and TV, festivals and events, sports, theater, artist teams, other work travel). Safety page with safety policy and tips; no-background-check disclosure at signup, on profiles and in Terms; terms acceptance required and stamped server-side; contact email filled in; desktop sidebar layout; sign-in screen uses the design guide's headline. 36/36 DB tests; live migration applied; advisor shows no new findings. |

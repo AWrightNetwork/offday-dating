@@ -17,7 +17,7 @@ export default function AccountActions() {
     <div className="stack">
       <button className="btn ghost" onClick={signOut}>Sign out</button>
       <h2>Delete account</h2>
-      <p className="meta">This permanently deletes your profile, photos, routing, likes, matches and messages. It can&apos;t be undone.</p>
+      <p className="meta">This permanently deletes your profile, photos, travel dates, likes, matches and messages. It can&apos;t be undone.</p>
       {err && <div className="note warn" role="alert">{err}</div>}
       <label className="field" htmlFor="del"><span>Type DELETE to confirm</span><input id="del" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" /></label>
       <button className="btn danger" disabled={busy || confirm !== 'DELETE'} onClick={del}>{busy ? 'Deleting…' : 'Delete my account'}</button>

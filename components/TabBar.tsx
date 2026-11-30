@@ -8,7 +8,7 @@ import { IconCards, IconCross, IconChat, IconMe } from './icons';
 const TABS = [
   { href: '/discover', label: 'Discover', Icon: IconCards },
   { href: '/crossroads', label: 'Crossroads', Icon: IconCross },
-  { href: '/matches', label: 'Matches', Icon: IconChat },
+  { href: '/matches', label: 'Messages', Icon: IconChat },
   { href: '/me', label: 'Me', Icon: IconMe },
 ];
 
@@ -25,18 +25,35 @@ export default function TabBar({ userId }: { userId: string }) {
       .subscribe();
     return () => { sb.removeChannel(ch); };
   }, [userId]);
-  if (/^\/matches\/.+/.test(path)) return null; // the chat screen has its own composer
+  const inChat = /^\/matches\/.+/.test(path); // the chat screen has its own composer on phones
   return (
-    <nav className="tabs" aria-label="Main">
-      {TABS.map(({ href, label, Icon }) => {
-        const on = path.startsWith(href);
-        return (
-          <Link key={href} href={href} aria-current={on ? 'page' : undefined} aria-label={label}>
-            <Icon />{on && label}
-            {href === '/matches' && unread > 0 && !on && <span className="unread" aria-label={`${unread} unread`} />}
-          </Link>
-        );
-      })}
-    </nav>
+    <>
+      <nav className="side" aria-label="Main">
+        <Link href="/discover" className="side-brand">off day <small>dating</small></Link>
+        {TABS.map(({ href, label, Icon }) => {
+          const on = path.startsWith(href);
+          return (
+            <Link key={href} href={href} aria-current={on ? 'page' : undefined}>
+              <Icon /><span>{label}</span>
+              {href === '/matches' && unread > 0 && <span className="count" aria-label={`${unread} unread`}>{unread}</span>}
+            </Link>
+          );
+        })}
+        <div className="side-foot"><Link href="/safety">Safety</Link> · <Link href="/terms">Terms</Link> · <Link href="/privacy">Privacy</Link></div>
+      </nav>
+      {!inChat && (
+        <nav className="tabs" aria-label="Main">
+          {TABS.map(({ href, label, Icon }) => {
+            const on = path.startsWith(href);
+            return (
+              <Link key={href} href={href} aria-current={on ? 'page' : undefined} aria-label={label}>
+                <Icon />{on && label}
+                {href === '/matches' && unread > 0 && !on && <span className="unread" aria-label={`${unread} unread`} />}
+              </Link>
+            );
+          })}
+        </nav>
+      )}
+    </>
   );
 }

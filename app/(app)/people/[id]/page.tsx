@@ -1,4 +1,5 @@
 'use client';
+import { NO_BACKGROUND_CHECKS } from '@/lib/legal';
 import Link from 'next/link';
 import { use, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -37,6 +38,7 @@ export default function Person({ params }: { params: Promise<{ id: string }> }) 
             </div>}
       </ProfileCard>
       <SafetyActions id={card.id} name={card.first_name} />
+      <p className="disclosure small">{NO_BACKGROUND_CHECKS} <Link href="/safety">Safety tips</Link></p>
       {match && <MatchScreen name={card.first_name} city={card.shared[0]?.city} matchId={match} onClose={() => setMatch(null)} />}
     </>
   );

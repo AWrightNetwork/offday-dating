@@ -1,5 +1,7 @@
 'use client';
 import { useState } from 'react';
+import Link from 'next/link';
+import { CONTACT_EMAIL } from '@/lib/legal';
 import ProfileForm, { type ProfileValues } from '@/components/ProfileForm';
 import PhotoManager from '@/components/PhotoManager';
 import RoutingEditor from '@/components/RoutingEditor';
@@ -19,17 +21,19 @@ export default function MeClient({ uid, profile, discretion, verification }: { u
   return (
     <>
       <h1>Me</h1>
-      {verification === 'verified' ? <div className="note good">Verified touring crew</div>
-        : <div className="note">Not yet verified. The Off Day team verifies crew by hand; you&apos;ll get a badge once confirmed.</div>}
+      {verification === 'verified' ? <div className="note good">Verified industry member</div>
+        : <div className="note">Not yet verified. The Off Day team verifies members by hand; you&apos;ll get a badge once confirmed.</div>}
       <h2>Photos</h2>
       <PhotoManager uid={uid} />
       <h2>Profile</h2>
       {msg && <div className="note good" role="status">{msg}</div>}
       <ProfileForm isNew={false} saving={saving} onSave={save} initial={profile} />
-      <h2 id="routing">My routing</h2>
+      <h2 id="schedule">My travel schedule</h2>
       <RoutingEditor uid={uid} />
       <h2>Discretion</h2>
       <DiscretionForm uid={uid} initial={discretion} />
+      <h2>Help and safety</h2>
+      <p className="meta"><Link href="/safety">Safety tips and policy</Link> · <Link href="/terms">Terms</Link> · <Link href="/privacy">Privacy</Link> · <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p>
       <h2>Account</h2>
       <AccountActions />
     </>

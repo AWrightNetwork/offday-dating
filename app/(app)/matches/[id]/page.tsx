@@ -72,7 +72,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
       </div>
       <div className="msgs">
         {more && <button className="btn small ghost" style={{ alignSelf: 'center' }} onClick={loadEarlier}>Load earlier messages</button>}
-        <div className="b sys">You matched. Keep first meetups in public places, and tell someone on your crew where you&apos;re going.</div>
+        <div className="b sys">You matched. Keep first meetups in public places, and tell a friend or someone you work with where you&apos;re going.</div>
         {msgs.map((m) => <div key={m.id} className={`b${m.sender_id === me ? ' me' : ''}`}>{m.body}</div>)}
         {err && <div className="note warn" role="alert">{err}</div>}
         <div ref={bottom} />

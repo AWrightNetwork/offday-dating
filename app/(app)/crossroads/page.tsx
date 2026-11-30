@@ -24,8 +24,8 @@ export default function Crossroads() {
       <p className="sub">Who will be in the same city on the same day as you.</p>
       {error && <div className="note warn" role="alert">{error}</div>}
       {stops === null ? <p className="meta">Loading…</p> : stops.length === 0 ? (
-        <div className="empty"><b>No upcoming dates</b>Add your routing in Me to see who you&apos;ll cross paths with.
-          <div style={{ marginTop: 14 }}><Link className="btn small" href="/me#routing">Add routing</Link></div></div>
+        <div className="empty"><b>No upcoming dates</b>Add your travel dates in Me to see who you&apos;ll cross paths with.
+          <div style={{ marginTop: 14 }}><Link className="btn small" href="/me#schedule">Add dates</Link></div></div>
       ) : stops.map((s) => (
         <div className="stopcard" key={s.stop_date}>
           <div className="when">{fmtDate(s.stop_date)}<span className={`daytag ${s.my_day === 'off' ? 'off' : ''}`}>{DAY_LABEL[s.my_day]}</span></div>

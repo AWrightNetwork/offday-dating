@@ -1,3 +1,4 @@
+import { CONTACT_EMAIL, NO_BACKGROUND_CHECKS } from '@/lib/legal';
 import LegalPage from '@/components/LegalPage';
 export const metadata = { title: 'Terms · Off Day Dating' };
 export default function Terms() {
@@ -9,16 +10,17 @@ export default function Terms() {
       <ul>
         <li>No harassment, threats, hate, or sexual content sent without consent.</li>
         <li>No fake profiles, impersonation, spam, scams or selling.</li>
-        <li>Respect discretion: don&apos;t share other members&apos; profiles, routing or messages outside the app.</li>
+        <li>Respect discretion: don&apos;t share other members&apos; profiles, travel dates or messages outside the app.</li>
       </ul>
       <h2>Safety</h2>
-      <p>Off Day does not run criminal background checks. &ldquo;Verified crew&rdquo; means the Off Day team has checked that someone works in touring; it is not a guarantee of character. Meet in public and tell someone where you&apos;re going.</p>
+      <p className="disclosure">{NO_BACKGROUND_CHECKS}</p>
+      <p>See our <a href="/safety">Safety tips</a>. A &ldquo;Verified&rdquo; badge means the Off Day team has checked that someone works in entertainment or travels for work; it is not a guarantee of character. Meet in public and tell someone where you&apos;re going.</p>
       <h2>Moderation</h2>
       <p>We may suspend or remove accounts that break these terms. Use Report on any profile or chat.</p>
       <h2>The beta</h2>
       <p>The founding beta is free and may change, pause or have bugs. We&apos;ll tell members about material changes.</p>
       <h2>Contact</h2>
-      <p>[CONTACT EMAIL]</p>
+      <p><a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p>
     </LegalPage>
   );
 }

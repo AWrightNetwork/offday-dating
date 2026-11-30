@@ -72,7 +72,7 @@ export default function Admin() {
           </tbody>
         </table>
       </div>
-      <p className="meta" style={{ marginTop: 12 }}>Only mark someone verified after checking their touring work (for example a tour laminate, credits, or a reference you trust). See docs/MODERATION.md.</p>
+      <p className="meta" style={{ marginTop: 12 }}>Only mark someone verified after checking their entertainment or travel work (for example a laminate, credits, a call sheet, or a reference you trust). See docs/MODERATION.md.</p>
     </>
   );
 }
