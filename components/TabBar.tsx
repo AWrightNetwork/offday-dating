@@ -1,4 +1,5 @@
 'use client';
+/* eslint-disable @next/next/no-img-element */
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -29,7 +30,7 @@ export default function TabBar({ userId }: { userId: string }) {
   return (
     <>
       <nav className="side" aria-label="Main">
-        <Link href="/discover" className="side-brand">off day <small>dating</small></Link>
+        <Link href="/discover" className="side-brand" aria-label="Off Day Dating home"><img src="/brand/wordmark.png" alt="Off Day Dating" width={176} height={32} /></Link>
         {TABS.map(({ href, label, Icon }) => {
           const on = path.startsWith(href);
           return (

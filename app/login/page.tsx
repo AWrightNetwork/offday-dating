@@ -20,11 +20,11 @@ export default function Login() {
   return (
     <main className="shell">
       <div className="hero">
+        <Brand white />
         <h1>Your next city could change everything.</h1>
         <p>Same city. Same off day. For people in entertainment who travel for work.</p>
         <div className="pills"><span>Dating</span><span>Industry friends</span><span>On the road</span></div>
       </div>
-      <Brand />
       <h2>Join Off Day or sign in</h2>
       <p className="sub">We&apos;ll email you a link. No password to remember. Membership is by invitation during the founding beta.</p>
       {state === 'sent' ? (

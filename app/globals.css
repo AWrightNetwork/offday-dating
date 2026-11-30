@@ -25,7 +25,8 @@ a { color: var(--blue-ink); }
 
 .shell { max-width: 480px; min-height: 100vh; margin: 0 auto; background: var(--bg); padding: 20px 18px 120px; position: relative; }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
-.brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 22px; letter-spacing: -.03em; text-decoration: none; color: var(--ink); }
+.brand { display: flex; align-items: center; text-decoration: none; color: var(--ink); }
+.brand img { display: block; height: 28px; width: auto; }
 .brand i { width: 30px; height: 30px; border-radius: 9px; background: var(--blue); display: grid; place-items: center; }
 .brand small { font-size: 13px; font-weight: 600; color: var(--mute); letter-spacing: 0; }
 .pill { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; background: var(--tint); color: var(--blue-ink); font-size: 13px; font-weight: 700; white-space: nowrap; }
@@ -132,7 +133,7 @@ table.admin td, table.admin th { padding: 8px 6px; border-bottom: 1px solid var(
 .hero { margin: -20px -18px 20px; padding: 56px 22px 28px; color: #fff; background: radial-gradient(120% 90% at 80% 0%, #4a63ff 0%, #2944e6 38%, #14205f 100%); border-radius: 0 0 28px 28px; }
 .hero h1 { font-size: 34px; color: #fff; }
 .hero p { margin: 6px 0 0; font-weight: 600; opacity: .9; }
-.hero .brand, .hero .brand small { color: #fff; }
+.hero .brand img { height: 34px; margin-bottom: 18px; }
 .hero .pills { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
 .hero .pills span { background: rgba(255,255,255,.16); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 700; }
 .foot { margin-top: 28px; font-size: 13px; color: var(--mute); text-align: center; }
@@ -153,6 +154,8 @@ nav.side { display: none; }
   nav.side .side-foot a { display: inline; height: auto; padding: 0; font-size: 12px; font-weight: 600; color: var(--mute); }
   nav.tabs { display: none; }
   .app-main { margin-left: 248px; padding: 32px 24px; }
+  .app-main .brandbar .brand { visibility: hidden; }
+  nav.side .side-brand img { display: block; height: 32px; width: auto; }
   .app-main .shell { max-width: 640px; min-height: calc(100vh - 64px); border-radius: 28px; padding: 28px 32px 48px; box-shadow: 0 2px 6px rgba(27,27,31,.04), 0 16px 36px rgba(27,27,31,.06); }
   .app-main .composer { left: calc(248px + (100% - 248px) / 2); width: min(640px, calc(100% - 296px)); border-radius: 20px 20px 0 0; }
   .app-main .msgs { padding-bottom: 110px; }
