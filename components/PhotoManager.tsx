@@ -17,12 +17,13 @@ async function cleanImage(file: File): Promise<Blob> {
   return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('encode failed'))), 'image/jpeg', 0.86));
 }
 
-export default function PhotoManager({ uid }: { uid: string }) {
+export default function PhotoManager({ uid, onCount }: { uid: string; onCount?: (n: number) => void }) {
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [msg, setMsg] = useState('');
   const urls = usePhotoUrls(photos.map((p) => p.storage_path));
   const load = () => createClient().from('photos').select('id, storage_path, position').order('position').then(({ data }) => setPhotos(data ?? []));
   useEffect(() => { load(); }, []);
+  useEffect(() => { onCount?.(photos.length); }, [photos.length, onCount]);
 
   async function add(file?: File) {
     if (!file) return;
