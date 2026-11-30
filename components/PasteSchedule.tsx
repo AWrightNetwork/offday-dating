@@ -6,7 +6,7 @@ import { useReference, cityLabel } from './useReference';
 import { parseSchedule, type DayType } from '@/lib/parseSchedule';
 import { fmtDate, localToday, DAY_LABEL } from '@/lib/format';
 
-type Row = { date: string; cityId: number | null; dayType: DayType; raw: string; keep: boolean };
+type Row = { date: string; cityId: number | null; dayType: DayType; raw: string; place: string; keep: boolean };
 
 /** Paste a day sheet, itinerary or routing; review what was found; add it all at once. */
 export default function PasteSchedule({ uid, existing, onDone }: { uid: string; existing: string[]; onDone: () => void }) {
@@ -22,7 +22,7 @@ export default function PasteSchedule({ uid, existing, onDone }: { uid: string; 
     if (!text.trim() || !cities.length) return [];
     return parseSchedule(text, cities, today)
       .filter((l) => l.date && l.date >= today)
-      .map((l) => ({ date: l.date!, cityId: l.cityId, dayType: l.dayType, raw: l.raw, keep: true, ...edits[l.date!] }));
+      .map((l) => ({ date: l.date!, cityId: l.cityId, dayType: l.dayType, raw: l.raw, place: l.place, keep: !!l.cityId, ...edits[l.date!] }));
   }, [text, cities, today, edits]);
   const ready = rows.filter((r) => r.keep && r.cityId);
   const edit = (date: string, patch: Partial<Row>) => setEdits((e) => ({ ...e, [date]: { ...e[date], ...patch } }));
@@ -58,7 +58,7 @@ export default function PasteSchedule({ uid, existing, onDone }: { uid: string; 
                   <input type="checkbox" aria-label={`Include ${fmtDate(r.date)}`} checked={r.keep} onChange={(e) => edit(r.date, { keep: e.target.checked })} />
                   <b>{fmtDate(r.date)}</b>
                   <label className="sr" htmlFor={`pc-${r.date}`}>City for {fmtDate(r.date)}</label>
-                  <select id={`pc-${r.date}`} value={r.cityId ?? ''} onChange={(e) => edit(r.date, { cityId: e.target.value ? Number(e.target.value) : null })}>
+                  <select id={`pc-${r.date}`} value={r.cityId ?? ''} onChange={(e) => edit(r.date, { cityId: e.target.value ? Number(e.target.value) : null, keep: !!e.target.value })}>
                     <option value="">{r.cityId ? '' : 'Pick nearest city'}</option>
                     {cities.map((c) => <option key={c.id} value={c.id}>{cityLabel(c)}</option>)}
                   </select>
@@ -66,6 +66,7 @@ export default function PasteSchedule({ uid, existing, onDone }: { uid: string; 
                   <select id={`pt-${r.date}`} className="dt" value={r.dayType} onChange={(e) => edit(r.date, { dayType: e.target.value as DayType })}>
                     {Object.entries(DAY_LABEL).map(([k, v]) => <option key={k} value={k}>{v.replace(' day', '')}</option>)}
                   </select>
+                  {!r.cityId && r.place && <small className="replaces">We read &ldquo;{r.place}&rdquo;. Pick the nearest city to include it.</small>}
                   {existing.includes(r.date) && <small className="replaces">replaces your current stop</small>}
                 </div>
               ))}

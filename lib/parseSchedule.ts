@@ -8,6 +8,7 @@ export type ParsedLine = {
   date: string | null;      // YYYY-MM-DD
   cityId: number | null;
   dayType: DayType;
+  place: string;            // the location text we read (shown when no city matched)
 };
 
 const MONTHS: Record<string, number> = {
@@ -24,6 +25,13 @@ const ALIASES: Record<string, string> = {
   vegas: 'Las Vegas', philly: 'Philadelphia', nola: 'New Orleans', atl: 'Atlanta', slc: 'Salt Lake City',
   okc: 'Oklahoma City', kc: 'Kansas City', dc: 'Washington', 'washington dc': 'Washington', 'washington, dc': 'Washington',
   'st paul': 'Minneapolis', 'saint paul': 'Minneapolis', 'fort worth': 'Dallas', arlington: 'Dallas',
+  'miami beach': 'Miami', 'daly city': 'San Francisco', 'morrison': 'Denver', 'red rocks': 'Denver',
+  bridgeview: 'Chicago', 'saint paul mn': 'Minneapolis', kapolei: 'Honolulu', worcester: 'Boston',
+  'huai khwang': 'Bangkok', 'koto city': 'Tokyo', boom: 'Antwerp', 'east rutherford nj': 'New York',
+  uncasville: 'Hartford', 'mashantucket': 'Hartford', 'george wa': 'Seattle', 'indio': 'Palm Springs',
+  bahamas: 'Nassau', 'st barth': 'Gustavia', 'st barths': 'Gustavia', 'saint barthelemy': 'Gustavia',
+  hamptons: 'The Hamptons', southampton: 'The Hamptons', 'east hampton': 'The Hamptons', montauk: 'The Hamptons',
+  stateline: 'Lake Tahoe', 'south lake tahoe': 'Lake Tahoe', 'brighton and hove': 'Brighton',
   'ft lauderdale': 'Miami', 'fort lauderdale': 'Miami', tempe: 'Phoenix', glendale: 'Phoenix', scottsdale: 'Phoenix',
 };
 
@@ -47,7 +55,18 @@ function withYear(m: number, d: number, today: string): string | null {
 
 function fullYear(y: number) { return y < 100 ? 2000 + y : y; }
 
-export function parseDate(line: string, today: string): { iso: string; rest: string } | null {
+type YearCtx = { year: number; lastMonth: number } | null;
+
+/** Year for a month/day with no year on the line. With a document year (from a header like
+ *  "2026" or "Jan 1, 2026 – Jan 4, 2027"), rows are read in order and roll over at New Year's. */
+function yearFor(m: number, d: number, today: string, ctx: YearCtx): string | null {
+  if (!ctx) return withYear(m, d, today);
+  if (ctx.lastMonth && m < ctx.lastMonth - 5) ctx.year += 1;
+  ctx.lastMonth = m;
+  return valid(ctx.year, m, d) ? `${ctx.year}-${pad(m)}-${pad(d)}` : null;
+}
+
+export function parseDate(line: string, today: string, ctx: YearCtx = null): { iso: string; rest: string } | null {
   let m: RegExpMatchArray | null;
   // 2026-12-04
   if ((m = line.match(/\b(20\d\d)-(\d{1,2})-(\d{1,2})\b/))) {
@@ -58,7 +77,7 @@ export function parseDate(line: string, today: string): { iso: string; rest: str
   if ((m = line.match(/\b(\d{1,2})[/.](\d{1,2})(?:[/.](\d{2,4}))?\b/))) {
     const mo = Number(m[1]), d = Number(m[2]);
     if (mo >= 1 && mo <= 12) {
-      const iso = m[3] ? (valid(fullYear(Number(m[3])), mo, d) ? `${fullYear(Number(m[3]))}-${pad(mo)}-${pad(d)}` : null) : withYear(mo, d, today);
+      const iso = m[3] ? (valid(fullYear(Number(m[3])), mo, d) ? `${fullYear(Number(m[3]))}-${pad(mo)}-${pad(d)}` : null) : yearFor(mo, d, today, ctx);
       if (iso) return { iso, rest: line.replace(m[0], ' ') };
     }
   }
@@ -67,7 +86,7 @@ export function parseDate(line: string, today: string): { iso: string; rest: str
     const mo = MONTHS[m[1].toLowerCase()];
     if (mo) {
       const d = Number(m[2]);
-      const iso = m[3] ? (valid(Number(m[3]), mo, d) ? `${m[3]}-${pad(mo)}-${pad(d)}` : null) : withYear(mo, d, today);
+      const iso = m[3] ? (valid(Number(m[3]), mo, d) ? `${m[3]}-${pad(mo)}-${pad(d)}` : null) : yearFor(mo, d, today, ctx);
       if (iso) return { iso, rest: line.replace(m[0], ' ') };
     }
   }
@@ -76,7 +95,7 @@ export function parseDate(line: string, today: string): { iso: string; rest: str
     const mo = MONTHS[m[2].toLowerCase()];
     if (mo) {
       const d = Number(m[1]);
-      const iso = m[3] ? (valid(Number(m[3]), mo, d) ? `${m[3]}-${pad(mo)}-${pad(d)}` : null) : withYear(mo, d, today);
+      const iso = m[3] ? (valid(Number(m[3]), mo, d) ? `${m[3]}-${pad(mo)}-${pad(d)}` : null) : yearFor(mo, d, today, ctx);
       if (iso) return { iso, rest: line.replace(m[0], ' ') };
     }
   }
@@ -85,8 +104,19 @@ export function parseDate(line: string, today: string): { iso: string; rest: str
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+// Venues whose names contain another city's name ("Madison Square Garden", "Nassau Coliseum").
+const VENUES: Record<string, string> = {
+  'madison square garden': 'New York', msg: 'New York', 'nassau coliseum': 'New York', 'ubs arena': 'New York',
+  'red rocks': 'Denver', 'the gorge': 'Seattle', 'hollywood bowl': 'Los Angeles', 'santa barbara bowl': 'Los Angeles',
+};
+
 export function matchCity(text: string, cities: ParseCity[]): number | null {
-  const lower = ' ' + text.toLowerCase().replace(/[^a-z0-9,. ]+/g, ' ').replace(/\s+/g, ' ') + ' ';
+  const lower = ' ' + text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9,. ]+/g, ' ').replace(/\s+/g, ' ') + ' ';
+  for (const [v, cityName] of Object.entries(VENUES)) {
+    if (new RegExp(`(^|[^a-z])${esc(v)}([^a-z]|$)`).test(lower)) {
+      const t = cities.find((c) => c.name === cityName); if (t) return t.id;
+    }
+  }
   // Longest names first so "Kansas City" wins over a shorter overlap.
   const byLen = [...cities].sort((a, b) => b.name.length - a.name.length);
   for (const c of byLen) {
@@ -113,17 +143,31 @@ export function dayTypeOf(text: string): DayType {
   return 'show';
 }
 
+const NOISE = /\b(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday|show|day|days|off|travel|crew|band|dark|headline|hybrid|full|tbc|tba|private|festival)\b/gi;
+
 export function parseSchedule(text: string, cities: ParseCity[], today: string): ParsedLine[] {
+  const lines = text.split(/\r?\n/);
+  // A year in the first few lines (a header) anchors every date that doesn't carry its own year.
+  // (A year inside a full date like 2026-12-07 or 12/7/2026 doesn't count: those lines carry their own.)
+  const head = lines.slice(0, 12).join(' ').match(/(?:^|[^\d\-\/.])(20\d\d)(?![\-\/.]\d)/);
+  const ctx: YearCtx = head ? { year: Number(head[1]), lastMonth: 0 } : null;
   const out: ParsedLine[] = [];
-  for (const rawLine of text.split(/\r?\n/)) {
+  for (const rawLine of lines) {
     const raw = rawLine.trim();
     if (!raw) continue;
-    const dt = parseDate(raw, today);
+    const dt = parseDate(raw, today, ctx);
     if (!dt) continue; // headers, notes and blank lines are skipped
-    out.push({ raw, date: dt.iso, cityId: matchCity(dt.rest, cities), dayType: dayTypeOf(dt.rest) });
+    if (parseDate(dt.rest, today)) continue; // a date range ("Jan 1, 2026 – Jan 4, 2027") is a header, not a stop
+    const place = dt.rest.replace(NOISE, ' ').replace(/[()\-–—|,:/]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const cityId = matchCity(dt.rest, cities);
+    if (!cityId && !/[A-Za-z]{2,}/.test(place)) continue; // an empty day or a travel day with no place
+    out.push({ raw, date: dt.iso, cityId, dayType: dayTypeOf(dt.rest), place });
   }
-  // One stop per date: the last line for a date wins (day sheets often repeat a date).
+  // One stop per date: a line with a city beats one without; otherwise the last line wins.
   const byDate = new Map<string, ParsedLine>();
-  for (const l of out) byDate.set(l.date!, l);
+  for (const l of out) {
+    const prev = byDate.get(l.date!);
+    if (!prev || l.cityId || !prev.cityId) byDate.set(l.date!, l);
+  }
   return [...byDate.values()].sort((a, b) => a.date!.localeCompare(b.date!));
 }
