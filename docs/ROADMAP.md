@@ -2,7 +2,7 @@
 
 | Phase | Work | Status |
 | --- | --- | --- |
-| 1 Infrastructure | Repo, Supabase org + project, Next.js app, CI, docs | Repo + Supabase project created; code ready; push and Vercel pending access |
+| 1 Infrastructure | Repo, Supabase org + project, Next.js app, CI, docs, Vercel project | Done except: database not yet applied (connector access), Supabase keys in Vercel (Aubrey) |
 | 2 Database and security | Schema, RLS, functions, 33 tests | Done locally; apply to Supabase pending connector access |
 | 3 Core product | Auth, profile, photos, routing, Discover, Crossroads, matches, chat, discretion | Built; live testing pending |
 | 4 Safety and trust | Invites, approval, verification, reports, deletion, legal drafts | Built; email notifications and legal review open |
