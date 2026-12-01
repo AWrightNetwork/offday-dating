@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import Sheet from './Sheet';
 import { createClient } from '@/lib/supabase/client';
 
-const REASONS = ['Harassment or abuse', 'Fake profile or not in the industry', 'Under 18', 'Inappropriate photos', 'Spam or scam', 'Made me feel unsafe', 'Other'];
+const REASONS = ['Assault, violence or threats', 'Harassment or abuse', 'Fake profile or not in the industry', 'Under 18', 'Inappropriate photos', 'Spam or scam', 'Made me feel unsafe', 'Other'];
 
 /** One slide-up menu for every safety action: Share My Date, mute, unmatch, block, report. */
 export default function ActionMenu({ open, onClose, name, otherId, matchId, onShareDate, startWith = 'menu' }: {
@@ -14,7 +14,7 @@ export default function ActionMenu({ open, onClose, name, otherId, matchId, onSh
   const router = useRouter();
   const [mode, setMode] = useState<'menu' | 'report' | 'confirm-unmatch' | 'confirm-block' | 'reported'>(startWith);
   const [muted, setMuted] = useState(false);
-  const [reason, setReason] = useState(REASONS[0]);
+  const [reason, setReason] = useState('');
   const [details, setDetails] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -90,13 +90,13 @@ export default function ActionMenu({ open, onClose, name, otherId, matchId, onSh
           <h2 style={{ marginTop: 0 }}>Report {name}</h2>
           <p className="meta" style={{ marginTop: -6 }}>Reports go only to the Off Day team. Reporting also blocks {name}.</p>
           <label className="field" htmlFor="reason"><span>What happened?</span>
-            <select id="reason" value={reason} onChange={(e) => setReason(e.target.value)}>{REASONS.map((r) => <option key={r}>{r}</option>)}</select>
+            <select id="reason" required value={reason} onChange={(e) => setReason(e.target.value)}><option value="">Choose one</option>{REASONS.map((r) => <option key={r}>{r}</option>)}</select>
           </label>
           <label className="field" htmlFor="details"><span>Details (optional)</span>
             <textarea id="details" maxLength={2000} value={details} onChange={(e) => setDetails(e.target.value)} />
           </label>
           <p className="meta">In danger right now? Call 911 or your local emergency number.</p>
-          <div className="stack"><button className="btn danger" disabled={busy}>Report and block</button>
+          <div className="stack"><button className="btn danger" disabled={busy || !reason}>Report and block</button>
             <button type="button" className="btn ghost" onClick={() => setMode('menu')}>Back</button></div>
         </form>
       )}

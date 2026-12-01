@@ -97,7 +97,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
     if (!confirmed && hurtful(body)) { setNudge(true); return; }
     setNudge(false); setDraft(''); setErr('');
     const { data, error } = await createClient().from('messages').insert({ match_id: id, body }).select('id, sender_id, body, created_at').single();
-    if (error) { setDraft(body); return setErr(limitMessage(error) ?? 'Message not sent. If you were blocked or unmatched, this chat is closed.'); }
+    if (error) { setDraft(body); return setErr(limitMessage(error) ?? 'Message not sent. This chat is closed or paused right now.'); }
     setMsgs((list) => (list.some((x) => x.id === data.id) ? list : [...list, data as Msg]));
   }
 
@@ -151,6 +151,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
       </div>
       <div className="msgs" style={{ paddingBottom: 150 }}>
         {more && <button className="btn small ghost" style={{ alignSelf: 'center' }} onClick={loadEarlier}>Load earlier messages</button>}
+        {shared[0] && <Link href={`/day/${shared[0].date}`} className="b sys day-link">Open your day in {shared[0].city}, {fmtDate(shared[0].date)} →</Link>}
         <div className="b sys">You matched. Keep first meetups in public places, and tell a friend or someone you work with where you&apos;re going.</div>
         {[...msgs.map((m, i) => {
           const scam = m.sender_id !== me ? scamSignal(m.body, i) : null;

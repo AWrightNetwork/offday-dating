@@ -15,6 +15,7 @@ export async function requireMember(opts: { allowPending?: boolean } = {}) {
   const { data: profile } = await supabase.from('profiles')
     .select('id, first_name, status, verification, is_founding_member').eq('id', user.id).maybeSingle();
   if (!profile) redirect('/onboarding');
+  if (profile.status === 'suspended') redirect('/account-review');
   if (profile.status !== 'approved' && !opts.allowPending) redirect('/pending');
   const { data: admin } = await supabase.rpc('is_admin');
   return { supabase, user, profile: profile as MyProfile, isAdmin: admin === true };

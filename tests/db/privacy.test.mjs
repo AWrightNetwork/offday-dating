@@ -50,6 +50,7 @@ await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000500_blo
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000600_role_names.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000700_route_count.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000800_more_travel_roles.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261201001000_day_notes.sql', import.meta.url), 'utf8'));
 const WORLD = JSON.parse(readFileSync(new URL('../../data/world-cities.json', import.meta.url), 'utf8'));
 
 const U = {
@@ -393,6 +394,8 @@ await test('New unread notifications ask the app to push; muted chats do not', a
 
 // ---------------------------------------------------------------- Crossroads home + alerts
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261130000900_crossroads_home.sql', import.meta.url), 'utf8'));
+// Safety tools build on Crossroads' notification kinds, so they load right after it.
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000900_safety_admin.sql', import.meta.url), 'utf8'));
 const P = '00000000-0000-4000-8000-00000000c0f1', Q = '00000000-0000-4000-8000-00000000c0f2',
       R = '00000000-0000-4000-8000-00000000c0f3', S = '00000000-0000-4000-8000-00000000c0f4';
 await db.query('insert into auth.users (id) values ($1), ($2), ($3), ($4)', [P, Q, R, S]);
@@ -602,7 +605,7 @@ const OWN = {
   plans: `exists (select 1 from public.matches m where m.id = match_id and $1 in (m.user_a, m.user_b) and m.ended_at is null
           and not exists (select 1 from public.blocks b where (b.blocker_id, b.blocked_id) in ((m.user_a, m.user_b), (m.user_b, m.user_a))))`,
 };
-const CLOSED = ['invites', 'invite_redemptions', 'blocked_terms']; // nobody but the server
+const CLOSED = ['invites', 'invite_redemptions', 'blocked_terms', 'admin_audit']; // nobody but the server
 const tables = (await db.query("select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and relkind = 'r' order by 1")).rows.map((r) => r.relname);
 const members = (await db.query('select p.id from public.profiles p where not exists (select 1 from public.admins a where a.user_id = p.id)')).rows.map((r) => r.id);
 // Give every member something in each personal table, so the sweep has other people's rows to try.
@@ -636,7 +639,7 @@ await test('Attacker sweep: members cannot change or delete anyone else\'s rows,
   const set = { blocks: 'created_at = now()', likes: 'created_at = now()', match_mutes: 'created_at = now()', notifications: 'read_at = now()',
     passes: 'created_at = now()', photos: 'position = 5', profiles: "first_name = 'X'", push_subscriptions: "p256dh = 'x'", reports: "status = 'open'",
     stops: "day_type = 'off'", matches: 'ended_at = now()', messages: "body = 'x'", plans: "status = 'cancelled'",
-    admins: 'user_id = user_id', invites: "note = 'x'", invite_redemptions: 'user_id = user_id', blocked_terms: "kind = 'slur'" };
+    admins: 'user_id = user_id', invites: "note = 'x'", invite_redemptions: 'user_id = user_id', blocked_terms: "kind = 'slur'", admin_audit: "note = 'x'" };
   const notMine = (t) => (t in OWN && OWN[t] !== 'false' ? `not (${OWN[t]})` : 'true');
   let tried = 0;
   for (const m of members.slice(0, 5)) {
@@ -715,10 +718,118 @@ await test('Route count: a number only, hidden below 3, and it respects every vi
   assert.equal(await count(), null, 'suspended members get nothing');
   await fails(as(null, 'select public.my_route_count()'), /permission denied/);
 });
+// ---------------------------------------------------------------- safety hold, urgent alerts, audit log
+{
+  const ids = Array.from({ length: 7 }, (_, i) => `00000000-0000-4000-8000-00000000e00${i + 1}`);
+  const [H1, H2, H3, H4, H5, H6, H7] = ids;
+  for (const id of ids) { await db.query('insert into auth.users (id) values ($1)', [id]); await mk(id, 'Safe' + id.slice(-1)); }
+  await db.query("update public.profiles set status = 'approved' where id = any($1)", [ids]);
+  const matchOf = async (a, b) => { await as(a, 'select public.like_member($1)', [b]); return (await as(b, 'select public.like_member($1) m', [a]))[0].m; };
+  const m12 = await matchOf(H1, H2), m23 = await matchOf(H2, H3), m45 = await matchOf(H4, H5);
+  const prof = async (u) => (await db.query('select status, safety_hold_at, removed_at from public.profiles where id = $1', [u])).rows[0];
+  const audit = async (u) => (await db.query('select action, actor from public.admin_audit where member_id = $1 order by id', [u])).rows;
+  const urgent = async () => Number((await db.query("select count(*) n from public.notifications where user_id = $1 and kind = 'urgent_report'", [U.admin])).rows[0].n);
+  const send = (u, m) => as(u, 'insert into public.messages (match_id, body) values ($1, $2)', [m, 'hello there']);
+
+  await test('Safety hold: a level 1 report from a match holds the reported member, alerts admins and logs it', async () => {
+    const before = await urgent();
+    await as(H1, "select public.block_member($1, 'Assault, violence or threats', 'test')", [H2]);
+    const r = (await db.query('select level, extract(epoch from due_at - created_at)/3600 as h from public.reports where reported_id = $1', [H2])).rows[0];
+    assert.equal(r.level, 1);
+    assert.equal(Number(r.h), 12, 'level 1 is due in 12 hours');
+    assert.ok((await prof(H2)).safety_hold_at, 'held');
+    assert.equal((await prof(H2)).status, 'approved', 'a hold is not a suspension');
+    assert.equal(await urgent(), before + 1, 'admin alerted');
+    assert.deepEqual(await audit(H2), [{ action: 'safety_hold', actor: null }], 'logged as automatic');
+  });
+  await test('Safety hold: the held member disappears for others and their chats are paused both ways', async () => {
+    assert.equal((await as(H4, 'select * from public.get_profile_card($1)', [H2])).length, 0, 'not discoverable');
+    assert.ok(!(await as(H6, 'select id from public.discover_feed(50)')).some((x) => x.id === H2), 'not in Discover');
+    await fails(send(H2, m23), /row-level security/);
+    await fails(send(H3, m23), /row-level security/);
+  });
+  await test('Safety hold: one stranger alone cannot take someone off; a second level 1 reporter can', async () => {
+    const before = await urgent();
+    await as(H6, "select public.block_member($1, 'Under 18', null)", [H4]);
+    assert.equal((await prof(H4)).safety_hold_at, null, 'no match, single report: no hold');
+    assert.equal(await urgent(), before + 1, 'but the admin is still alerted');
+    assert.equal((await audit(H4))[0].action, 'no_auto_hold');
+    await send(H4, m45);
+    await as(H7, "select public.block_member($1, 'Assault, violence or threats', null)", [H4]);
+    assert.ok((await prof(H4)).safety_hold_at, 'second level 1 reporter this week: held');
+  });
+  await test('Report levels: harassment is level 2 (24h); a third reporter in a week moves a report up', async () => {
+    await as(H5, "select public.block_member($1, 'Harassment or abuse', null)", [H6]);
+    await as(H7, "select public.block_member($1, 'Other', null)", [H6]);
+    await as(H3, "select public.block_member($1, 'Other', null)", [H6]);
+    const lv = (await db.query('select level, extract(epoch from due_at - created_at)/3600 h from public.reports where reported_id = $1 order by created_at', [H6])).rows;
+    assert.deepEqual(lv.map((x) => [x.level, Number(x.h)]), [[2, 24], [3, 72], [2, 24]]);
+  });
+  await test('Members cannot lift their own hold, or see or change the audit log', async () => {
+    await fails(as(H2, 'update public.profiles set safety_hold_at = null where id = $1', [H2]), /permission denied/);
+    await fails(as(H2, 'update public.profiles set removed_at = null where id = $1', [H2]), /permission denied/);
+    await fails(as(H2, 'select * from public.admin_audit'), /permission denied/);
+    await fails(as(U.admin, 'select * from public.admin_audit'), /permission denied/, 'even admins read it only through the function');
+    assert.equal((await as(H2, 'select * from public.admin_audit_log()')).length, 0);
+    assert.equal((await as(H2, 'select * from public.admin_report_queue()')).length, 0);
+    await fails(as(H2, "select public.admin_hold($1, false, 'let me out')", [H2]), /admins only/);
+    await fails(as(H2, "select public.admin_remove_member($1, 'bye bye')", [H3]), /admins only/);
+    await fails(as(H2, "insert into public.notifications (user_id, kind) values ($1, 'urgent_report')", [U.admin]), /permission denied|row-level security/);
+  });
+  await test('Audit log: nobody can edit or delete an entry, not even the database owner', async () => {
+    await fails(db.query("update public.admin_audit set note = 'changed'"), /cannot be changed/);
+    await fails(db.query('delete from public.admin_audit'), /cannot be changed/);
+  });
+  await test('Admin queue: level 1 first, with names, hold state and whether they had a match', async () => {
+    const q = await as(U.admin, 'select * from public.admin_report_queue()');
+    assert.equal(q[0].level, 1);
+    const h2 = q.find((x) => x.reported_id === H2);
+    assert.equal(h2.reporter_name, 'Safe1'); assert.equal(h2.reported_on_hold, true); assert.equal(h2.had_match, true);
+  });
+  await test('Decisions need a reason; dismissing the report behind a hold lifts it, and every step is logged', async () => {
+    const rep = (await db.query('select id from public.reports where reported_id = $1', [H2])).rows[0].id;
+    await fails(as(U.admin, "select public.admin_resolve_report($1, 'dismissed')", [rep]), /short reason/);
+    await as(U.admin, "select public.admin_resolve_report($1, 'dismissed', 'Chat shows no threat')", [rep]);
+    assert.equal((await prof(H2)).safety_hold_at, null, 'hold lifted');
+    const r = (await db.query('select first_look_at, first_look_by from public.reports where id = $1', [rep])).rows[0];
+    assert.ok(r.first_look_at); assert.equal(r.first_look_by, U.admin);
+    assert.deepEqual((await audit(H2)).map((x) => x.action), ['safety_hold', 'report_dismissed', 'lift_hold']);
+    assert.equal((await audit(H2))[1].actor, U.admin);
+    await send(H3, m23);
+  });
+  await test('Suspended members can no longer message their matches (fix)', async () => {
+    await as(U.admin, "select public.admin_set_member($1, 'suspended', null, 'Under review')", [H3]);
+    await fails(send(H3, m23), /row-level security/);
+    await fails(send(H2, m23), /row-level security/);
+    await as(U.admin, "select public.admin_set_member($1, 'approved', null, 'Cleared')", [H3]);
+    await send(H3, m23);
+    assert.deepEqual((await audit(H3)).map((x) => x.action), ['suspend', 'reinstate']);
+  });
+  await test('Permanent removal: needs a reason, ends chats, is final, and is logged', async () => {
+    await fails(as(U.admin, "select public.admin_remove_member($1, '')", [H4]), /short reason/);
+    await as(U.admin, "select public.admin_remove_member($1, 'Two credible assault reports')", [H4]);
+    const p = await prof(H4);
+    assert.equal(p.status, 'suspended'); assert.ok(p.removed_at); assert.equal(p.safety_hold_at, null);
+    assert.ok((await db.query('select ended_at from public.matches where id = $1', [m45])).rows[0].ended_at, 'chats ended');
+    await fails(as(U.admin, "select public.admin_set_member($1, 'approved')", [H4]), /cannot be reinstated/);
+    assert.ok(!(await as(U.admin, 'select id from public.admin_member_queue()')).some((x) => x.id === H4), 'off the member list');
+    const log = await as(U.admin, 'select * from public.admin_audit_log(500)');
+    assert.ok(log.some((x) => x.action === 'remove' && x.member_name === 'Safe4' && x.actor_name === 'Aubrey'));
+    assert.ok(log.some((x) => x.action === 'safety_hold' && x.actor_name === 'Automatic'));
+  });
+}
+await test('Day notes: private to their owner and limited to 500 characters', async () => {
+  const [a, b] = members;
+  const mine = (await as(a, 'select id from public.stops limit 1'))[0];
+  assert.ok(mine, 'member has a stop');
+  await as(a, "update public.stops set note = 'Lobby call 2pm' where id = $1", [mine.id]);
+  assert.equal((await as(b, 'select note from public.stops where id = $1', [mine.id])).length, 0, 'nobody else can read it');
+  await fails(as(a, 'update public.stops set note = $2 where id = $1', [mine.id, 'x'.repeat(501)]), /check constraint/);
+});
 await test('Attacker sweep: only the listed functions are callable, and none by signed-out visitors', async () => {
   const MEMBER = ['admin_create_invite', 'admin_member_queue', 'admin_resolve_report', 'admin_set_member', 'block_member', 'can_send_in',
     'can_view_photo_owner', 'crossroads', 'discover_feed', 'ended_matches', 'get_profile_card', 'guess_cities', 'is_admin', 'like_member',
-    'mark_crossroads_read', 'mark_match_read', 'my_blocks', 'my_matches', 'my_route_count', 'pass_member', 'propose_plan', 'redeem_invite', 'register_push', 'respond_plan',
+    'mark_crossroads_read', 'mark_match_read', 'my_blocks', 'my_matches', 'my_route_count', 'admin_hold', 'admin_remove_member', 'admin_report_queue', 'admin_audit_log', 'pass_member', 'propose_plan', 'redeem_invite', 'register_push', 'respond_plan',
     'search_cities', 'unblock_member', 'unmatch'];
   const callable = async (role) => (await db.query(`select distinct p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prorettype <> 'trigger'::regtype and has_function_privilege($1, p.oid, 'execute') order by 1`, [role])).rows.map((r) => r.proname);

@@ -53,6 +53,10 @@ export async function POST(req: Request) {
       : 'Someone new is crossing your route.';
     url = '/crossroads';
   }
+  if (n.kind === 'urgent_report') {
+    // Admins only. No names or details on the lock screen.
+    title = 'Urgent safety report'; body = 'A serious report needs a first look within 12 hours.'; url = '/admin';
+  }
   if (n.kind === 'approved') { title = 'You’re in'; body = 'Welcome to Off Day. Add your schedule to see who’s in your next city.'; url = '/me'; }
   if (n.kind === 'verified') { title = 'You’re verified'; body = 'Your profile now shows the Verified badge.'; url = '/me'; }
 

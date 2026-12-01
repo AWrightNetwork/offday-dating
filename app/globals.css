@@ -463,3 +463,37 @@ nav.side { display: none; }
 .starters { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 6px 0; }
 .starters small { color: var(--mute); font-weight: 700; font-size: 13px; }
 .starters button { border: 2px solid var(--tint); background: #fff; color: var(--blue-ink); border-radius: 18px; padding: 10px 14px; font-weight: 700; font-size: 14px; text-align: left; }
+/* Admin: report cards, levels, decision log */
+.rcard { border: 2px solid var(--line); border-radius: 18px; padding: 14px; margin-bottom: 12px; background: #fff; }
+.rcard.l1 { border-color: #e2504a; }
+.rcard-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lvl { display: inline-block; font-size: 12px; font-weight: 800; border-radius: 999px; padding: 4px 10px; background: var(--soft); color: var(--ink); }
+.lvl.l1 { background: #fde3e1; color: #a5221c; }
+.lvl.l2 { background: #fff1d6; color: #8a5300; }
+.due { font-size: 13px; font-weight: 700; color: var(--mute); }
+.due.late { color: #c0302a; }
+.rcard-who { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.rcard-reason { font-weight: 800; font-size: 17px; margin-top: 2px; }
+.rcard-details { margin: 6px 0; white-space: pre-wrap; }
+.rcard-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.chip { font-size: 12px; font-weight: 800; border-radius: 999px; padding: 3px 9px; background: var(--soft); }
+.chip.warn { background: #fff1d6; color: #8a5300; }
+.chip.bad { background: #fde3e1; color: #a5221c; }
+.audit { list-style: none; padding: 0; margin: 0 0 16px; }
+.audit li { border-bottom: 1px solid var(--line); padding: 8px 0; }
+.audit li small { display: block; }
+/* My Off Day */
+.back-link { display: inline-block; color: var(--blue-ink); font-weight: 800; text-decoration: none; margin: 2px 0 10px; }
+.day-hero { background: var(--blue); color: #fff; border-radius: 24px; padding: 18px; margin-bottom: 10px; }
+.day-hero h1 { color: #fff; margin: 4px 0 2px; }
+.day-hero .sub { color: rgba(255,255,255,.88); }
+.day-people { margin-bottom: 6px; }
+.day-plan { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 18px; background: var(--soft); color: var(--ink); text-decoration: none; margin-bottom: 8px; }
+.day-plan small { display: block; color: var(--mute); }
+.day-safety { display: flex; gap: 10px; }
+.day-safety .btn { flex: 1; text-align: center; }
+.xr-place a { color: inherit; text-decoration: none; }
+.xr-open { display: inline-block; margin-top: 6px; font-size: 13px; font-weight: 800; color: var(--blue-ink); text-decoration: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.chat-overlap { color: inherit; text-decoration: none; } .chat-overlap small { text-decoration: underline; text-decoration-color: rgba(0,0,0,.25); }
+.b.sys.day-link { text-decoration: none; color: var(--blue-ink); font-weight: 800; }

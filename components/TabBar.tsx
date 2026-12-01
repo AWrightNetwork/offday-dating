@@ -20,7 +20,7 @@ export default function TabBar({ userId }: { userId: string }) {
   useEffect(() => {
     const sb = createClient();
     const load = () => {
-      sb.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null).neq('kind', 'crossroad')
+      sb.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null).not('kind', 'in', '(crossroad,urgent_report)')
         .then(({ count }) => setUnread(count ?? 0));
       sb.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null).eq('kind', 'crossroad')
         .then(({ count }) => setNewCross((count ?? 0) > 0));

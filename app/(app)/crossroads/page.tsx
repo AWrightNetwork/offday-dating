@@ -136,6 +136,10 @@ export default function Crossroads() {
                         You: {kinds.length > 1 ? kinds.join(', then ') : DAY_LABEL[r.days[0].my_day]}
                       </span>
                       {r.is_home && <span className="daytag">Home</span>}
+                      <div>{r.days.map((d) => (
+                        <Link key={d.date} className="xr-open" style={{ marginRight: 12 }} href={`/day/${d.date}`}>
+                          {r.days.length === 1 ? 'Open this day →' : `Open ${dayName(d.date)} ${Number(d.date.slice(8))} →`}
+                        </Link>))}</div>
                     </div>
                     <ul className="xr-people">
                       {(many ? r.people.slice(0, 4) : r.people).map((x) => {
