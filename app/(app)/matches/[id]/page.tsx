@@ -11,9 +11,10 @@ import { fmtDate, type Shared, type Card } from '@/lib/format';
 import PlanCard from '@/components/PlanCard';
 import PlanSheet from '@/components/PlanSheet';
 import ActionMenu from '@/components/ActionMenu';
-import Sheet from '@/components/Sheet';
+import ShareDateSheet from '@/components/ShareDateSheet';
+import { sendToFriend } from '@/lib/share';
 import { cardOverlap } from '@/lib/overlap';
-import { starters, freeShareText } from '@/lib/starters';
+import { starters } from '@/lib/starters';
 import { type Plan, shareText } from '@/lib/plans';
 
 type Msg = { id: number; sender_id: string; body: string; created_at: string };
@@ -32,7 +33,6 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
   const [shared, setShared] = useState<Shared[]>([]);
   const [bio, setBio] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
-  const [shareWhen, setShareWhen] = useState(''); const [shareWhere, setShareWhere] = useState('');
   const [planOpen, setPlanOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -103,14 +103,10 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
 
   const today = new Date().toISOString().slice(0, 10);
   const nextPlan = plans.filter((pl) => pl.status === 'accepted' && pl.plan_date >= today).sort((a, b) => a.plan_date.localeCompare(b.plan_date))[0];
-  async function shareOut(text: string) {
-    try { if (navigator.share) { await navigator.share({ text }); return; } } catch { return; }
-    window.location.href = `sms:?&body=${encodeURIComponent(text)}`;
-  }
   // Share My Date works in every chat: with an accepted plan it shares that; otherwise it asks when and where.
   function shareDate() {
     if (!other) return;
-    if (nextPlan) shareOut(shareText(nextPlan, other.first_name)); else setShareOpen(true);
+    if (nextPlan) sendToFriend(shareText(nextPlan, other.first_name)); else setShareOpen(true);
   }
 
   if (other === undefined) return <p className="meta">Loading…</p>;
@@ -197,14 +193,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
       <ActionMenu open={menuOpen} onClose={() => setMenuOpen(false)} name={other.first_name} otherId={other.other_id} matchId={id}
         onShareDate={shareDate} />
       <ActionMenu open={reportOpen} onClose={() => setReportOpen(false)} name={other.first_name} otherId={other.other_id} matchId={id} startWith="report" />
-      <Sheet open={shareOpen} onClose={() => setShareOpen(false)} title="Share My Date">
-        <form onSubmit={(e) => { e.preventDefault(); setShareOpen(false); shareOut(freeShareText(other.first_name, shareWhen, shareWhere)); }}>
-          <p className="meta" style={{ marginTop: -4 }}>Send a friend where you&apos;ll be. Nothing is shared with {other.first_name} or Off Day.</p>
-          <label className="field" htmlFor="sw"><span>When</span><input id="sw" maxLength={60} placeholder="Thursday, 7pm" value={shareWhen} onChange={(e) => setShareWhen(e.target.value)} /></label>
-          <label className="field" htmlFor="sp"><span>Where</span><input id="sp" maxLength={80} placeholder="Name of the place" value={shareWhere} onChange={(e) => setShareWhere(e.target.value)} /></label>
-          <button className="btn">Choose who to send it to</button>
-        </form>
-      </Sheet>
+      <ShareDateSheet open={shareOpen} onClose={() => setShareOpen(false)} name={other.first_name} />
       <PlanSheet open={planOpen} onClose={() => setPlanOpen(false)} matchId={id} name={other.first_name} shared={shared} onSent={loadPlans} />
     </>
   );

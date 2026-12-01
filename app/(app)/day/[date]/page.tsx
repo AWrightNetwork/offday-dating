@@ -3,21 +3,20 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import Avatar from '@/components/Avatar';
 import MatchScreen from '@/components/MatchScreen';
 import PrivacyLine from '@/components/PrivacyLine';
-import Sheet from '@/components/Sheet';
+import PersonRow from '@/components/PersonRow';
+import ShareDateSheet from '@/components/ShareDateSheet';
 import { usePhotoUrls } from '@/components/usePhotoUrls';
 import { DAY_LABEL, fmtDate } from '@/lib/format';
 import { limitMessage } from '@/lib/errors';
 import { overlapTag, daysUntil, inDays } from '@/lib/overlap';
 import { type Plan, when, what, shareText } from '@/lib/plans';
-import { freeShareText } from '@/lib/starters';
+import { sendToFriend } from '@/lib/share';
 import type { RunStop } from '@/lib/cityRuns';
 
 type MyStop = { id: string; stop_date: string; day_type: string; note: string | null; city: { name: string; region: string | null; country: string } | null };
 type MatchRow = { match_id: string; first_name: string };
-const HEART = <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-8-5.2-8-11.2A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8C20 15.8 12 21 12 21z" /></svg>;
 const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 /** My Off Day: one page for one date in your route. Who's there, your plans, a private note, and safety. */
@@ -32,7 +31,6 @@ export default function Day() {
   const [busy, setBusy] = useState<string | null>(null);
   const [match, setMatch] = useState<{ id: string; name: string; city?: string } | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
-  const [sWhen, setSWhen] = useState(''); const [sWhere, setSWhere] = useState(''); const [sWho, setSWho] = useState('');
 
   useEffect(() => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { setStop(null); return; }
@@ -66,10 +64,6 @@ export default function Day() {
     const { error } = await createClient().from('stops').update({ note: note.trim() || null }).eq('id', stop.id);
     setSaved(error ? 'Could not save. Try again.' : 'Saved. Only you can see this.');
   }
-  async function shareOut(text: string) {
-    try { if (navigator.share) { await navigator.share({ text }); return; } } catch { return; }
-    window.location.href = `sms:?&body=${encodeURIComponent(text)}`;
-  }
 
   if (stop === undefined) return <p className="meta">Loading…</p>;
   if (stop === null) return (
@@ -100,30 +94,11 @@ export default function Day() {
         <p className="meta">Nobody else on Off Day is in {city} this day yet. We&apos;ll let you know when someone lands here.</p>
       ) : (
         <ul className="xr-people day-people">
-          {people.map((x) => {
-            const tag = overlapTag(stop.day_type, x.their_day);
-            return (
-              <li key={x.id}>
-                <Link className="xr-person" href={x.match_id ? `/matches/${x.match_id}` : `/people/${x.id}`}>
-                  <span className={x.match_id ? 'xr-ring' : ''}><Avatar name={x.first_name} url={x.photo ? urls[x.photo] : undefined} size={46} /></span>
-                  <span className="xr-who">
-                    <b>{x.first_name}{x.match_id && <em>Matched</em>}</b>
-                    <small>{x.role_title || 'On Off Day'}{x.is_local ? ' · Lives here' : ''}</small>
-                    <span className={`xr-tag ${tag.on ? 'on' : ''}`}>{tag.text}</span>
-                  </span>
-                </Link>
-                {x.match_id ? (
-                  <Link className="xr-act msg" href={`/matches/${x.match_id}`} aria-label={`Message ${x.first_name}`}>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z" /></svg>
-                  </Link>
-                ) : liked.has(x.id) ? (
-                  <span className="xr-act done" role="img" aria-label={`You liked ${x.first_name}`}>{HEART}</span>
-                ) : (
-                  <button type="button" className="xr-act like" disabled={busy === x.id} aria-label={`Like ${x.first_name}`} onClick={() => like(x.id, x.first_name)}>{HEART}</button>
-                )}
-              </li>
-            );
-          })}
+          {people.map((x) => (
+            <PersonRow key={x.id} person={x} photoUrl={x.photo ? urls[x.photo] : undefined}
+              subtitle={`${x.role_title || 'On Off Day'}${x.is_local ? ' · Lives here' : ''}`}
+              tag={overlapTag(stop.day_type, x.their_day)} liked={liked.has(x.id)} busy={busy === x.id} onLike={() => like(x.id, x.first_name)} />
+          ))}
         </ul>
       )}
 
@@ -145,19 +120,12 @@ export default function Day() {
 
       <h2>Safety</h2>
       <div className="day-safety">
-        <button type="button" className="btn ghost" onClick={() => (accepted ? shareOut(shareText(accepted, accepted.name)) : setShareOpen(true))}>Share My Date</button>
+        <button type="button" className="btn ghost" onClick={() => (accepted ? sendToFriend(shareText(accepted, accepted.name)) : setShareOpen(true))}>Share My Date</button>
         <a className="btn danger" href="tel:911">Call 911</a>
       </div>
       <p className="meta">Share My Date sends where you&apos;ll be to a friend from your own phone. Nothing goes to Off Day or the person you&apos;re meeting.</p>
 
-      <Sheet open={shareOpen} onClose={() => setShareOpen(false)} title="Share My Date">
-        <form onSubmit={(e) => { e.preventDefault(); setShareOpen(false); shareOut(freeShareText(sWho.trim() || 'someone', sWhen || `${weekday}`, sWhere)); }}>
-          <label className="field" htmlFor="dw"><span>Who you&apos;re meeting (first name)</span><input id="dw" maxLength={40} value={sWho} onChange={(e) => setSWho(e.target.value)} /></label>
-          <label className="field" htmlFor="dt"><span>When</span><input id="dt" maxLength={60} placeholder={`${weekday}, 7pm`} value={sWhen} onChange={(e) => setSWhen(e.target.value)} /></label>
-          <label className="field" htmlFor="dp"><span>Where</span><input id="dp" maxLength={80} placeholder="Name of the place" value={sWhere} onChange={(e) => setSWhere(e.target.value)} /></label>
-          <button className="btn">Choose who to send it to</button>
-        </form>
-      </Sheet>
+      <ShareDateSheet open={shareOpen} onClose={() => setShareOpen(false)} whenPlaceholder={`${weekday}, 7pm`} defaultWhen={weekday} />
       {match && <MatchScreen name={match.name} city={match.city} matchId={match.id} onClose={() => setMatch(null)} />}
     </>
   );

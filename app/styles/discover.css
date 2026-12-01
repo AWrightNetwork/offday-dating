@@ -1,0 +1,25 @@
+/* Discover: swipe deck and cards */
+/* ---------- Discover swipe deck ---------- */
+.deck { display: flex; flex-direction: column; }
+.deck-stack { position: relative; height: min(64vh, 560px); min-height: 420px; }
+.swipe-card { position: absolute; inset: 0; border-radius: 28px; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; box-shadow: 0 2px 6px rgba(27,27,31,.06), 0 18px 40px rgba(27,27,31,.16); will-change: transform; }
+.swipe-card:active { cursor: grabbing; }
+.swipe-card.behind { inset: 14px 10px 0; transform: scale(.96); box-shadow: 0 10px 26px rgba(27,27,31,.08); cursor: default; }
+.swipe-card img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.swipe-ini { position: absolute; inset: 0; display: grid; place-items: center; font-size: 120px; font-weight: 800; color: rgba(255,255,255,.85); padding-bottom: 120px; }
+.swipe-card .badge { z-index: 2; }
+.stamp { position: absolute; top: 72px; padding: 6px 14px; border-radius: 12px; font-size: 30px; font-weight: 800; letter-spacing: .06em; background: rgba(255,255,255,.92); opacity: 0; z-index: 2; pointer-events: none; }
+.stamp.like { left: 22px; color: var(--blue); border: 3px solid var(--blue); transform: rotate(-12deg); }
+.stamp.pass { right: 22px; color: var(--mute); border: 3px solid var(--mute); transform: rotate(12deg); }
+.swipe-info { position: absolute; left: 0; right: 0; bottom: 0; padding: 80px 20px 20px; color: #fff; background: linear-gradient(180deg, rgba(20,32,95,0) 0%, rgba(20,32,95,.85) 58%); pointer-events: none; }
+.overlap { display: inline-flex; align-items: center; background: #fff; color: var(--blue-ink); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 800; margin-bottom: 10px; }
+.swipe-name { font-size: 30px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+.swipe-role { font-size: 15px; font-weight: 600; opacity: .92; margin-top: 4px; }
+.swipe-home { font-size: 14px; font-weight: 500; opacity: .8; margin-top: 2px; }
+.deck .actions { align-items: center; margin-top: 18px; }
+.round.info { width: 48px; height: 48px; background: var(--soft); box-shadow: none; color: var(--ink); }
+.round.like svg, .round svg { pointer-events: none; }
+
+.overlap.off-route { background: rgba(255,255,255,.82); color: var(--mute); }
+.route-divider { background: var(--tint); color: var(--blue-ink); border-radius: 18px; padding: 12px 14px; margin-bottom: 12px; font-size: 14px; line-height: 1.4; }
+.route-divider b { display: block; }

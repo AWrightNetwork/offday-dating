@@ -1,0 +1,49 @@
+'use client';
+import { useEffect, useState } from 'react';
+import Sheet from '../Sheet';
+import { createClient } from '@/lib/supabase/client';
+import type { Decision, DecisionKind } from './types';
+
+export const DECIDE: Record<DecisionKind, { title: string; button: string; danger?: boolean; hint: string }> = {
+  dismiss: { title: 'Dismiss this report', button: 'Dismiss report', hint: 'Not credible after review. If this report caused a safety hold, the hold lifts.' },
+  actioned: { title: 'Close as actioned', button: 'Close report', hint: 'Use after you have suspended, removed or warned the member.' },
+  suspend: { title: 'Suspend temporarily', button: 'Suspend', danger: true, hint: 'They can’t use Discover, Crossroads or chats and are told their account is under review. You can reinstate them.' },
+  hold: { title: 'Put on safety hold', button: 'Put on hold', danger: true, hint: 'Hidden from everyone and chats paused, without a suspension.' },
+  lift: { title: 'Lift the safety hold', button: 'Lift hold', hint: 'They become visible again and their chats reopen.' },
+  remove: { title: 'Remove permanently', button: 'Remove permanently', danger: true, hint: 'Final. Their chats end and they are told the decision is final. This cannot be undone here.' },
+};
+
+/** Collects the reason for a decision (it goes in the log) and carries it out. */
+export default function DecisionSheet({ decision, onClose, onDone }: {
+  decision: Decision | null; onClose: () => void; onDone: (message: string) => void;
+}) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setNote(''); }, [decision]); // each decision starts with an empty reason
+  async function decide(e: React.FormEvent) {
+    e.preventDefault(); if (!decision) return;
+    setBusy(true);
+    const sb = createClient(); const why = note.trim(); const d = decision;
+    let error: { message: string } | null = null;
+    if (d.kind === 'dismiss' || d.kind === 'actioned') ({ error } = await sb.rpc('admin_resolve_report', { report: d.report!.id, new_status: d.kind === 'dismiss' ? 'dismissed' : 'actioned', note: why }));
+    if (d.kind === 'suspend') ({ error } = await sb.rpc('admin_set_member', { target: d.memberId, new_status: 'suspended', new_verification: null, note: why }));
+    if (d.kind === 'hold' || d.kind === 'lift') ({ error } = await sb.rpc('admin_hold', { target: d.memberId, put_on: d.kind === 'hold', note: why }));
+    if (d.kind === 'remove') ({ error } = await sb.rpc('admin_remove_member', { target: d.memberId, note: why }));
+    setBusy(false);
+    if (error) { onDone(error.message === 'add a short reason' ? 'Add a short reason (it goes in the log).' : error.message); return; }
+    setNote(''); onDone(`${DECIDE[d.kind].button}: done and logged.`); onClose();
+  }
+  return (
+    <Sheet open={!!decision} onClose={onClose} title={decision ? DECIDE[decision.kind].title : ''}>
+      {decision && (
+        <form onSubmit={decide}>
+          <p className="meta" style={{ marginTop: -4 }}><b>{decision.name}.</b> {DECIDE[decision.kind].hint}</p>
+          <label className="field" htmlFor="why"><span>Reason (goes in the decision log)</span>
+            <textarea id="why" required minLength={5} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)}
+              placeholder="One or two sentences: what you saw and why you decided this" /></label>
+          <button className={`btn${DECIDE[decision.kind].danger ? ' danger' : ''}`} disabled={busy || note.trim().length < 5}>{DECIDE[decision.kind].button}</button>
+        </form>
+      )}
+    </Sheet>
+  );
+}

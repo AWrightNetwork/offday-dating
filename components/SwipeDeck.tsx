@@ -1,5 +1,4 @@
 'use client';
-/* eslint-disable @next/next/no-img-element */
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Card } from '@/lib/format';

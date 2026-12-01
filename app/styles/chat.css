@@ -1,0 +1,23 @@
+/* Action menu, ended chats, scam notes, nudges, starters */
+/* ---------- Action menu ---------- */
+.menu-group { border-radius: 20px; background: var(--soft); overflow: hidden; margin-bottom: 10px; }
+.menu-item { display: block; width: 100%; text-align: left; min-height: 56px; padding: 0 18px; border: 0; border-bottom: 1px solid var(--line); background: transparent; font-size: 16px; font-weight: 700; }
+.menu-item:last-child { border-bottom: 0; }
+.menu-group.danger { background: var(--warn-bg); } .menu-group.danger .menu-item { color: var(--warn); border-color: #fadccf; font-weight: 800; }
+.more { width: 44px; height: 44px; border-radius: 999px; border: 0; background: var(--soft); display: grid; place-items: center; flex: none; color: var(--ink); }
+
+.item.ended { opacity: .8; }
+.ended-bar { padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); text-align: center; }
+.ended-bar .btn { width: 100%; }
+.ended-bar .meta { margin: 8px 0 0; font-size: 13px; }
+.bwrap { display: contents; }
+.scam-note { align-self: flex-start; max-width: 86%; background: #fff5e6; color: #6b3d00; border-radius: 14px; padding: 9px 12px; font-size: 13px; line-height: 1.4; margin: -2px 0 6px; }
+.scam-note button { border: 0; background: none; padding: 0; margin-left: 4px; color: #6b3d00; font-weight: 700; text-decoration: underline; font-size: 13px; }
+.nudge { background: #fff5e6; color: #6b3d00; border-radius: 14px; padding: 10px 12px; font-size: 14px; margin-bottom: 8px; }
+.nudge span { display: flex; gap: 8px; margin-top: 8px; }
+.nudge button { border: 0; border-radius: 999px; padding: 6px 12px; font-weight: 700; font-size: 13px; background: #fff; color: #6b3d00; }
+.nudge button:last-child { background: #6b3d00; color: #fff; }
+.starters { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 6px 0; }
+.starters small { color: var(--mute); font-weight: 700; font-size: 13px; }
+.starters button { border: 2px solid var(--tint); background: #fff; color: var(--blue-ink); border-radius: 18px; padding: 10px 14px; font-weight: 700; font-size: 14px; text-align: left; }
+.b.sys.day-link { text-decoration: none; color: var(--blue-ink); font-weight: 800; }

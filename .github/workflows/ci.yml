@@ -1,16 +1,17 @@
 name: CI
 on: [push, pull_request]
 jobs:
-  test:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - name: Database privacy tests
-        run: npm run test:db
-      - name: Type check and build
+      # Types, code style, style-name clashes, database privacy tests and unit tests.
+      # The same command runs before every Vercel release, so a failure here also stops the release.
+      - run: npm run check
+      - name: Build
         run: npx next build
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co

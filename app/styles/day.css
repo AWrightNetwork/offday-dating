@@ -1,0 +1,10 @@
+/* My Off Day */
+.back-link { display: inline-block; color: var(--blue-ink); font-weight: 800; text-decoration: none; margin: 2px 0 10px; }
+.day-hero { background: var(--blue); color: #fff; border-radius: 24px; padding: 18px; margin-bottom: 10px; }
+.day-hero h1 { color: #fff; margin: 4px 0 2px; }
+.day-hero .sub { color: rgba(255,255,255,.88); }
+.day-people { margin-bottom: 6px; }
+.day-plan { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 18px; background: var(--soft); color: var(--ink); text-decoration: none; margin-bottom: 8px; }
+.day-plan small { display: block; color: var(--mute); }
+.day-safety { display: flex; gap: 10px; }
+.day-safety .btn { flex: 1; text-align: center; }

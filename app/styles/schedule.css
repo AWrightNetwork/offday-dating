@@ -1,0 +1,5 @@
+/* Schedule editor */
+.stop-run { margin-bottom: 10px; }
+.stop-run-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 2px; }
+.stop-run-h b { font-size: 15px; }
+.stop-run-h small { color: var(--mute); font-size: 12px; font-weight: 700; }

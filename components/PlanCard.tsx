@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { sendToFriend } from '@/lib/share';
 import { type Plan, when, what, shareText, uberLink, mapsLink } from '@/lib/plans';
 
 /** A plan inside the chat: accept / decline, then Share My Date, a ride and directions. */
@@ -15,12 +16,7 @@ export default function PlanCard({ plan, me, name, onChange }: { plan: Plan; me:
     if (error) setMsg('That did not save. Try again.'); else onChange();
   }
   async function share() {
-    const text = shareText(plan, name);
-    try {
-      if (navigator.share) { await navigator.share({ text }); return; }
-    } catch { return; /* closed the share sheet */ }
-    try { await navigator.clipboard.writeText(text); setMsg('Copied. Paste it into a text to a friend.'); }
-    catch { window.location.href = `sms:?&body=${encodeURIComponent(text)}`; }
+    if (await sendToFriend(shareText(plan, name), { copyFirst: true }) === 'copied') setMsg('Copied. Paste it into a text to a friend.');
   }
   const label = plan.status === 'accepted' ? (mine ? `${name} accepted` : 'You accepted')
     : plan.status === 'declined' ? (mine ? `${name} can't make it` : 'You declined')

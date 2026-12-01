@@ -396,6 +396,7 @@ await test('New unread notifications ask the app to push; muted chats do not', a
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261130000900_crossroads_home.sql', import.meta.url), 'utf8'));
 // Safety tools build on Crossroads' notification kinds, so they load right after it.
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000900_safety_admin.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261201001100_one_visibility_rule.sql', import.meta.url), 'utf8'));
 const P = '00000000-0000-4000-8000-00000000c0f1', Q = '00000000-0000-4000-8000-00000000c0f2',
       R = '00000000-0000-4000-8000-00000000c0f3', S = '00000000-0000-4000-8000-00000000c0f4';
 await db.query('insert into auth.users (id) values ($1), ($2), ($3), ($4)', [P, Q, R, S]);
@@ -675,7 +676,7 @@ await test('Attacker sweep: members cannot write rows in someone else\'s name', 
     ['likes', P + 'insert into public.likes (liker_id, likee_id) select b, a from p'],
     ['push_subscriptions', P + "insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) select b, 'https://x/forged', 'k', 'a' from p"],
   ];
-  for (const [t, sql] of forged) {
+  for (const [, sql] of forged) {
     await fails(as(me, sql.replace('$3', String(CHI)), [me, them]), /permission denied|row-level security/);
   }
 });
@@ -725,7 +726,7 @@ await test('Route count: a number only, hidden below 3, and it respects every vi
   for (const id of ids) { await db.query('insert into auth.users (id) values ($1)', [id]); await mk(id, 'Safe' + id.slice(-1)); }
   await db.query("update public.profiles set status = 'approved' where id = any($1)", [ids]);
   const matchOf = async (a, b) => { await as(a, 'select public.like_member($1)', [b]); return (await as(b, 'select public.like_member($1) m', [a]))[0].m; };
-  const m12 = await matchOf(H1, H2), m23 = await matchOf(H2, H3), m45 = await matchOf(H4, H5);
+  await matchOf(H1, H2); const m23 = await matchOf(H2, H3), m45 = await matchOf(H4, H5);
   const prof = async (u) => (await db.query('select status, safety_hold_at, removed_at from public.profiles where id = $1', [u])).rows[0];
   const audit = async (u) => (await db.query('select action, actor from public.admin_audit where member_id = $1 order by id', [u])).rows;
   const urgent = async () => Number((await db.query("select count(*) n from public.notifications where user_id = $1 and kind = 'urgent_report'", [U.admin])).rows[0].n);

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { requireMember } from '@/lib/session';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const { user, profile, isAdmin } = await requireMember();
+  const { user, isAdmin } = await requireMember();
   return (
     <div className="app-main">
     <main className="shell">

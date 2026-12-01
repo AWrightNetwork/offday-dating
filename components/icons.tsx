@@ -9,3 +9,6 @@ export const IconMe = () => <svg {...P} width="20" height="20" viewBox="0 0 24 2
 export const IconBack = () => <svg {...P} width="20" height="20" viewBox="0 0 24 24" strokeWidth="2.6"><path d="M15 5l-7 7 7 7" /></svg>;
 export const IconSend = () => <svg {...P} width="20" height="20" viewBox="0 0 24 24" strokeWidth="2.6"><path d="M12 19V5M5 12l7-7 7 7" /></svg>;
 export const Logo = () => <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.8" strokeLinecap="round"><path d="M5 19L19 5M5 5l5 5M14 14l5 5" /></svg>;
+// Filled heart and outline message bubble used on people rows (Crossroads, My Off Day)
+export const IconHeart = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-8-5.2-8-11.2A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8C20 15.8 12 21 12 21z" /></svg>;
+export const IconMessage = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z" /></svg>;

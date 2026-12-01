@@ -17,8 +17,9 @@ export default function MeClient({ uid, profile, discretion, verification, found
   const [msg, setMsg] = useState('');
   async function save(v: ProfileValues) {
     setSaving(true);
-    const { birth_date: _ignored, ...rest } = v;
-    const { error } = await createClient().from('profiles').update({ ...rest, first_name: rest.first_name.trim() }).eq('id', uid);
+    // Birth date can't be changed after sign-up, so it's left out of the update.
+    const rest: Partial<ProfileValues> = { ...v }; delete rest.birth_date;
+    const { error } = await createClient().from('profiles').update({ ...rest, first_name: v.first_name.trim() }).eq('id', uid);
     setSaving(false); setMsg(error ? (limitMessage(error) ?? 'Could not save.') : 'Profile saved.');
   }
   return (

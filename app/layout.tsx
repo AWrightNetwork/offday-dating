@@ -1,4 +1,20 @@
-import './globals.css';
+// Styles, one file per area (order matters: shared building blocks first).
+import './styles/base.css';
+import './styles/layout.css';
+import './styles/splash.css';
+import './styles/discover.css';
+import './styles/sheet.css';
+import './styles/login.css';
+import './styles/city-search.css';
+import './styles/plans.css';
+import './styles/chat.css';
+import './styles/matches.css';
+import './styles/profile.css';
+import './styles/onboarding.css';
+import './styles/crossroads.css';
+import './styles/schedule.css';
+import './styles/admin.css';
+import './styles/day.css';
 import type { Metadata, Viewport } from 'next';
 import Splash from '@/components/Splash';
 

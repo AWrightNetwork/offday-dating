@@ -6,11 +6,14 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "test:db": "node tests/db/privacy.test.mjs",
     "test": "npm run test:db && npm run test:unit",
-    "test:unit": "node --experimental-strip-types --no-warnings tests/unit/parseSchedule.test.ts && node --experimental-strip-types --no-warnings tests/unit/safetyText.test.ts && node --experimental-strip-types --no-warnings tests/unit/overlap.test.ts && node --experimental-strip-types --no-warnings tests/unit/cityRuns.test.ts && node --experimental-strip-types --no-warnings tests/unit/starters.test.ts"
+    "test:unit": "node scripts/run-unit-tests.mjs",
+    "test:css": "node scripts/check-css.mjs",
+    "check": "npm run typecheck && npm run lint && npm run test:css && npm test",
+    "vercel-build": "npm run check && next build"
   },
   "engines": {
     "node": ">=20"
@@ -27,9 +30,12 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.2.17",
+    "@eslint/eslintrc": "^3.3.7",
     "@types/node": "^22.20.7",
     "@types/react": "^19.3.3",
     "@types/web-push": "^3.6.4",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.29",
     "typescript": "^5.9.3"
   }
 }

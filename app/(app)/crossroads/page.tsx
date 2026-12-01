@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import Avatar from '@/components/Avatar';
 import MatchScreen from '@/components/MatchScreen';
+import PersonRow from '@/components/PersonRow';
 import PrivacyLine from '@/components/PrivacyLine';
 import { usePhotoUrls } from '@/components/usePhotoUrls';
 import { DAY_LABEL } from '@/lib/format';
@@ -21,7 +22,6 @@ const regionName = (() => {
 })();
 const dayName = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return WD[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]; };
 const short = (s: string) => (s.length > 11 ? s.split(/[\s-]/)[0] : s);
-const HEART = <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-8-5.2-8-11.2A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8C20 15.8 12 21 12 21z" /></svg>;
 
 export default function Crossroads() {
   const [stops, setStops] = useState<RunStop[] | null>(null);
@@ -142,36 +142,12 @@ export default function Crossroads() {
                         </Link>))}</div>
                     </div>
                     <ul className="xr-people">
-                      {(many ? r.people.slice(0, 4) : r.people).map((x) => {
-                        const tag = overlapTag(x.my_day, x.their_day);
-                        const when = r.days.length > 1 ? `${dayName(x.date)}: ` : '';
-                        return (
-                          <li key={x.id}>
-                            <Link className="xr-person" href={x.match_id ? `/matches/${x.match_id}` : `/people/${x.id}`}>
-                              <span className={x.match_id ? 'xr-ring' : ''}><Avatar name={x.first_name} url={x.photo ? urls[x.photo] : undefined} size={46} /></span>
-                              <span className="xr-who">
-                                <b>{x.first_name}{x.match_id && <em>Matched</em>}</b>
-                                <small>{x.role_title || 'On Off Day'}</small>
-                                {(x.crossings > 1 || x.is_local) && (
-                                  <small className="xr-extra">
-                                    {[x.crossings > 1 ? `You cross ${x.crossings} times` : null, x.is_local ? 'Lives here' : null].filter(Boolean).join(' · ')}
-                                  </small>
-                                )}
-                                <span className={`xr-tag ${tag.on ? 'on' : ''}`}>{when}{tag.text}</span>
-                              </span>
-                            </Link>
-                            {x.match_id ? (
-                              <Link className="xr-act msg" href={`/matches/${x.match_id}`} aria-label={`Message ${x.first_name}`}>
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z" /></svg>
-                              </Link>
-                            ) : liked.has(x.id) ? (
-                              <span className="xr-act done" role="img" aria-label={`You liked ${x.first_name}`} title="Liked">{HEART}</span>
-                            ) : (
-                              <button type="button" className="xr-act like" disabled={busy === x.id} aria-label={`Like ${x.first_name}`} onClick={() => like(x.id, x.first_name, r.city_name)}>{HEART}</button>
-                            )}
-                          </li>
-                        );
-                      })}
+                      {(many ? r.people.slice(0, 4) : r.people).map((x) => (
+                        <PersonRow key={x.id} person={x} photoUrl={x.photo ? urls[x.photo] : undefined} subtitle={x.role_title || 'On Off Day'}
+                          extra={x.crossings > 1 || x.is_local ? [x.crossings > 1 ? `You cross ${x.crossings} times` : null, x.is_local ? 'Lives here' : null].filter(Boolean).join(' · ') : null}
+                          tag={{ ...overlapTag(x.my_day, x.their_day), text: `${r.days.length > 1 ? `${dayName(x.date)}: ` : ''}${overlapTag(x.my_day, x.their_day).text}` }}
+                          liked={liked.has(x.id)} busy={busy === x.id} onLike={() => like(x.id, x.first_name, r.city_name)} />
+                      ))}
                     </ul>
                     {many && <button className="xr-more" onClick={() => setOpen({ ...open, [r.key]: true })}>Show {r.people.length - 4} more</button>}
                   </div>
