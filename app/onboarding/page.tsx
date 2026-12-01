@@ -36,7 +36,7 @@ export default function Onboarding() {
   // step 1 (home base) and step 5
   const [home, setHome] = useState<number | null>(null); const [mode, setMode] = useState<'date' | 'crew' | 'both'>('both'); const [bio, setBio] = useState('');
   // payoff
-  const [payoff, setPayoff] = useState<{ dates: number; cities: number; people: number | null } | null>(null);
+  const [payoff, setPayoff] = useState<{ dates: number; cities: number; people: number | null; approved: boolean } | null>(null);
 
   // Resuming: open the industry that holds the saved department
   useEffect(() => { if (roleCat && !industry) { const r = roles.find((x) => x.id === roleCat); if (r) setIndustry(r.industry); } }, [roles, roleCat, industry]);
@@ -90,12 +90,11 @@ export default function Onboarding() {
       sb.from('stops').select('stop_date, city_id').gte('stop_date', today),
       sb.from('profiles').select('status').eq('id', uid).maybeSingle(),
     ]);
-    let people: number | null = null;
-    if (prof?.status === 'approved') { // pending members can't see anyone yet, so only approved members get a headcount
-      const { data: xr } = await sb.rpc('crossroads');
-      people = new Set(((xr ?? []) as { people: { id: string }[] }[]).flatMap((s) => s.people.map((p) => p.id))).size;
-    }
-    setPayoff({ dates: stops?.length ?? 0, cities: new Set((stops ?? []).map((s) => s.city_id)).size, people });
+    // A number only, and null below 3 so it can't reveal one person's whereabouts.
+    const { data: n } = await sb.rpc('my_route_count');
+    const people = typeof n === 'number' ? n : null;
+    const approved = prof?.status === 'approved';
+    setPayoff({ dates: stops?.length ?? 0, cities: new Set((stops ?? []).map((s) => s.city_id)).size, people, approved });
     setBusy(false); setStep(DONE);
   }
   async function finish() {
@@ -225,14 +224,14 @@ export default function Onboarding() {
             <div className="payoff-card">
               <div className="payoff-n">{payoff.dates}</div>
               <div><b>{payoff.dates === 1 ? 'date' : 'dates'} in {payoff.cities} {payoff.cities === 1 ? 'city' : 'cities'}</b>
-                <small>{payoff.people === null
-                  ? 'Once your profile is approved, Crossroads shows who’s there on the same days.'
-                  : payoff.people === 0 ? 'Nobody crosses your route yet. We’ll tell you when someone does.'
-                  : `${payoff.people} ${payoff.people === 1 ? 'person crosses' : 'people cross'} your route already.`}</small></div>
+                <small>{payoff.people !== null
+                  ? `${payoff.people} people cross your route already.${payoff.approved ? '' : ' You’ll see who once your profile is approved.'}`
+                  : payoff.approved ? 'Crossroads fills in as more people add their schedules. We’ll tell you when someone lands on your route.'
+                  : 'Once your profile is approved, Crossroads shows who’s there on the same days.'}</small></div>
             </div>
           )}
           <p className="meta">You can change who sees you, reveal your city only on the day, or snooze your profile any time in Me → Privacy.</p>
-          <button className="btn" onClick={finish}>{payoff.people ? 'See your Crossroads' : 'Continue'}</button>
+          <button className="btn" onClick={finish}>{payoff.approved ? 'See your Crossroads' : 'Continue'}</button>
         </section>
       )}
     </main>

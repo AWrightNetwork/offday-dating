@@ -48,6 +48,8 @@ await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000300_con
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000400_data_retention.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000500_blocked_list.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000600_role_names.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000700_route_count.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000800_more_travel_roles.sql', import.meta.url), 'utf8'));
 const WORLD = JSON.parse(readFileSync(new URL('../../data/world-cities.json', import.meta.url), 'utf8'));
 
 const U = {
@@ -674,10 +676,49 @@ await test('Attacker sweep: members cannot write rows in someone else\'s name', 
     await fails(as(me, sql.replace('$3', String(CHI)), [me, them]), /permission denied|row-level security/);
   }
 });
+await test('Roles: travel nurses, sales and field work are on the list, grouped by industry', async () => {
+  const r = await as(U.amy, "select name, industry from public.role_categories where industry in ('Healthcare', 'Sales and consulting', 'Field work and trades') order by sort");
+  assert.equal(r.length, 7);
+  assert.ok(r.some((x) => x.name === 'Travel nurse'));
+  assert.ok(r.some((x) => x.name === 'Sales and account management'));
+});
+await test('Route count: a number only, hidden below 3, and it respects every visibility rule', async () => {
+  const ids = ['00000000-0000-4000-8000-00000000d001', '00000000-0000-4000-8000-00000000d002', '00000000-0000-4000-8000-00000000d003',
+    '00000000-0000-4000-8000-00000000d004', '00000000-0000-4000-8000-00000000d005', '00000000-0000-4000-8000-00000000d006'];
+  const [NEW, A1, A2, A3, A4, A5] = ids;
+  for (const id of ids) await db.query('insert into auth.users (id) values ($1)', [id]);
+  await mk(NEW, 'Newt', "tour_name='Gold Run'");
+  for (const [i, id] of [A1, A2, A3, A4, A5].entries()) await mk(id, 'Peer' + i);
+  await db.query("update public.profiles set status = 'approved' where id = any($1)", [[A1, A2, A3, A4, A5]]);
+  const when = day(60);
+  for (const id of [A1, A2, A3, A4, A5]) await as(id, 'insert into public.stops (user_id, stop_date, city_id) values ($1,$2,$3)', [id, when, DEN]);
+  await as(NEW, 'insert into public.stops (user_id, stop_date, city_id) values ($1,$2,$3)', [NEW, when, DEN]);
+  const count = async () => (await as(NEW, 'select public.my_route_count() n'))[0].n;
+
+  assert.equal(await count(), 5, 'a pending member sees how many approved people cross the route');
+  const shape = await as(NEW, 'select * from public.my_route_count()');
+  assert.deepEqual(Object.keys(shape[0]), ['my_route_count'], 'one number, nothing else');
+
+  await db.query("update public.profiles set reveal_city_on_day = true where id = $1", [A5]);
+  await db.query("update public.profiles set snoozed = true where id = $1", [A4]);
+  assert.equal(await count(), 3, 'reveal-on-the-day and snoozed members are left out');
+
+  await db.query("update public.profiles set tour_name = 'gold run' where id = $1", [A3]);
+  assert.equal(await count(), null, 'same tour with hide on drops it to 2, which is hidden');
+
+  await db.query("update public.profiles set tour_name = null, snoozed = false where id in ($1, $2)", [A3, A4]);
+  assert.equal(await count(), 4);
+  await as(A4, "select public.block_member($1, null, null)", [NEW]);
+  assert.equal(await count(), 3, 'a block either way removes them');
+
+  await db.query("update public.profiles set status = 'suspended' where id = $1", [NEW]);
+  assert.equal(await count(), null, 'suspended members get nothing');
+  await fails(as(null, 'select public.my_route_count()'), /permission denied/);
+});
 await test('Attacker sweep: only the listed functions are callable, and none by signed-out visitors', async () => {
   const MEMBER = ['admin_create_invite', 'admin_member_queue', 'admin_resolve_report', 'admin_set_member', 'block_member', 'can_send_in',
     'can_view_photo_owner', 'crossroads', 'discover_feed', 'ended_matches', 'get_profile_card', 'guess_cities', 'is_admin', 'like_member',
-    'mark_crossroads_read', 'mark_match_read', 'my_blocks', 'my_matches', 'pass_member', 'propose_plan', 'redeem_invite', 'register_push', 'respond_plan',
+    'mark_crossroads_read', 'mark_match_read', 'my_blocks', 'my_matches', 'my_route_count', 'pass_member', 'propose_plan', 'redeem_invite', 'register_push', 'respond_plan',
     'search_cities', 'unblock_member', 'unmatch'];
   const callable = async (role) => (await db.query(`select distinct p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prorettype <> 'trigger'::regtype and has_function_privilege($1, p.oid, 'execute') order by 1`, [role])).rows.map((r) => r.proname);
