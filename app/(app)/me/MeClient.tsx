@@ -9,6 +9,7 @@ import DiscretionForm, { type Discretion } from '@/components/DiscretionForm';
 import AccountActions from '@/components/AccountActions';
 import PushToggle from '@/components/PushToggle';
 import { createClient } from '@/lib/supabase/client';
+import { limitMessage } from '@/lib/errors';
 
 export default function MeClient({ uid, profile, discretion, verification }: { uid: string; profile: ProfileValues; discretion: Discretion; verification: string }) {
   const [saving, setSaving] = useState(false);
@@ -17,7 +18,7 @@ export default function MeClient({ uid, profile, discretion, verification }: { u
     setSaving(true);
     const { birth_date: _ignored, ...rest } = v;
     const { error } = await createClient().from('profiles').update({ ...rest, first_name: rest.first_name.trim() }).eq('id', uid);
-    setSaving(false); setMsg(error ? 'Could not save.' : 'Profile saved.');
+    setSaving(false); setMsg(error ? (limitMessage(error) ?? 'Could not save.') : 'Profile saved.');
   }
   return (
     <>

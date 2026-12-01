@@ -1,0 +1,8 @@
+# Off Day Dating security contact (RFC 9116)
+# Found a security problem? Please tell us privately first so we can fix it before anyone is harmed.
+# Don't access, change or keep other members' data beyond what's needed to show the problem.
+Contact: mailto:hello@offdaydating.com
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://app.offdaydating.com/.well-known/security.txt
+Policy: https://app.offdaydating.com/safety

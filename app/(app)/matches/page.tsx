@@ -12,14 +12,17 @@ import { fmtDate } from '@/lib/format';
 
 type M = { match_id: string; other_id: string; first_name: string; photo_path: string | null; last_body: string | null;
   last_from_me: boolean | null; unread: boolean; next_shared: string | null };
+type Ended = { match_id: string; other_id: string; first_name: string; ended_at: string };
 
 export default function Matches() {
   const [rows, setRows] = useState<M[] | null>(null);
+  const [ended, setEnded] = useState<Ended[]>([]);
   const [muted, setMuted] = useState<Set<string>>(new Set());
   const [menu, setMenu] = useState<{ row: M; start: 'menu' | 'report' | 'confirm-unmatch' } | null>(null);
   const load = useCallback(() => {
     const sb = createClient();
     sb.rpc('my_matches').then(({ data }) => setRows((data ?? []) as M[]));
+    sb.rpc('ended_matches').then(({ data }) => setEnded((data ?? []) as Ended[]));
     sb.from('match_mutes').select('match_id').then(({ data }) => setMuted(new Set((data ?? []).map((d) => d.match_id as string))));
   }, []);
   useEffect(load, [load]);
@@ -42,7 +45,7 @@ export default function Matches() {
     <>
       <h1>Messages</h1>
       <PushToggle compact />
-      {rows === null ? <p className="meta">Loading…</p> : rows.length === 0 ? (
+      {rows === null ? <p className="meta">Loading…</p> : rows.length === 0 && ended.length === 0 ? (
         <div className="empty"><b>No matches yet</b>When you and someone both like each other, they show up here.</div>
       ) : (
         <>
@@ -79,6 +82,22 @@ export default function Matches() {
             ))}
           </div>
           {convos.length > 0 && <p className="meta" style={{ textAlign: 'center', marginTop: 14 }}>Swipe a conversation left for options, right to mark it read.</p>}
+          {ended.length > 0 && (
+            <>
+              <div className="section-label" style={{ marginTop: 22 }}>ENDED</div>
+              <div className="list">
+                {ended.map((r) => (
+                  <Link key={r.match_id} className="item ended" href={`/matches/${r.match_id}`}>
+                    <Avatar name={r.first_name} />
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <b>{r.first_name}</b>
+                      <small style={{ display: 'block' }}>Chat ended {fmtDate(r.ended_at.slice(0, 10))} · You can still report</small>
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </>
+          )}
         </>
       )}
       {menu && <ActionMenu open onClose={() => { setMenu(null); load(); }} name={menu.row.first_name} otherId={menu.row.other_id}

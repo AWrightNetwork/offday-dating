@@ -42,6 +42,10 @@ await db.exec(`create schema if not exists net; create table net.calls (url text
   language sql as $$ insert into net.calls values (url, body) returning 1::bigint $$;`);
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261130000800_push_notifications.sql', import.meta.url), 'utf8')
   .replace(/create extension if not exists pg_net[^;]*;/, ''));
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000100_report_after_unmatch.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000200_rate_limits.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000300_content_filter.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000400_data_retention.sql', import.meta.url), 'utf8'));
 const WORLD = JSON.parse(readFileSync(new URL('../../data/world-cities.json', import.meta.url), 'utf8'));
 
 const U = {
@@ -335,6 +339,32 @@ await test('Unmatching ends the chat for both and neither sees the other in Disc
   assert.ok(!(await as(H, 'select id from public.discover_feed()')).some((r) => r.id === G));
   assert.ok(!(await as(G, 'select id from public.discover_feed()')).some((r) => r.id === H));
 });
+await test('After an unmatch, the other person can still read the chat and report for 30 days', async () => {
+  const hs = await as(H, 'select * from public.ended_matches()');
+  assert.equal(hs.length, 1); assert.equal(hs[0].other_id, G); assert.equal(hs[0].first_name, 'Gia');
+  assert.deepEqual(Object.keys(hs[0]).sort(), ['ended_at', 'first_name', 'match_id', 'other_id', 'reported'], 'no photo or schedule');
+  assert.equal((await as(G, 'select * from public.ended_matches()')).length, 0, 'the person who unmatched does not see it');
+  assert.equal((await as(U.cal, 'select * from public.ended_matches()')).length, 0, 'outsiders see nothing');
+  assert.ok((await as(H, 'select body from public.messages where match_id = $1', [gh])).some((m) => m.body === 'hey'), 'messages kept');
+  await as(H, "select public.block_member($1, 'Harassment or abuse', 'after unmatch')", [G]);
+  assert.equal((await as(H, 'select reason from public.reports where reported_id = $1', [G]))[0].reason, 'Harassment or abuse');
+  assert.equal((await as(H, 'select * from public.ended_matches()')).length, 0, 'gone once reported and blocked');
+  await fails(as(null, 'select * from public.ended_matches()'), /permission denied/);
+});
+await test('Ended chats drop off after 30 days, and a block by the other person looks the same as an unmatch', async () => {
+  const J = '00000000-0000-4000-8000-0000000000a9', K = '00000000-0000-4000-8000-0000000000aa';
+  await db.query('insert into auth.users (id) values ($1), ($2)', [J, K]);
+  await mk(J, 'Jo'); await mk(K, 'Kai');
+  await db.query("update public.profiles set status = 'approved' where id in ($1, $2)", [J, K]);
+  await as(J, 'insert into public.stops (user_id, stop_date, city_id) values ($1, $2, $3)', [J, day(14), CHI]);
+  await as(K, 'insert into public.stops (user_id, stop_date, city_id) values ($1, $2, $3)', [K, day(14), CHI]);
+  await as(J, 'select public.like_member($1)', [K]);
+  const jk = (await as(K, 'select public.like_member($1) m', [J]))[0].m;
+  await as(J, 'select public.block_member($1)', [K]);
+  assert.equal((await as(K, 'select match_id from public.ended_matches()'))[0].match_id, jk);
+  await db.query("update public.matches set ended_at = now() - interval '31 days' where id = $1", [jk]);
+  assert.equal((await as(K, 'select * from public.ended_matches()')).length, 0);
+});
 
 await test('Push devices are private to each member and register through a checked function', async () => {
   await as(U.amy, "select public.register_push('https://push.example/amy1', 'k', 'a', 'test')");
@@ -416,6 +446,224 @@ await test('Crossroads feed: both-off first, crossing counts, local flag, nothin
   assert.equal(rae.is_local, true, 'Rae lives in Omaha');
   assert.equal(rae.crossings, 1);
   assert.ok(!JSON.stringify(rows).includes('tour_name') && !JSON.stringify(rows).includes('birth_date'));
+});
+
+// ---------------------------------------------------------------- rate limits
+await test('Rate limit: 20 messages a minute, then a friendly refusal', async () => {
+  const [a, b] = ['00000000-0000-4000-8000-0000000000d7', '00000000-0000-4000-8000-0000000000d8'];
+  await db.query('insert into auth.users (id) values ($1), ($2)', [a, b]);
+  await mk(a, 'Ana'); await mk(b, 'Bo');
+  await db.query("update public.profiles set status = 'approved' where id in ($1, $2)", [a, b]);
+  await as(a, 'insert into public.stops (user_id, stop_date, city_id) values ($1, $2, $3)', [a, day(50), CHI]);
+  await as(b, 'insert into public.stops (user_id, stop_date, city_id) values ($1, $2, $3)', [b, day(50), CHI]);
+  await as(a, 'select public.like_member($1)', [b]);
+  const mid = (await as(b, 'select public.like_member($1) m', [a]))[0].m;
+  for (let i = 0; i < 20; i++) await as(a, 'insert into public.messages (match_id, body) values ($1, $2)', [mid, 'hi ' + i]);
+  await fails(as(a, 'insert into public.messages (match_id, body) values ($1, $2)', [mid, 'one too many']), /rate_limited: You're sending messages very fast/);
+  await as(b, 'insert into public.messages (match_id, body) values ($1, $2)', [mid, 'the other person can still reply']);
+  await db.query("update public.messages set created_at = now() - interval '2 minutes' where sender_id = $1", [a]);
+  await as(a, 'insert into public.messages (match_id, body) values ($1, $2)', [mid, 'after a minute']);
+});
+await test('Rate limit: 200 likes a day', async () => {
+  const a = '00000000-0000-4000-8000-0000000000d7';
+  const others = (await db.query('select id from public.profiles where id <> $1 limit 3', [a])).rows.map((r) => r.id);
+  await db.query('delete from public.likes where liker_id = $1', [a]); // start from zero today
+  // fill today's count directly (as the server) to 199 likes of placeholder members, then the app call is the 200th and 201st
+  await db.query("alter table public.likes disable trigger user");
+  for (let i = 0; i < 199; i++) {
+    const id = `00000000-0000-4000-9000-${String(i).padStart(12, '0')}`;
+    await db.query('insert into auth.users (id) values ($1) on conflict do nothing', [id]);
+    await db.query("insert into public.profiles (id, first_name, birth_date, mode, terms_version) values ($1, 'Filler', '1990-01-01', 'both', '2026-11-30') on conflict do nothing", [id]);
+    await db.query('insert into public.likes (liker_id, likee_id) values ($1, $2) on conflict do nothing', [a, id]);
+  }
+  await db.query("alter table public.likes enable trigger user");
+  await db.query('insert into public.likes (liker_id, likee_id) values ($1, $2)', [a, others[0]]); // 200th
+  await fails(db.query('insert into public.likes (liker_id, likee_id) values ($1, $2)', [a, others[1]]), /rate_limited: You've liked a lot of people today/);
+  await db.query("update public.likes set created_at = now() - interval '25 hours' where liker_id = $1", [a]);
+  await db.query('insert into public.likes (liker_id, likee_id) values ($1, $2)', [a, others[1]]);
+  await db.query("delete from public.likes where liker_id = $1", [a]);
+  await db.query("delete from public.profiles where first_name = 'Filler'");
+});
+await test('Rate limit: 10 reports a day, but blocking always still works', async () => {
+  const a = '00000000-0000-4000-8000-0000000000d7';
+  const targets = (await db.query("select id from public.profiles where id <> $1 and first_name <> 'Filler' limit 12", [a])).rows.map((r) => r.id);
+  for (const t of targets.slice(0, 10)) await as(a, "select public.block_member($1, 'Spam or scam', 'x')", [t]);
+  await fails(as(a, "insert into public.reports (reporter_id, reported_id, reason) values ($1, $2, 'x')", [a, targets[10]]), /rate_limited|permission denied/);
+  await as(a, "select public.block_member($1, 'Spam or scam', 'x')", [targets[11]]);
+  assert.equal((await as(a, 'select count(*)::int n from public.blocks where blocked_id = $1', [targets[11]]))[0].n, 1, 'the 11th block went through');
+  assert.equal((await as(a, 'select count(*)::int n from public.reports'))[0].n, 10, 'only 10 reports kept');
+  await db.query('delete from public.blocks where blocker_id = $1', [a]);
+  await db.query('delete from public.reports where reporter_id = $1', [a]);
+});
+await test('Rate limit function cannot be called directly', async () => {
+  await fails(as('00000000-0000-4000-8000-0000000000d7', 'select public.enforce_rate_limits()'), /permission denied|trigger functions/);
+});
+
+// ---------------------------------------------------------------- content filter
+await test('Content filter: slurs and threats are refused in messages, even disguised', async () => {
+  const [a, b] = ['00000000-0000-4000-8000-0000000000d7', '00000000-0000-4000-8000-0000000000d8'];
+  await db.query("update public.messages set created_at = now() - interval '2 days' where sender_id in ($1, $2)", [a, b]);
+  const mid = (await db.query('select id from public.matches where user_a = least($1::uuid, $2::uuid) and user_b = greatest($1::uuid, $2::uuid)', [a, b])).rows[0].id;
+  for (const bad of ['you n1gg3r', 'F.A.G', 'just kys', "I'll kill you", 'i know where you live', 'what a RETARD']) {
+    await fails(as(a, 'insert into public.messages (match_id, body) values ($1, $2)', [mid, bad]), /content_blocked/);
+  }
+});
+await test('Content filter: ordinary words that contain a blocked word still go through', async () => {
+  const [a, b] = ['00000000-0000-4000-8000-0000000000d7', '00000000-0000-4000-8000-0000000000d8'];
+  const mid = (await db.query('select id from public.matches where user_a = least($1::uuid, $2::uuid) and user_b = greatest($1::uuid, $2::uuid)', [a, b])).rows[0].id;
+  for (const ok of ['Love spicy food', 'the fire retardant on the set', 'Grassroots tour, classic venue', "I'm killing it tonight", 'Pasta e fagioli?',
+                    'Call me 310-555-0199', 'skill you picked up on the road', 'Tokyo 2015 - 2024']) {
+    await as(a, 'insert into public.messages (match_id, body) values ($1, $2)', [mid, ok]);
+  }
+  await db.query("update public.messages set created_at = now() - interval '2 days' where sender_id = $1", [a]);
+});
+await test('Content filter: profiles cannot carry slurs, phone numbers, emails, payment handles or Telegram', async () => {
+  const a = '00000000-0000-4000-8000-0000000000d7';
+  for (const bio of ['Text me 310 555 0199', 'hit me up: ana@example.com', 'cashapp $anaroad', 'Add me on Telegram', 'whatsapp only', 'no fags']) {
+    await fails(as(a, 'update public.profiles set bio = $2 where id = $1', [a, bio]), /content_blocked/);
+  }
+  await as(a, "update public.profiles set bio = 'Touring since 2015 - 2024. Lighting nerd, spicy food, 3 dogs.' where id = $1", [a]);
+  await fails(as(a, "update public.profiles set company = 'Telegram me' where id = $1", [a]), /content_blocked/);
+});
+await test('Content filter: off-day plan notes are filtered too, and the term list is server-only', async () => {
+  await fails(as('00000000-0000-4000-8000-0000000000d7', 'select * from public.blocked_terms'), /permission denied/);
+  await fails(as('00000000-0000-4000-8000-0000000000d7', "select public.blocked_term_in('x')"), /permission denied/);
+  const [a, b] = ['00000000-0000-4000-8000-0000000000d7', '00000000-0000-4000-8000-0000000000d8'];
+  const mid = (await db.query('select id from public.matches where user_a = least($1::uuid, $2::uuid) and user_b = greatest($1::uuid, $2::uuid)', [a, b])).rows[0].id;
+  await fails(as(a, "select public.propose_plan($1, $2, 'evening', null, 'drinks', 'Bar', 'kys')", [mid, day(50)]), /content_blocked/);
+  await as(a, "select public.propose_plan($1, $2, 'evening', null, 'drinks', 'Spicy taco bar', 'see you there')", [mid, day(50)]);
+});
+
+// ---------------------------------------------------------------- data retention
+await test('Nightly purge removes old dates, old notifications and year-old ended chats, but keeps chats under an open report', async () => {
+  const [a, b] = ['00000000-0000-4000-8000-0000000000d7', '00000000-0000-4000-8000-0000000000d8'];
+  await db.query("alter table public.stops disable trigger user");
+  await db.query('insert into public.stops (user_id, stop_date, city_id) values ($1, current_date - 45, $2), ($1, current_date - 5, $2)', [a, CHI]);
+  await db.query("alter table public.stops enable trigger user");
+  await db.query("insert into public.notifications (user_id, kind, read_at, created_at) values ($1, 'approved', now() - interval '100 days', now() - interval '100 days'), ($1, 'approved', null, now() - interval '10 days')", [a]);
+  const mid = (await db.query('select id from public.matches where user_a = least($1::uuid, $2::uuid) and user_b = greatest($1::uuid, $2::uuid)', [a, b])).rows[0].id;
+  await db.query("update public.matches set ended_at = now() - interval '400 days' where id = $1", [mid]);
+  const rep = (await db.query("insert into public.reports (reporter_id, reported_id, reason) values ($1, $2, 'test') returning id", [b, a])).rows[0].id;
+  await db.query('select public.purge_old_data()');
+  assert.equal((await db.query('select count(*)::int n from public.matches where id = $1', [mid])).rows[0].n, 1, 'kept while a report is open');
+  await db.query("update public.reports set status = 'dismissed' where id = $1", [rep]);
+  const out = (await db.query('select public.purge_old_data() r')).rows[0].r;
+  assert.equal((await db.query('select count(*)::int n from public.matches where id = $1', [mid])).rows[0].n, 0, 'year-old ended chat removed');
+  assert.equal((await db.query('select count(*)::int n from public.messages where match_id = $1', [mid])).rows[0].n, 0, 'its messages went with it');
+  assert.equal((await db.query('select count(*)::int n from public.stops where user_id = $1 and stop_date = current_date - 45', [a])).rows[0].n, 0);
+  assert.equal((await db.query('select count(*)::int n from public.stops where user_id = $1 and stop_date = current_date - 5', [a])).rows[0].n, 1, 'recent past dates kept');
+  assert.equal((await db.query("select count(*)::int n from public.notifications where user_id = $1 and created_at < now() - interval '99 days'", [a])).rows[0].n, 0);
+  assert.equal((await db.query("select count(*)::int n from public.notifications where user_id = $1 and read_at is null and created_at > now() - interval '11 days'", [a])).rows[0].n >= 1, true);
+  assert.equal((await db.query('select count(*)::int n from public.reports where id = $1', [rep])).rows[0].n, 1, 'reports are kept');
+  assert.equal(typeof out.stops, 'number');
+  await fails(as(a, 'select public.purge_old_data()'), /permission denied/);
+});
+
+// ---------------------------------------------------------------- attacker sweep
+// Runs last, over everything the tests above created. For each table, the rows a member should see are
+// written out here independently of the policies; any extra row a member can read, or any write that
+// lands on someone else's row, fails. A new table or a newly callable function fails until listed here.
+const OWN = {
+  admins: 'false', // non-admins only below
+  blocks: 'blocker_id = $1', cities: 'true', role_categories: 'true',
+  likes: 'liker_id = $1', match_mutes: 'user_id = $1', notifications: 'user_id = $1', passes: 'user_id = $1',
+  photos: 'user_id = $1', profiles: 'id = $1', push_subscriptions: 'user_id = $1', reports: 'reporter_id = $1', stops: 'user_id = $1',
+  matches: '$1 in (user_a, user_b)',
+  messages: 'exists (select 1 from public.matches m where m.id = match_id and $1 in (m.user_a, m.user_b))',
+  plans: `exists (select 1 from public.matches m where m.id = match_id and $1 in (m.user_a, m.user_b) and m.ended_at is null
+          and not exists (select 1 from public.blocks b where (b.blocker_id, b.blocked_id) in ((m.user_a, m.user_b), (m.user_b, m.user_a))))`,
+};
+const CLOSED = ['invites', 'invite_redemptions', 'blocked_terms']; // nobody but the server
+const tables = (await db.query("select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and relkind = 'r' order by 1")).rows.map((r) => r.relname);
+const members = (await db.query('select p.id from public.profiles p where not exists (select 1 from public.admins a where a.user_id = p.id)')).rows.map((r) => r.id);
+// Give every member something in each personal table, so the sweep has other people's rows to try.
+await db.query("insert into public.photos (user_id, storage_path, position) select id, id || '/sweep.jpg', 5 from public.profiles on conflict do nothing");
+await db.query("insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) select id, 'https://push.example/sweep-' || id, 'k', 'a' from public.profiles on conflict do nothing");
+
+await test('Attacker sweep: every table is listed, so a new one cannot slip by untested', async () => {
+  const unknown = tables.filter((t) => !(t in OWN) && !CLOSED.includes(t));
+  assert.deepEqual(unknown, [], 'add these to OWN or CLOSED');
+});
+await test(`Attacker sweep: signed-out visitors can read no table`, async () => {
+  for (const t of tables) await fails(as(null, `select 1 from public.${t} limit 1`), /permission denied/);
+});
+await test(`Attacker sweep: ${members.length} members x ${tables.length} tables, each sees exactly their own rows`, async () => {
+  assert.ok(members.length >= 10, 'enough members to be meaningful');
+  for (const m of members) {
+    for (const t of tables) {
+      if (CLOSED.includes(t)) { await fails(as(m, `select 1 from public.${t} limit 1`), /permission denied/); continue; }
+      const seen = (await as(m, `select to_jsonb(x)::text j from public.${t} x`)).map((r) => r.j).sort();
+      const allowed = (await db.query(`select to_jsonb(x)::text j from public.${t} x where ${OWN[t]}`, OWN[t].includes('$1') ? [m] : [])).rows.map((r) => r.j).sort();
+      const extra = seen.filter((j) => !allowed.includes(j));
+      assert.deepEqual(extra, [], `${m} can read someone else's ${t}`);
+      assert.equal(seen.length, allowed.length, `${m} cannot read all of their own ${t}`);
+    }
+  }
+});
+await test('Attacker sweep: members cannot change or delete anyone else\'s rows, even with a bare UPDATE or DELETE', async () => {
+  // Each attempt runs in a transaction that is rolled back, so nothing is really lost. A bare statement with no
+  // WHERE is the real attack: row-level security filters targeted ones through the read rules, but not this.
+  // Constant values on purpose: "set x = x" reads x, which the read rules filter; a real attacker writes a value.
+  const set = { blocks: 'created_at = now()', likes: 'created_at = now()', match_mutes: 'created_at = now()', notifications: 'read_at = now()',
+    passes: 'created_at = now()', photos: 'position = 5', profiles: "first_name = 'X'", push_subscriptions: "p256dh = 'x'", reports: "status = 'open'",
+    stops: "day_type = 'off'", matches: 'ended_at = now()', messages: "body = 'x'", plans: "status = 'cancelled'",
+    admins: 'user_id = user_id', invites: "note = 'x'", invite_redemptions: 'user_id = user_id', blocked_terms: "kind = 'slur'" };
+  const notMine = (t) => (t in OWN && OWN[t] !== 'false' ? `not (${OWN[t]})` : 'true');
+  let tried = 0;
+  for (const m of members.slice(0, 5)) {
+    for (const t of tables) {
+      if (OWN[t] === 'true') continue; // shared reference lists: no write grant at all, covered by the function and grant checks
+      const params = notMine(t).includes('$1') ? [m] : [];
+      for (const kind of ['delete', 'update']) {
+        const snap = async () => (await db.query(`select count(*) n, md5(coalesce(string_agg(to_jsonb(x)::text, '|' order by to_jsonb(x)::text), '')) h from public.${t} x where ${notMine(t)}`, params)).rows[0];
+        const before = await snap();
+        await db.exec('begin; savepoint s');
+        try {
+          await db.exec(`select set_config('request.jwt.claim.sub', '${m}', true); set role authenticated`);
+          try { await db.query(kind === 'delete' ? `delete from public.${t}` : `update public.${t} set ${set[t]}`); tried++; await db.exec('reset role'); }
+          catch (e) { await db.exec('rollback to savepoint s; reset role'); assert.match(e.message, /permission denied|row-level security/); }
+          const after = await snap();
+          assert.equal(after.n, before.n, `${m} deleted someone else's ${t}`);
+          assert.equal(after.h, before.h, `${m} changed someone else's ${t}`);
+        } finally { await db.exec('rollback'); }
+      }
+    }
+  }
+  assert.ok(tried > 10, 'some statements actually ran (on own rows)');
+});
+await test('Attacker sweep: members cannot write rows in someone else\'s name', async () => {
+  const [me, them] = members;
+  const P = 'with p(a, b) as (select $1::uuid, $2::uuid) ';
+  const forged = [
+    ['stops', P + 'insert into public.stops (user_id, stop_date, city_id) select b, current_date + 40, $3 from p'],
+    ['photos', P + "insert into public.photos (user_id, storage_path, position) select b, b || '/x.jpg', 9 from p"],
+    ['reports', P + "insert into public.reports (reporter_id, reported_id, reason) select b, a, 'x' from p"],
+    ['profiles', P + "insert into public.profiles (id, first_name, birth_date, mode, terms_version) select b, 'X', '1990-01-01', 'both', '2026-11-30' from p"],
+    ['messages', P + "insert into public.messages (match_id, sender_id, body) select m.id, p.b, 'x' from p, public.matches m limit 1"],
+    ['likes', P + 'insert into public.likes (liker_id, likee_id) select b, a from p'],
+    ['push_subscriptions', P + "insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) select b, 'https://x/forged', 'k', 'a' from p"],
+  ];
+  for (const [t, sql] of forged) {
+    await fails(as(me, sql.replace('$3', String(CHI)), [me, them]), /permission denied|row-level security/);
+  }
+});
+await test('Attacker sweep: only the listed functions are callable, and none by signed-out visitors', async () => {
+  const MEMBER = ['admin_create_invite', 'admin_member_queue', 'admin_resolve_report', 'admin_set_member', 'block_member', 'can_send_in',
+    'can_view_photo_owner', 'crossroads', 'discover_feed', 'ended_matches', 'get_profile_card', 'guess_cities', 'is_admin', 'like_member',
+    'mark_crossroads_read', 'mark_match_read', 'my_matches', 'pass_member', 'propose_plan', 'redeem_invite', 'register_push', 'respond_plan',
+    'search_cities', 'unblock_member', 'unmatch'];
+  const callable = async (role) => (await db.query(`select distinct p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.prorettype <> 'trigger'::regtype and has_function_privilege($1, p.oid, 'execute') order by 1`, [role])).rows.map((r) => r.proname);
+  const auth = await callable('authenticated');
+  assert.deepEqual(auth.filter((f) => !MEMBER.includes(f)), [], 'callable by members but not on the list');
+  assert.deepEqual(await callable('anon'), [], 'callable by signed-out visitors');
+});
+await test('Attacker sweep: admin functions refuse non-admins', async () => {
+  const m = members[0];
+  assert.equal((await as(m, 'select * from public.admin_member_queue()')).length, 0, 'queue is empty for non-admins');
+  await fails(as(m, "select public.admin_resolve_report(gen_random_uuid(), 'dismissed', 'x')"), /admins only/);
+  await fails(as(m, "select public.admin_set_member($1, 'approved')", [members[1]]), /admins only/);
+  await fails(as(m, "select public.admin_create_invite('ATTACK1')"), /admins only/);
 });
 
 // ---------------------------------------------------------------- report

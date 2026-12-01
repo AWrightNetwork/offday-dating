@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import Sheet from './Sheet';
 import { createClient } from '@/lib/supabase/client';
+import { limitMessage } from '@/lib/errors';
 import { fmtDate, DAY_LABEL, type Shared } from '@/lib/format';
 import { SLOTS, KINDS, type Slot, type Kind } from '@/lib/plans';
 
@@ -28,7 +29,7 @@ export default function PlanSheet({ open, onClose, matchId, name, shared, onSent
     if (error) {
       return setErr(error.message.includes('no shared city') ? `You're no longer in the same city as ${name} that day.`
         : error.message.includes('too many') ? 'You already have 3 open plans in this chat. Wait for an answer first.'
-        : 'Could not send the plan. Try again.');
+        : (limitMessage(error) ?? 'Could not send the plan. Try again.'));
     }
     setPlace(''); setNote(''); setTime(''); onSent(); onClose();
   }

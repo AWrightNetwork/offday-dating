@@ -9,6 +9,7 @@ import RoutingEditor from '@/components/RoutingEditor';
 import DiscretionForm, { type Discretion } from '@/components/DiscretionForm';
 import { useReference } from '@/components/useReference';
 import { createClient } from '@/lib/supabase/client';
+import { limitMessage } from '@/lib/errors';
 import { TERMS_VERSION, NO_BACKGROUND_CHECKS } from '@/lib/legal';
 
 const STEPS = ['About you', 'Your work', 'Photos', 'Where you’ll be', 'Your off day', 'Privacy'] as const;
@@ -61,7 +62,7 @@ export default function Onboarding() {
     setBusy(true); setErr('');
     const { error } = await createClient().from('profiles').insert({ id: uid, first_name: first.trim(), birth_date: dob, mode: 'both', terms_version: TERMS_VERSION });
     setBusy(false);
-    if (error) return setErr(error.message.includes('adults_only') ? 'Off Day is for adults 18 and over.' : 'Could not save. Try again.');
+    if (error) return setErr(error.message.includes('adults_only') ? 'Off Day is for adults 18 and over.' : (limitMessage(error) ?? 'Could not save. Try again.'));
     setDisc({ tour_name: '', company: '', hide_from_own_tour: true, hide_from_company: false, reveal_city_on_day: false, snoozed: false });
     setStep(1);
   }
@@ -70,7 +71,7 @@ export default function Onboarding() {
     setBusy(true); setErr('');
     const { error } = await createClient().from('profiles').update(patch).eq('id', uid);
     setBusy(false);
-    if (error) return setErr('Could not save. Try again.');
+    if (error) return setErr(limitMessage(error) ?? 'Could not save. Try again.');
     setStep(next);
   }
   async function finish() {

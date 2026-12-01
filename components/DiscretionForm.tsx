@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { limitMessage } from '@/lib/errors';
 
 export type Discretion = { tour_name: string; company: string; hide_from_own_tour: boolean; hide_from_company: boolean; reveal_city_on_day: boolean; snoozed: boolean };
 
@@ -11,7 +12,7 @@ export default function DiscretionForm({ uid, initial, onSaved, submitLabel = 'S
   async function save(e: React.FormEvent) {
     e.preventDefault();
     const { error } = await createClient().from('profiles').update({ ...v, tour_name: v.tour_name.trim() || null, company: v.company.trim() || null }).eq('id', uid);
-    setMsg(error ? 'Could not save.' : 'Saved.');
+    setMsg(error ? (limitMessage(error) ?? 'Could not save.') : 'Saved.');
     if (!error) onSaved?.();
   }
   const Toggle = ({ k, title, sub }: { k: 'hide_from_own_tour' | 'hide_from_company' | 'reveal_city_on_day' | 'snoozed'; title: string; sub: string }) => (

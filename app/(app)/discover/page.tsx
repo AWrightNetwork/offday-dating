@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { limitMessage } from '@/lib/errors';
 import SwipeDeck from '@/components/SwipeDeck';
 import MatchScreen from '@/components/MatchScreen';
 import type { Card } from '@/lib/format';
@@ -22,7 +23,7 @@ export default function Discover() {
     const sb = createClient();
     const res = like ? await sb.rpc('like_member', { target: card.id }) : await sb.rpc('pass_member', { target: card.id });
     setBusy(false);
-    if (res.error) { setError('That did not save. Try again.'); return false; }
+    if (res.error) { setError(limitMessage(res.error) ?? 'That did not save. Try again.'); return false; }
     setCards((c) => (c ?? []).filter((x) => x.id !== card.id));
     if (like && res.data) setMatch({ id: res.data as string, name: card.first_name, city: card.shared[0]?.city });
     if ((cards?.length ?? 0) <= 2) load();

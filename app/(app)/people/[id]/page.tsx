@@ -3,6 +3,7 @@ import { NO_BACKGROUND_CHECKS } from '@/lib/legal';
 import Link from 'next/link';
 import { use, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { limitMessage } from '@/lib/errors';
 import ProfileView from '@/components/ProfileView';
 import MatchScreen from '@/components/MatchScreen';
 import ActionMenu from '@/components/ActionMenu';
@@ -15,6 +16,7 @@ export default function Person({ params }: { params: Promise<{ id: string }> }) 
   const [liked, setLiked] = useState(false);
   const [match, setMatch] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
+  const [likeErr, setLikeErr] = useState('');
   useEffect(() => {
     const sb = createClient();
     sb.rpc('get_profile_card', { target: id }).then(({ data }) => setCard(((data ?? []) as Card[])[0] ?? null));
@@ -22,7 +24,8 @@ export default function Person({ params }: { params: Promise<{ id: string }> }) 
   }, [id]);
   async function like() {
     const { data, error } = await createClient().rpc('like_member', { target: id });
-    if (!error) { setLiked(true); if (data) setMatch(data as string); }
+    if (error) { setLikeErr(limitMessage(error) ?? 'That did not save. Try again.'); return; }
+    setLikeErr(''); setLiked(true); if (data) setMatch(data as string);
   }
   async function pass() { await createClient().rpc('pass_member', { target: id }); history.back(); }
   if (card === undefined) return <p className="meta">Loading…</p>;
@@ -38,6 +41,7 @@ export default function Person({ params }: { params: Promise<{ id: string }> }) 
       <ProfileView card={card} />
       <p className="disclosure small" style={{ marginBottom: 120 }}>{NO_BACKGROUND_CHECKS} <Link href="/safety">Safety tips</Link></p>
       <div className="profile-bar">
+        {likeErr && <div className="note warn" role="alert" style={{ marginBottom: 10 }}>{likeErr}</div>}
         {card.match_id ? <Link className="btn" href={`/matches/${card.match_id}`}>Message {card.first_name}</Link>
           : liked ? <p className="meta" style={{ margin: 0, textAlign: 'center' }}>You liked {card.first_name}. If they like you back, you&apos;ll match.</p>
           : <div className="actions" style={{ margin: 0 }}>
