@@ -50,16 +50,15 @@ $$;
 
 create or replace function public.enforce_content_rules() returns trigger
 language plpgsql security definer set search_path = public as $$
-declare txt text; profile_text text;
+declare txt text;
 begin
   if tg_table_name = 'messages' then
     txt := new.body;
   elsif tg_table_name = 'plans' then
     txt := concat_ws(' ', new.place, new.note);
   elsif tg_table_name = 'profiles' then
-    profile_text := concat_ws(' ', new.first_name, new.role_title, new.bio, new.tour_name, new.company);
-    txt := profile_text;
-    if public.contact_info_in(concat_ws(' ', new.bio, new.role_title, new.tour_name, new.company, new.first_name)) then
+    txt := concat_ws(' ', new.first_name, new.role_title, new.bio, new.tour_name, new.company);
+    if public.contact_info_in(txt) then
       raise exception 'content_blocked: Keep phone numbers, emails, payment handles and other apps out of your profile. Share them in chat once you match.' using errcode = 'P0001';
     end if;
   end if;

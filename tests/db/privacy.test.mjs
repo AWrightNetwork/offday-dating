@@ -46,6 +46,7 @@ await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000100_rep
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000200_rate_limits.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000300_content_filter.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000400_data_retention.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000500_blocked_list.sql', import.meta.url), 'utf8'));
 const WORLD = JSON.parse(readFileSync(new URL('../../data/world-cities.json', import.meta.url), 'utf8'));
 
 const U = {
@@ -559,6 +560,24 @@ await test('Nightly purge removes old dates, old notifications and year-old ende
   await fails(as(a, 'select public.purge_old_data()'), /permission denied/);
 });
 
+// ---------------------------------------------------------------- blocked list
+await test('Blocked list shows only your own blocks, and unblocking makes them visible again', async () => {
+  const [a, b] = ['00000000-0000-4000-8000-0000000000d7', '00000000-0000-4000-8000-0000000000d8'];
+  await db.query('delete from public.passes where user_id in ($1, $2)', [a, b]);
+  await as(a, 'insert into public.stops (user_id, stop_date, city_id) values ($1, $2, $3) on conflict do nothing', [a, day(60), CHI]);
+  await as(b, 'insert into public.stops (user_id, stop_date, city_id) values ($1, $2, $3) on conflict do nothing', [b, day(60), CHI]);
+  await as(a, 'select public.block_member($1)', [b]);
+  const mine = await as(a, 'select * from public.my_blocks()');
+  assert.equal(mine.length, 1); assert.equal(mine[0].first_name, 'Bo');
+  assert.deepEqual(Object.keys(mine[0]).sort(), ['blocked_at', 'blocked_id', 'first_name']);
+  assert.equal((await as(b, 'select * from public.my_blocks()')).length, 0, 'the blocked person sees nothing');
+  assert.ok(!(await as(b, 'select id from public.discover_feed()')).some((r) => r.id === a));
+  await as(a, 'select public.unblock_member($1)', [b]);
+  assert.equal((await as(a, 'select * from public.my_blocks()')).length, 0);
+  assert.ok((await as(b, 'select id from public.discover_feed()')).some((r) => r.id === a), 'visible again after unblock');
+  await fails(as(null, 'select * from public.my_blocks()'), /permission denied/);
+});
+
 // ---------------------------------------------------------------- attacker sweep
 // Runs last, over everything the tests above created. For each table, the rows a member should see are
 // written out here independently of the policies; any extra row a member can read, or any write that
@@ -650,7 +669,7 @@ await test('Attacker sweep: members cannot write rows in someone else\'s name', 
 await test('Attacker sweep: only the listed functions are callable, and none by signed-out visitors', async () => {
   const MEMBER = ['admin_create_invite', 'admin_member_queue', 'admin_resolve_report', 'admin_set_member', 'block_member', 'can_send_in',
     'can_view_photo_owner', 'crossroads', 'discover_feed', 'ended_matches', 'get_profile_card', 'guess_cities', 'is_admin', 'like_member',
-    'mark_crossroads_read', 'mark_match_read', 'my_matches', 'pass_member', 'propose_plan', 'redeem_invite', 'register_push', 'respond_plan',
+    'mark_crossroads_read', 'mark_match_read', 'my_blocks', 'my_matches', 'pass_member', 'propose_plan', 'redeem_invite', 'register_push', 'respond_plan',
     'search_cities', 'unblock_member', 'unmatch'];
   const callable = async (role) => (await db.query(`select distinct p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prorettype <> 'trigger'::regtype and has_function_privilege($1, p.oid, 'execute') order by 1`, [role])).rows.map((r) => r.proname);

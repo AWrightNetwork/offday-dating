@@ -7,6 +7,7 @@ import PhotoManager from '@/components/PhotoManager';
 import RoutingEditor from '@/components/RoutingEditor';
 import DiscretionForm, { type Discretion } from '@/components/DiscretionForm';
 import AccountActions from '@/components/AccountActions';
+import BlockedList from '@/components/BlockedList';
 import PushToggle from '@/components/PushToggle';
 import { createClient } from '@/lib/supabase/client';
 import { limitMessage } from '@/lib/errors';
@@ -34,6 +35,8 @@ export default function MeClient({ uid, profile, discretion, verification }: { u
       <RoutingEditor uid={uid} />
       <h2>Discretion</h2>
       <DiscretionForm uid={uid} initial={discretion} />
+      <h2>Blocked people</h2>
+      <BlockedList />
       <h2>Notifications</h2>
       <PushToggle />
       <h2>Help and safety</h2>
