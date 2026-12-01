@@ -56,7 +56,7 @@ export default function ProfileForm({ initial, isNew, onSave, saving }: {
       </label>
       <span className="field"><span>I&apos;m here for</span></span>
       <div className="seg" role="group" aria-label="I'm here for">
-        {([['date', 'Dating'], ['crew', 'Industry friends'], ['both', 'Both']] as const).map(([k, t]) => (
+        {([['date', 'Dating'], ['crew', 'Friends'], ['both', 'Both']] as const).map(([k, t]) => (
           <button type="button" key={k} aria-pressed={v.mode === k} onClick={() => set('mode', k)}>{t}</button>
         ))}
       </div>

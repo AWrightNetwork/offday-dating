@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { cityLabel } from './useReference';
 import CityPicker from './CityPicker';
@@ -34,13 +35,25 @@ export default function RoutingEditor({ uid }: { uid: string }) {
 
   const today = localToday();
   const shown = stops.filter((s) => past || s.stop_date >= today);
+  // Group consecutive days in the same city under one header, the same way Crossroads shows them
+  const nextDay = (iso: string) => { const [y, m, dd] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd + 1)).toISOString().slice(0, 10); };
+  const groups: { key: string; title: string; stops: Stop[] }[] = [];
+  for (const s of shown) {
+    const g = groups[groups.length - 1];
+    const prev = g?.stops[g.stops.length - 1];
+    if (g && prev && prev.city_id === s.city_id && nextDay(prev.stop_date) === s.stop_date) g.stops.push(s);
+    else groups.push({ key: s.id, title: name(s), stops: [s] });
+  }
   return (
     <>
       <PasteSchedule uid={uid} existing={stops.map((s) => s.stop_date)} onDone={load} />
       <p className="meta" style={{ margin: '8px 0 14px' }}>Or add dates one at a time below.</p>
       {err && <div className="note warn" role="alert">{err}</div>}
       {shown.length === 0 && <p className="meta">No upcoming dates yet.</p>}
-      {shown.map((s) => (
+      {groups.map((g) => (
+        <div className="stop-run" key={g.key}>
+          <div className="stop-run-h"><b>{g.title}</b><small>{g.stops.length === 1 ? fmtDate(g.stops[0].stop_date) : `${fmtDate(g.stops[0].stop_date)} – ${fmtDate(g.stops[g.stops.length - 1].stop_date)} · ${g.stops.length} days`}</small></div>
+          {g.stops.map((s) => (
         <div className="stop" key={s.id}>
           <span className="d">{fmtDate(s.stop_date)}</span>
           <span className="c">
@@ -52,7 +65,10 @@ export default function RoutingEditor({ uid }: { uid: string }) {
           </span>
           <button className="x" aria-label={`Remove ${name(s)} on ${fmtDate(s.stop_date)}`} onClick={() => remove(s)}><IconX /></button>
         </div>
+          ))}
+        </div>
       ))}
+      {shown.length > 0 && <p className="meta" style={{ margin: '4px 0 10px' }}><Link href="/crossroads">See who crosses your route →</Link></p>}
       {stops.length > shown.length && <button className="btn small ghost" onClick={() => setPast(true)}>Show past dates</button>}
       <form onSubmit={add} style={{ marginTop: 12 }}>
         <div className="row">

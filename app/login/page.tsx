@@ -24,8 +24,8 @@ export default function Login() {
         <Brand white />
         <div className="hero-copy">
           <h1>Your next city could change everything.</h1>
-          <p>Same city. Same off day. For people in entertainment who travel for work.</p>
-          <div className="pills"><span>Dating</span><span>Industry friends</span><span>On the road</span></div>
+          <p>Same city. Same off day. For people who travel for work.</p>
+          <div className="pills"><span>Dating</span><span>Friends</span><span>On the road</span></div>
         </div>
         <div className="hero-mark" aria-hidden="true"><PinMark /></div>
       </section>

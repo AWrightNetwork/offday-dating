@@ -12,7 +12,7 @@ export default function ActionMenu({ open, onClose, name, otherId, matchId, onSh
   onShareDate?: () => void; startWith?: 'menu' | 'report' | 'confirm-unmatch';
 }) {
   const router = useRouter();
-  const [mode, setMode] = useState<'menu' | 'report' | 'confirm-unmatch' | 'confirm-block'>(startWith);
+  const [mode, setMode] = useState<'menu' | 'report' | 'confirm-unmatch' | 'confirm-block' | 'reported'>(startWith);
   const [muted, setMuted] = useState(false);
   const [reason, setReason] = useState(REASONS[0]);
   const [details, setDetails] = useState('');
@@ -39,10 +39,10 @@ export default function ActionMenu({ open, onClose, name, otherId, matchId, onSh
   const unmatch = () => run(() => sb().rpc('unmatch', { target_match: matchId }), done);
   const block = (withReport: boolean) => run(() => sb().rpc('block_member', {
     target: otherId, report_reason: withReport ? reason : null, report_details: withReport ? details.trim() || null : null,
-  }), done);
+  }), withReport ? () => setMode('reported') : done);
 
   return (
-    <Sheet open={open} onClose={onClose} title={`Options for ${name}`}>
+    <Sheet open={open} onClose={mode === 'reported' ? done : onClose} title={mode === 'reported' ? 'Report sent' : `Options for ${name}`}>
       {err && <div className="note warn" role="alert">{err}</div>}
       {mode === 'menu' && (
         <>
@@ -75,6 +75,15 @@ export default function ActionMenu({ open, onClose, name, otherId, matchId, onSh
             <button className="btn ghost" onClick={() => setMode('report')}>Block and report instead</button>
             <button className="btn ghost" onClick={() => setMode('menu')}>Back</button></div>
         </>
+      )}
+      {mode === 'reported' && (
+        <div role="status">
+          <h2 style={{ marginTop: 0 }}>Thanks for telling us</h2>
+          <p>We&apos;ve blocked {name}, so you won&apos;t see each other anywhere in Off Day. {name} isn&apos;t told who reported them.</p>
+          <p>The Off Day team reviews every report. Reports about safety are looked at first.</p>
+          <p className="meta">If you&apos;re in danger right now, call 911 or your local emergency number.</p>
+          <button className="btn" onClick={done}>Done</button>
+        </div>
       )}
       {mode === 'report' && (
         <form onSubmit={(e) => { e.preventDefault(); block(true); }}>

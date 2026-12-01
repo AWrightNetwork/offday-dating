@@ -8,7 +8,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="app-main">
     <main className="shell">
-      <Brand right={isAdmin ? <Link className="pill" href="/admin">Admin</Link> : profile.is_founding_member ? <span className="pill">Founding member</span> : null} />
+      <Brand right={isAdmin ? <Link className="pill" href="/admin">Admin</Link> : null} />
       {children}
       <TabBar userId={user.id} />
     </main>

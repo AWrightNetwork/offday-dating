@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import { cityRuns, runDates, heroLine, type RunStop, type RunPerson } from '../../lib/cityRuns.ts';
+
+const P = (id: string, tier: 0 | 1 | 2, extra: Partial<RunPerson> = {}): RunPerson => ({
+  id, first_name: id[0].toUpperCase() + id.slice(1), role_title: null, their_day: tier === 0 ? 'off' : 'show', photo: null,
+  match_id: null, is_local: false, crossings: 1, tier, ...extra,
+});
+const S = (date: string, city: string, my: string, people: RunPerson[] = []): RunStop => ({
+  stop_date: date, city_name: city, region: 'XX', country: 'US', my_day: my, is_home: false, people,
+});
+
+const runs = cityRuns([
+  S('2026-12-25', 'Chicago', 'show', [P('ari', 2), P('maya', 1, { their_day: 'off', match_id: 'm1' })]),
+  S('2026-12-26', 'Chicago', 'off', [P('maya', 0, { match_id: 'm1' }), P('jo', 0)]),
+  S('2026-12-27', 'Chicago', 'show'),
+  S('2026-12-29', 'Chicago', 'off', [P('sol', 0)]), // a gap day: new run
+  S('2026-12-10', 'Denver', 'off', [P('sam', 1, { is_local: true })]), // out of order input
+]);
+assert.equal(runs.length, 3);
+assert.deepEqual(runs.map((r) => [r.city_name, r.start, r.end]), [['Denver', '2026-12-10', '2026-12-10'], ['Chicago', '2026-12-25', '2026-12-27'], ['Chicago', '2026-12-29', '2026-12-29']]);
+const chi = runs[1];
+assert.deepEqual(chi.people.map((p) => p.id), ['maya', 'jo', 'ari'], 'each person once; best day first; matches first among equals');
+assert.equal(chi.people[0].date, '2026-12-26', 'Maya shown on her both-off day');
+assert.equal(chi.people[0].my_day, 'off');
+assert.equal(chi.days.length, 3);
+
+assert.equal(runDates({ start: '2026-12-25', end: '2026-12-26' }), 'Fri 25 – Sat 26');
+assert.equal(runDates({ start: '2026-12-10', end: '2026-12-10' }), 'Thu 10');
+assert.equal(runDates({ start: '2026-12-31', end: '2027-01-01' }), 'Thu Dec 31 – Fri Jan 1');
+
+assert.equal(heroLine(chi), 'Maya and Jo are off too. 1 more is in town.');
+assert.equal(heroLine(runs[0]), 'Sam lives there.');
+console.log('cityRuns: all checks passed');

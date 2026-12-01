@@ -47,6 +47,7 @@ await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000200_rat
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000300_content_filter.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000400_data_retention.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000500_blocked_list.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000600_role_names.sql', import.meta.url), 'utf8'));
 const WORLD = JSON.parse(readFileSync(new URL('../../data/world-cities.json', import.meta.url), 'utf8'));
 
 const U = {
@@ -576,6 +577,13 @@ await test('Blocked list shows only your own blocks, and unblocking makes them v
   assert.equal((await as(a, 'select * from public.my_blocks()')).length, 0);
   assert.ok((await as(b, 'select id from public.discover_feed()')).some((r) => r.id === a), 'visible again after unblock');
   await fails(as(null, 'select * from public.my_blocks()'), /permission denied/);
+});
+
+// ---------------------------------------------------------------- wording
+await test('No role name says "crew", and the three renamed roles keep their ids', async () => {
+  const rows = (await db.query('select id, name from public.role_categories')).rows;
+  assert.deepEqual(rows.filter((r) => /crew/i.test(r.name)).map((r) => r.name), []);
+  for (const n of ['Film and TV production', 'Festival production', 'Pilots and flight attendants']) assert.ok(rows.some((r) => r.name === n), n);
 });
 
 // ---------------------------------------------------------------- attacker sweep

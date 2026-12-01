@@ -11,6 +11,9 @@ import { fmtDate, type Shared, type Card } from '@/lib/format';
 import PlanCard from '@/components/PlanCard';
 import PlanSheet from '@/components/PlanSheet';
 import ActionMenu from '@/components/ActionMenu';
+import Sheet from '@/components/Sheet';
+import { cardOverlap } from '@/lib/overlap';
+import { starters, freeShareText } from '@/lib/starters';
 import { type Plan, shareText } from '@/lib/plans';
 
 type Msg = { id: number; sender_id: string; body: string; created_at: string };
@@ -27,6 +30,9 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
   const [err, setErr] = useState('');
   const [plans, setPlans] = useState<Plan[]>([]);
   const [shared, setShared] = useState<Shared[]>([]);
+  const [bio, setBio] = useState<string | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareWhen, setShareWhen] = useState(''); const [shareWhere, setShareWhere] = useState('');
   const [planOpen, setPlanOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -71,7 +77,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
   useEffect(() => {
     if (!other) return;
     createClient().rpc('get_profile_card', { target: other.other_id }).then(({ data }) => {
-      const card = ((data ?? []) as Card[])[0]; setShared(card?.shared ?? []);
+      const card = ((data ?? []) as Card[])[0]; setShared(card?.shared ?? []); setBio(card?.bio ?? null);
     });
   }, [other]);
 
@@ -97,11 +103,14 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
 
   const today = new Date().toISOString().slice(0, 10);
   const nextPlan = plans.filter((pl) => pl.status === 'accepted' && pl.plan_date >= today).sort((a, b) => a.plan_date.localeCompare(b.plan_date))[0];
-  async function shareNext() {
-    if (!nextPlan || !other) return;
-    const text = shareText(nextPlan, other.first_name);
+  async function shareOut(text: string) {
     try { if (navigator.share) { await navigator.share({ text }); return; } } catch { return; }
     window.location.href = `sms:?&body=${encodeURIComponent(text)}`;
+  }
+  // Share My Date works in every chat: with an accepted plan it shares that; otherwise it asks when and where.
+  function shareDate() {
+    if (!other) return;
+    if (nextPlan) shareOut(shareText(nextPlan, other.first_name)); else setShareOpen(true);
   }
 
   if (other === undefined) return <p className="meta">Loading…</p>;
@@ -134,7 +143,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
         <Link className="back" href="/matches" aria-label="Back to matches"><IconBack /></Link>
         <Link className="item" style={{ boxShadow: 'none', padding: 0 }} href={`/people/${other.other_id}`}>
           <Avatar name={other.first_name} url={other.photo_path ? urls[other.photo_path] : undefined} size={40} />
-          <span><b>{other.first_name}</b><small>{other.next_shared ? `Same city · ${fmtDate(other.next_shared)}` : 'Matched'}</small></span>
+          <span><b>{other.first_name}</b><small>{cardOverlap(shared)?.lead ?? (other.next_shared ? `Same city · ${fmtDate(other.next_shared)}` : 'Matched')}</small></span>
         </Link>
         <button className="more" aria-label={`Options for ${other.first_name}`} onClick={() => setMenuOpen(true)}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
@@ -158,13 +167,19 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
         }),
           ...plans.map((pl) => ({ at: pl.created_at, el: <PlanCard key={'p' + pl.id} plan={pl} me={me} name={other.first_name} onChange={loadPlans} /> }))]
           .sort((a, b) => a.at.localeCompare(b.at)).map((x) => x.el)}
+        {msgs.length === 0 && plans.length === 0 && (
+          <div className="starters" aria-label="Conversation starters">
+            <small>Not sure what to say? Tap one to edit it.</small>
+            {starters(shared[0], bio).map((t) => <button type="button" key={t} onClick={() => { setDraft(t); document.getElementById('msg')?.focus(); }}>{t}</button>)}
+          </div>
+        )}
         {err && <div className="note warn" role="alert">{err}</div>}
         <div ref={bottom} />
       </div>
       <div className="composer-wrap">
         <div className="chatbar">
           {shared.length > 0 && <button type="button" onClick={() => setPlanOpen(true)}>Plan our off day</button>}
-          {nextPlan && <button type="button" onClick={shareNext}>Share My Date</button>}
+          <button type="button" onClick={shareDate}>Share My Date</button>
         </div>
       {nudge && (
         <div className="nudge" role="alert">
@@ -179,8 +194,16 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
       </form>
       </div>
       <ActionMenu open={menuOpen} onClose={() => setMenuOpen(false)} name={other.first_name} otherId={other.other_id} matchId={id}
-        onShareDate={nextPlan ? shareNext : undefined} />
+        onShareDate={shareDate} />
       <ActionMenu open={reportOpen} onClose={() => setReportOpen(false)} name={other.first_name} otherId={other.other_id} matchId={id} startWith="report" />
+      <Sheet open={shareOpen} onClose={() => setShareOpen(false)} title="Share My Date">
+        <form onSubmit={(e) => { e.preventDefault(); setShareOpen(false); shareOut(freeShareText(other.first_name, shareWhen, shareWhere)); }}>
+          <p className="meta" style={{ marginTop: -4 }}>Send a friend where you&apos;ll be. Nothing is shared with {other.first_name} or Off Day.</p>
+          <label className="field" htmlFor="sw"><span>When</span><input id="sw" maxLength={60} placeholder="Thursday, 7pm" value={shareWhen} onChange={(e) => setShareWhen(e.target.value)} /></label>
+          <label className="field" htmlFor="sp"><span>Where</span><input id="sp" maxLength={80} placeholder="Name of the place" value={shareWhere} onChange={(e) => setShareWhere(e.target.value)} /></label>
+          <button className="btn">Choose who to send it to</button>
+        </form>
+      </Sheet>
       <PlanSheet open={planOpen} onClose={() => setPlanOpen(false)} matchId={id} name={other.first_name} shared={shared} onSent={loadPlans} />
     </>
   );

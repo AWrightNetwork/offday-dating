@@ -2,7 +2,7 @@ import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import Splash from '@/components/Splash';
 
-const DESC = 'Same city. Same off day. Dating and friends for people in entertainment who travel for work: touring, film and TV, events and sports.';
+const DESC = 'Same city. Same off day. Dating and friends for people who travel for work: touring, film and TV, events, sports, aviation and more.';
 export const metadata: Metadata = {
   metadataBase: new URL('https://app.offdaydating.com'),
   title: 'Off Day Dating — Your next city could change everything',

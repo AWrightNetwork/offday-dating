@@ -12,7 +12,7 @@ import PushToggle from '@/components/PushToggle';
 import { createClient } from '@/lib/supabase/client';
 import { limitMessage } from '@/lib/errors';
 
-export default function MeClient({ uid, profile, discretion, verification }: { uid: string; profile: ProfileValues; discretion: Discretion; verification: string }) {
+export default function MeClient({ uid, profile, discretion, verification, founding = false }: { uid: string; profile: ProfileValues; discretion: Discretion; verification: string; founding?: boolean }) {
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
   async function save(v: ProfileValues) {
@@ -23,7 +23,7 @@ export default function MeClient({ uid, profile, discretion, verification }: { u
   }
   return (
     <>
-      <h1>Me</h1>
+      <h1 style={{ display: 'flex', alignItems: 'center', gap: 10 }}>Me{founding && <span className="pill" style={{ fontSize: 13 }}>Founding member</span>}</h1>
       {verification === 'verified' ? <div className="note good">Verified industry member</div>
         : <div className="note">Not yet verified. The Off Day team verifies members by hand; you&apos;ll get a badge once confirmed.</div>}
       <h2>Photos</h2>
@@ -33,7 +33,7 @@ export default function MeClient({ uid, profile, discretion, verification }: { u
       <ProfileForm isNew={false} saving={saving} onSave={save} initial={profile} />
       <h2 id="schedule">My travel schedule</h2>
       <RoutingEditor uid={uid} />
-      <h2>Discretion</h2>
+      <h2 id="privacy">Privacy</h2>
       <DiscretionForm uid={uid} initial={discretion} />
       <h2>Blocked people</h2>
       <BlockedList />

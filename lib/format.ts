@@ -14,7 +14,7 @@ export function localToday(): string {
   return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
 }
 
-export const DAY_LABEL: Record<string, string> = { off: 'Off day', show: 'Show day', travel: 'Travel day' };
+export const DAY_LABEL: Record<string, string> = { off: 'Off day', show: 'Work day', travel: 'Travel day' };
 
 export type Shared = { date: string; city: string; my_day: string; their_day: string };
 

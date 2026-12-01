@@ -6,13 +6,13 @@ import Brand from '@/components/Brand';
 import CityPicker from '@/components/CityPicker';
 import PhotoManager from '@/components/PhotoManager';
 import RoutingEditor from '@/components/RoutingEditor';
-import DiscretionForm, { type Discretion } from '@/components/DiscretionForm';
 import { useReference } from '@/components/useReference';
 import { createClient } from '@/lib/supabase/client';
 import { limitMessage } from '@/lib/errors';
 import { TERMS_VERSION, NO_BACKGROUND_CHECKS } from '@/lib/legal';
 
-const STEPS = ['About you', 'Your work', 'Photos', 'Where you’ll be', 'Your off day', 'Privacy'] as const;
+const STEPS = ['You', 'Your work', 'Photos', 'Where you’ll be', 'Here for'] as const;
+const DONE = STEPS.length; // the payoff screen after the last step
 const KEY = 'od-onboarding-step';
 
 export default function Onboarding() {
@@ -30,11 +30,16 @@ export default function Onboarding() {
   const [roleCat, setRoleCat] = useState<number | null>(null); const [roleTitle, setRoleTitle] = useState('');
   // step 3
   const [photoCount, setPhotoCount] = useState(0);
-  // step 5
+  const [industry, setIndustry] = useState('');
+  const [tour, setTour] = useState(''); const [company, setCompany] = useState('');
+  const [hideTour, setHideTour] = useState(true); const [hideCompany, setHideCompany] = useState(false);
+  // step 1 (home base) and step 5
   const [home, setHome] = useState<number | null>(null); const [mode, setMode] = useState<'date' | 'crew' | 'both'>('both'); const [bio, setBio] = useState('');
-  // step 6
-  const [disc, setDisc] = useState<Discretion | null>(null);
+  // payoff
+  const [payoff, setPayoff] = useState<{ dates: number; cities: number; people: number | null } | null>(null);
 
+  // Resuming: open the industry that holds the saved department
+  useEffect(() => { if (roleCat && !industry) { const r = roles.find((x) => x.id === roleCat); if (r) setIndustry(r.industry); } }, [roles, roleCat, industry]);
   const setStep = useCallback((n: number) => { setStepState(n); setErr(''); try { localStorage.setItem(KEY, String(n)); } catch {} window.scrollTo(0, 0); }, []);
 
   // Resume where the member left off.
@@ -44,7 +49,7 @@ export default function Onboarding() {
       if (!data.user) return router.replace('/login');
       setUid(data.user.id);
       const { data: p, error } = await sb.from('profiles')
-        .select('first_name, role_category_id, role_title, home_city_id, bio, mode, tour_name, company, hide_from_own_tour, hide_from_company, reveal_city_on_day, snoozed')
+        .select('first_name, role_category_id, role_title, home_city_id, bio, mode, tour_name, company, hide_from_own_tour, hide_from_company')
         .eq('id', data.user.id).maybeSingle();
       if (error) return setErr('Could not load your account. Reload to try again.');
       if (!p) return setStep(0);
@@ -52,7 +57,7 @@ export default function Onboarding() {
       if (!Number.isFinite(saved) || saved < 1) return router.replace('/crossroads'); // an existing member, not mid-setup
       setFirst(p.first_name); setRoleCat(p.role_category_id); setRoleTitle(p.role_title ?? ''); setHome(p.home_city_id);
       setBio(p.bio ?? ''); setMode(p.mode);
-      setDisc({ tour_name: p.tour_name ?? '', company: p.company ?? '', hide_from_own_tour: p.hide_from_own_tour, hide_from_company: p.hide_from_company, reveal_city_on_day: p.reveal_city_on_day, snoozed: p.snoozed });
+      setTour(p.tour_name ?? ''); setCompany(p.company ?? ''); setHideTour(p.hide_from_own_tour); setHideCompany(p.hide_from_company);
       setStep(Math.min(saved, STEPS.length - 1));
     });
   }, [router, setStep]);
@@ -60,10 +65,9 @@ export default function Onboarding() {
   async function createProfile(e: React.FormEvent) {
     e.preventDefault(); if (!uid) return;
     setBusy(true); setErr('');
-    const { error } = await createClient().from('profiles').insert({ id: uid, first_name: first.trim(), birth_date: dob, mode: 'both', terms_version: TERMS_VERSION });
+    const { error } = await createClient().from('profiles').insert({ id: uid, first_name: first.trim(), birth_date: dob, home_city_id: home, mode: 'both', terms_version: TERMS_VERSION });
     setBusy(false);
     if (error) return setErr(error.message.includes('adults_only') ? 'Off Day is for adults 18 and over.' : (limitMessage(error) ?? 'Could not save. Try again.'));
-    setDisc({ tour_name: '', company: '', hide_from_own_tour: true, hide_from_company: false, reveal_city_on_day: false, snoozed: false });
     setStep(1);
   }
   async function update(patch: Record<string, unknown>, next: number) {
@@ -74,32 +78,56 @@ export default function Onboarding() {
     if (error) return setErr(limitMessage(error) ?? 'Could not save. Try again.');
     setStep(next);
   }
+  // After the last step: show what their route already gives them, then send them on.
+  async function toPayoff(e: React.FormEvent) {
+    e.preventDefault(); if (!uid) return;
+    setBusy(true); setErr('');
+    const sb = createClient();
+    const { error } = await sb.from('profiles').update({ mode, bio: bio.trim() || null }).eq('id', uid);
+    if (error) { setBusy(false); return setErr(limitMessage(error) ?? 'Could not save. Try again.'); }
+    const today = new Date().toISOString().slice(0, 10);
+    const [{ data: stops }, { data: prof }] = await Promise.all([
+      sb.from('stops').select('stop_date, city_id').gte('stop_date', today),
+      sb.from('profiles').select('status').eq('id', uid).maybeSingle(),
+    ]);
+    let people: number | null = null;
+    if (prof?.status === 'approved') { // pending members can't see anyone yet, so only approved members get a headcount
+      const { data: xr } = await sb.rpc('crossroads');
+      people = new Set(((xr ?? []) as { people: { id: string }[] }[]).flatMap((s) => s.people.map((p) => p.id))).size;
+    }
+    setPayoff({ dates: stops?.length ?? 0, cities: new Set((stops ?? []).map((s) => s.city_id)).size, people });
+    setBusy(false); setStep(DONE);
+  }
   async function finish() {
     try { localStorage.removeItem(KEY); } catch {}
     const { data } = await createClient().from('profiles').select('status').eq('id', uid!).maybeSingle();
     router.replace(data?.status === 'approved' ? '/crossroads' : '/pending'); router.refresh();
   }
 
+  const industries = [...new Set(roles.map((r) => r.industry))];
   const maxBirth = new Date(Date.now() - 18 * 365.25 * 864e5).toISOString().slice(0, 10);
   if (step === null) return <main className="shell"><Brand /><p className="meta">{err || 'Loading…'}</p></main>;
   return (
     <main className="shell onb">
       <Brand />
-      <div className="steps" aria-label={`Step ${step + 1} of ${STEPS.length}: ${STEPS[step]}`}>
-        {STEPS.map((s, i) => <span key={s} className={i < step ? 'done' : i === step ? 'on' : ''} />)}
-      </div>
-      <div className="meta" style={{ fontWeight: 700 }}>Step {step + 1} of {STEPS.length}</div>
+      {step < DONE && <>
+        <div className="steps" aria-label={`Step ${step + 1} of ${STEPS.length}: ${STEPS[step]}`}>
+          {STEPS.map((s, i) => <span key={s} className={i < step ? 'done' : i === step ? 'on' : ''} />)}
+        </div>
+        <div className="meta" style={{ fontWeight: 700 }}>Step {step + 1} of {STEPS.length}</div>
+      </>}
       {err && <div className="note warn" role="alert">{err}</div>}
 
       {step === 0 && (
         <form onSubmit={createProfile}>
           <h1>Welcome to Off Day</h1>
-          <p className="sub">Dating and friends for people in entertainment who travel for work. Setup takes about 3 minutes.</p>
+          <p className="sub">Dating and friends for people who travel for work. Setup takes about 3 minutes.</p>
           <label className="field" htmlFor="fname"><span>First name</span>
             <input id="fname" required maxLength={40} autoComplete="given-name" value={first} onChange={(e) => setFirst(e.target.value)} /></label>
           <label className="field" htmlFor="dob"><span>Date of birth</span>
             <input id="dob" type="date" required max={maxBirth} value={dob} onChange={(e) => setDob(e.target.value)} />
             <small>Only your age is shown. You can&apos;t change this later.</small></label>
+          <CityPicker label="Home base" value={home} onChange={setHome} placeholder="Search any city" />
           <label className="toggle" htmlFor="adult"><div><b>I&apos;m 18 or older</b><small>Off Day is for adults only</small></div>
             <input id="adult" type="checkbox" required checked={adult} onChange={(e) => setAdult(e.target.checked)} /></label>
           <p className="disclosure">{NO_BACKGROUND_CHECKS}</p>
@@ -111,18 +139,44 @@ export default function Onboarding() {
       )}
 
       {step === 1 && (
-        <form onSubmit={(e) => { e.preventDefault(); update({ role_category_id: roleCat, role_title: roleTitle.trim() || null }, 2); }}>
+        <form onSubmit={(e) => { e.preventDefault(); update({
+          role_category_id: roleCat, role_title: roleTitle.trim() || null,
+          tour_name: tour.trim() || null, company: company.trim() || null,
+          hide_from_own_tour: hideTour, hide_from_company: hideCompany,
+        }, 2); }}>
           <h1>Your work</h1>
-          <p className="sub">Helps people know who they&apos;re meeting. Your company and tour stay private.</p>
-          <label className="field" htmlFor="rcat"><span>Industry and department</span>
-            <select id="rcat" required value={roleCat ?? ''} onChange={(e) => setRoleCat(e.target.value ? Number(e.target.value) : null)}>
-              <option value="">Choose</option>
-              {[...new Set(roles.map((r) => r.industry))].map((ind) => (
-                <optgroup key={ind} label={ind}>{roles.filter((r) => r.industry === ind).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</optgroup>
-              ))}
-            </select></label>
+          <p className="sub">Helps people know who they&apos;re meeting.</p>
+          <span className="field"><span>Industry</span></span>
+          <div className="chips" role="group" aria-label="Industry">
+            {industries.map((ind) => (
+              <button type="button" key={ind} aria-pressed={industry === ind} onClick={() => { setIndustry(ind); if (roles.find((r) => r.id === roleCat)?.industry !== ind) setRoleCat(null); }}>{ind}</button>
+            ))}
+          </div>
+          {industry && (
+            <label className="field" htmlFor="rcat"><span>Department</span>
+              <select id="rcat" required value={roleCat ?? ''} onChange={(e) => setRoleCat(e.target.value ? Number(e.target.value) : null)}>
+                <option value="">Choose</option>
+                {roles.filter((r) => r.industry === industry).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+              </select></label>
+          )}
           <label className="field" htmlFor="rtitle"><span>Your role</span>
-            <input id="rtitle" maxLength={60} placeholder="Monitor engineer, 1st AD, stage manager" value={roleTitle} onChange={(e) => setRoleTitle(e.target.value)} /></label>
+            <input id="rtitle" maxLength={60} placeholder="Monitor engineer, 1st AD, flight attendant" value={roleTitle} onChange={(e) => setRoleTitle(e.target.value)} /></label>
+
+          <div className="onb-private">
+            <b>Who shouldn&apos;t see you?</b>
+            <small>Never shown on your profile. We only use these to hide you from people you work with.</small>
+            <label className="field" htmlFor="tour"><span>Tour, production or team</span>
+              <input id="tour" maxLength={80} placeholder="Optional" value={tour} onChange={(e) => setTour(e.target.value)} /></label>
+            <label className="toggle" htmlFor="hidetour"><div><b>Hide me from my own tour, production or team</b><small>On by default</small></div>
+              <input id="hidetour" type="checkbox" checked={hideTour} onChange={(e) => setHideTour(e.target.checked)} /></label>
+            <label className="field" htmlFor="company"><span>Company</span>
+              <input id="company" maxLength={80} placeholder="Optional" value={company} onChange={(e) => setCompany(e.target.value)} /></label>
+            <label className="toggle" htmlFor="hidecompany"><div><b>Hide me from people at my company</b></div>
+              <input id="hidecompany" type="checkbox" checked={hideCompany} onChange={(e) => setHideCompany(e.target.checked)} /></label>
+            {((hideTour && !tour.trim()) || (hideCompany && !company.trim())) && (
+              <small className="meta">Add the name above for this to work.</small>
+            )}
+          </div>
           <Nav back={() => setStep(0)} busy={busy} disabled={!roleCat} />
         </form>
       )}
@@ -142,34 +196,44 @@ export default function Onboarding() {
           <p className="sub">Off Day matches you with people in the same city on the same day, so it needs your upcoming dates. <b>Your schedule is never shown to anyone.</b> Others only see the days you share a city with them.</p>
           <RoutingEditor uid={uid} />
           <Nav back={() => setStep(2)} next={() => setStep(4)} nextLabel="Continue" />
-          <p className="meta" style={{ textAlign: 'center' }}>No dates yet? You can add them later in My Off Day.</p>
+          <p className="meta" style={{ textAlign: 'center' }}>No dates yet? Skip this and add them later from Crossroads.</p>
         </>
       )}
 
       {step === 4 && (
-        <form onSubmit={(e) => { e.preventDefault(); update({ home_city_id: home, mode, bio: bio.trim() || null }, 5); }}>
-          <h1>Your off day</h1>
-          <p className="sub">The part people read first.</p>
-          <span className="field"><span>I&apos;m here for</span></span>
+        <form onSubmit={toPayoff}>
+          <h1>What are you here for?</h1>
+          <p className="sub">You can change this any time.</p>
           <div className="seg" role="group" aria-label="I'm here for">
-            {([['date', 'Dating'], ['crew', 'Industry friends'], ['both', 'Both']] as const).map(([k, t]) => (
+            {([['date', 'Dating'], ['crew', 'Friends'], ['both', 'Both']] as const).map(([k, t]) => (
               <button type="button" key={k} aria-pressed={mode === k} onClick={() => setMode(k)}>{t}</button>
             ))}
           </div>
           <label className="field" htmlFor="bio"><span>My perfect off day</span>
-            <textarea id="bio" maxLength={500} placeholder="Sleep in, find the best tacos in town, catch someone else's show…" value={bio} onChange={(e) => setBio(e.target.value)} /></label>
-          <CityPicker label="Home base" value={home} onChange={setHome} placeholder="Search any city" />
-          <Nav back={() => setStep(3)} busy={busy} />
+            <textarea id="bio" maxLength={500} placeholder="Sleep in, find the best tacos in town, catch someone else's show…" value={bio} onChange={(e) => setBio(e.target.value)} />
+            <small>The part people read first.</small></label>
+          <Nav back={() => setStep(3)} busy={busy} nextLabel="Finish" />
         </form>
       )}
 
-      {step === 5 && uid && disc && (
-        <>
-          <h1>Privacy and discretion</h1>
-          <p className="sub">These change who can see you, not just how your profile looks. Your tour, production and company are never shown to anyone.</p>
-          <DiscretionForm uid={uid} initial={disc} onSaved={finish} submitLabel="Finish setup" />
-          <button className="btn ghost" style={{ marginTop: 8 }} onClick={() => setStep(4)}>Back</button>
-        </>
+      {step === DONE && payoff && (
+        <section className="onb-payoff">
+          <h1>You&apos;re all set, {first}</h1>
+          {payoff.dates === 0 ? (
+            <p className="sub">Add your upcoming dates and Off Day will show you who&apos;s in the same city on the same day.</p>
+          ) : (
+            <div className="payoff-card">
+              <div className="payoff-n">{payoff.dates}</div>
+              <div><b>{payoff.dates === 1 ? 'date' : 'dates'} in {payoff.cities} {payoff.cities === 1 ? 'city' : 'cities'}</b>
+                <small>{payoff.people === null
+                  ? 'Once your profile is approved, Crossroads shows who’s there on the same days.'
+                  : payoff.people === 0 ? 'Nobody crosses your route yet. We’ll tell you when someone does.'
+                  : `${payoff.people} ${payoff.people === 1 ? 'person crosses' : 'people cross'} your route already.`}</small></div>
+            </div>
+          )}
+          <p className="meta">You can change who sees you, reveal your city only on the day, or snooze your profile any time in Me → Privacy.</p>
+          <button className="btn" onClick={finish}>{payoff.people ? 'See your Crossroads' : 'Continue'}</button>
+        </section>
       )}
     </main>
   );

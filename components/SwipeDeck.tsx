@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Card } from '@/lib/format';
-import { fmtDate } from '@/lib/format';
+import { cardOverlap, roleLine } from '@/lib/overlap';
 import { usePhotoUrls } from './usePhotoUrls';
 import { IconX } from './icons';
 
@@ -11,10 +11,8 @@ const COMMIT = 0.3;          // share of the card width to drag before a swipe c
 const TONES = ['#9fb0f5', '#f2b9a0', '#9fd1bb', '#e3d4f7', '#f5d98f'];
 
 export function overlapLabel(c: Card) {
-  const s = c.shared[0];
-  if (!s) return null;
-  const both = s.my_day === 'off' && s.their_day === 'off';
-  return `${both ? 'Both off · ' : ''}${s.city} · ${fmtDate(s.date)}${c.shared.length > 1 ? ` +${c.shared.length - 1}` : ''}`;
+  const o = cardOverlap(c.shared);
+  return o ? `${o.lead}${o.more ? ` · +${o.more} more` : ''}` : null;
 }
 
 /** A Tinder/Bumble-style stack: drag right to like, left to pass, tap to open the profile. */
@@ -93,9 +91,9 @@ export default function SwipeDeck({ cards, onDecide, busy }: {
           <div ref={likeStamp} className="stamp like" aria-hidden="true">LIKE</div>
           <div ref={passStamp} className="stamp pass" aria-hidden="true">PASS</div>
           <div className="swipe-info">
-            {label && <span className="overlap">{label}</span>}
+            {label ? <span className="overlap">{label}</span> : <span className="overlap off-route">Not on your route yet</span>}
             <div className="swipe-name">{top.first_name}, {top.age}</div>
-            <div className="swipe-role">{[top.role_title, top.role_category].filter(Boolean).join(' · ')}</div>
+            <div className="swipe-role">{roleLine(top.role_title, top.role_category)}</div>
             {top.home_city && <div className="swipe-home">Based in {top.home_city}</div>}
           </div>
         </div>

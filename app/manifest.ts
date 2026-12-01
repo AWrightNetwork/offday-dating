@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'Off Day Dating',
     short_name: 'Off Day',
-    description: 'Dating and friends for people in entertainment who travel for work. Same city, same off day.',
+    description: 'Dating and friends for people who travel for work. Same city, same off day.',
     start_url: '/crossroads',
     display: 'standalone',
     background_color: '#ffffff',
