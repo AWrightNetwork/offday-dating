@@ -408,7 +408,8 @@ nav.side { display: none; }
 .pv-cross { margin: 12px 0 14px; }
 .pv-more { align-self: flex-start; border: 0; background: none; color: var(--blue-ink); font-weight: 800; font-size: 14px; padding: 2px 4px; }
 .pv-noroute { margin: 6px 0 12px; color: var(--mute); font-weight: 700; font-size: 14px; }
-.pv-stop .tag { white-space: nowrap; text-align: center; }
+.pv-stop { gap: 10px; }
+.pv-stop .tag { flex: none; max-width: 46%; white-space: normal; text-align: center; line-height: 1.25; }
 .route-divider { background: var(--tint); color: var(--blue-ink); border-radius: 18px; padding: 12px 14px; margin-bottom: 12px; font-size: 14px; line-height: 1.4; }
 .route-divider b { display: block; }
 .privacy-line { display: inline-flex; align-items: center; gap: 6px; color: var(--good); font-size: 13px; font-weight: 700; text-decoration: none; margin: 2px 0 10px; }
