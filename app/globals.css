@@ -476,9 +476,9 @@ nav.side { display: none; }
 .rcard-reason { font-weight: 800; font-size: 17px; margin-top: 2px; }
 .rcard-details { margin: 6px 0; white-space: pre-wrap; }
 .rcard-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
-.chip { font-size: 12px; font-weight: 800; border-radius: 999px; padding: 3px 9px; background: var(--soft); }
-.chip.warn { background: #fff1d6; color: #8a5300; }
-.chip.bad { background: #fde3e1; color: #a5221c; }
+.rchip { font-size: 12px; font-weight: 800; border-radius: 999px; padding: 3px 9px; background: var(--soft); }
+.rchip.warn { background: #fff1d6; color: #8a5300; }
+.rchip.bad { background: #fde3e1; color: #a5221c; }
 .audit { list-style: none; padding: 0; margin: 0 0 16px; }
 .audit li { border-bottom: 1px solid var(--line); padding: 8px 0; }
 .audit li small { display: block; }

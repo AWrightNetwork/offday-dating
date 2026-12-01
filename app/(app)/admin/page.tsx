@@ -117,9 +117,9 @@ export default function Admin() {
               <span className={due.late ? 'due late' : 'due'}>{due.text}</span>
             </div>
             <div className="rcard-who"><b>About {who}</b>
-              {r.reported_removed ? <span className="chip bad">Removed</span>
-                : r.reported_status === 'suspended' ? <span className="chip bad">Suspended</span>
-                : r.reported_on_hold ? <span className="chip warn">On safety hold</span> : null}
+              {r.reported_removed ? <span className="rchip bad">Removed</span>
+                : r.reported_status === 'suspended' ? <span className="rchip bad">Suspended</span>
+                : r.reported_on_hold ? <span className="rchip warn">On safety hold</span> : null}
             </div>
             <div className="rcard-reason">{r.reason}</div>
             {r.details && <p className="rcard-details">{r.details}</p>}

@@ -90,7 +90,7 @@ export default function Day() {
       <div className="day-hero">
         <div className="xr-k">{n < 0 ? 'PAST' : inDays(n).toUpperCase()} · YOU&apos;RE {off ? 'OFF' : (DAY_LABEL[stop.day_type] ?? '').toUpperCase()}</div>
         <h1>Your {off ? 'off day' : (DAY_LABEL[stop.day_type] ?? 'day').toLowerCase()} in {city}</h1>
-        <div className="sub" style={{ marginBottom: 0 }}>{weekday}, {fmtDate(date)}</div>
+        <div className="sub" style={{ marginBottom: 0 }}>{fmtDate(date)}</div>
       </div>
       <PrivacyLine />
       {err && <div className="note warn" role="alert">{err}</div>}
