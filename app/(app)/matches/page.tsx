@@ -1,6 +1,7 @@
 'use client';
 /* eslint-disable @next/next/no-img-element */
 import Link from 'next/link';
+import Skeleton from '@/components/Skeleton';
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import Avatar from '@/components/Avatar';
@@ -45,7 +46,7 @@ export default function Matches() {
     <>
       <h1>Messages</h1>
       <PushToggle compact />
-      {rows === null ? <p className="meta">Loading…</p> : rows.length === 0 && ended.length === 0 ? (
+      {rows === null ? <Skeleton kind="rows" /> : rows.length === 0 && ended.length === 0 ? (
         <div className="empty"><b>No matches yet</b>When you and someone both like each other, they show up here.</div>
       ) : (
         <>

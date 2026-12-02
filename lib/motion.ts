@@ -21,3 +21,14 @@ export function popHeart(el: Element | null | undefined) {
   (el as HTMLElement).animate([{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }],
     { duration: 240, easing: 'cubic-bezier(.2,0,0,1)' });
 }
+
+// Where a tap opened a detail page from (viewport y), kept for one second.
+let origin: { y: number; at: number } | null = null;
+export function markOrigin(el: Element | null | undefined) {
+  if (!el) return; const r = el.getBoundingClientRect();
+  origin = { y: r.top + r.height / 2, at: Date.now() };
+}
+export function takeOrigin(): { y: number } | null {
+  const o = origin; origin = null;
+  return o && Date.now() - o.at < 1000 ? { y: o.y } : null;
+}

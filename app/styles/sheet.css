@@ -4,7 +4,7 @@
 .sheet-backdrop { position: absolute; inset: 0; border: 0; background: rgba(20,22,35,.48); animation: fade-in .2s ease-out; }
 .sheet { position: absolute; left: 50%; bottom: 0; width: min(520px, 100%); translate: -50% 0; max-height: 88vh; overflow-y: auto; background: #fff; border-radius: 28px 28px 0 0; padding: 0 18px calc(24px + env(safe-area-inset-bottom)); box-shadow: 0 -12px 40px rgba(0,0,0,.18); animation: sheet-up .28s cubic-bezier(.2,.8,.2,1); outline: none; }
 .sheet.tall { height: 88vh; }
-.sheet-handle { position: sticky; top: 0; background: #fff; padding: 10px 0 12px; cursor: grab; touch-action: none; z-index: 1; }
+.sheet-handle { position: sticky; top: 0; background: #fff; padding: 14px 0 16px; cursor: grab; touch-action: none; z-index: 1; }
 .sheet-handle span { display: block; width: 40px; height: 5px; border-radius: 5px; background: #d4d6e0; margin: 0 auto; }
 @keyframes sheet-up { from { transform: translateY(100%); } }
 @keyframes fade-in { from { opacity: 0; } }

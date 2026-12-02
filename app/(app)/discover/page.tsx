@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Skeleton from '@/components/Skeleton';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { limitMessage } from '@/lib/errors';
@@ -71,7 +72,7 @@ export default function Discover() {
           These people travel for work too, but don&apos;t share a city and date with you yet.
         </div>
       )}
-      {cards === null ? <div className="loader"><span className="meta">Loading…</span></div> : cards.length ? (
+      {cards === null ? <Skeleton kind="card" /> : cards.length ? (
         <SwipeDeck cards={cards} busy={busy} onDecide={decide} />
       ) : (
         <div className="deck-end">

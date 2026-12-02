@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import Skeleton from '@/components/Skeleton';
 import { use, useCallback, useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { limitMessage } from '@/lib/errors';
@@ -109,7 +110,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
     if (nextPlan) sendToFriend(shareText(nextPlan, other.first_name)); else setShareOpen(true);
   }
 
-  if (other === undefined) return <p className="meta">Loading…</p>;
+  if (other === undefined) return <Skeleton kind="chat" />;
   if (other === null && ended) return (
     <>
       <div className="top">

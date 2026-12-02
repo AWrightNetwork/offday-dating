@@ -1,5 +1,6 @@
 'use client';
 import { NO_BACKGROUND_CHECKS } from '@/lib/legal';
+import Skeleton from '@/components/Skeleton';
 import Link from 'next/link';
 import { use, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -29,7 +30,7 @@ export default function Person({ params }: { params: Promise<{ id: string }> }) 
     setLikeErr(''); setLiked(true); if (data) setMatch(data as string);
   }
   async function pass() { await createClient().rpc('pass_member', { target: id }); history.back(); }
-  if (card === undefined) return <p className="meta">Loading…</p>;
+  if (card === undefined) return <Skeleton kind="profile" />;
   if (card === null) return <div className="empty"><b>Profile not available</b>This person isn&apos;t visible to you right now.</div>;
   return (
     <>

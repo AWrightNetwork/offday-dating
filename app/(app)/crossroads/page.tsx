@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import Skeleton from '@/components/Skeleton';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import Avatar from '@/components/Avatar';
@@ -89,7 +90,7 @@ export default function Crossroads() {
       </div>
       {error && <div className="note warn" role="alert">{error}</div>}
 
-      {stops === null ? <p className="meta">Loading…</p> : stops.length === 0 ? (
+      {stops === null ? <Skeleton kind="rows" /> : stops.length === 0 ? (
         <div className="empty"><b>Add your schedule</b>Upload a tour routing, call sheet or itinerary, and you&apos;ll see who lands in the same city on the same day.
           <div style={{ marginTop: 14 }}><Link className="btn small" href="/me#schedule">Add your dates</Link></div></div>
       ) : (

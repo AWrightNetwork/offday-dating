@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import Skeleton from '@/components/Skeleton';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -65,7 +66,7 @@ export default function Day() {
     setSaved(error ? 'Could not save. Try again.' : 'Saved. Only you can see this.');
   }
 
-  if (stop === undefined) return <p className="meta">Loading…</p>;
+  if (stop === undefined) return <Skeleton kind="rows" />;
   if (stop === null) return (
     <div className="empty"><b>This date isn&apos;t on your route</b>Add it to your schedule to see who&apos;s there.
       <div style={{ marginTop: 14 }}><Link className="btn small" href="/me#schedule">Edit my route</Link></div></div>

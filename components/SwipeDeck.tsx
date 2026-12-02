@@ -5,7 +5,7 @@ import type { Card } from '@/lib/format';
 import { cardOverlap, roleLine } from '@/lib/overlap';
 import { usePhotoUrls } from './usePhotoUrls';
 import { IconX } from './icons';
-import { prefersReducedMotion, popHeart } from '@/lib/motion';
+import { prefersReducedMotion, popHeart, markOrigin } from '@/lib/motion';
 import { follow, verdict, tilt } from '@/lib/swipe';
 
 const TONES = ['#9fb0f5', '#f2b9a0', '#9fd1bb', '#e3d4f7', '#f5d98f'];
@@ -71,7 +71,7 @@ export default function SwipeDeck({ cards, onDecide, busy }: {
   function onUp(e: React.PointerEvent) {
     const d = drag.current; drag.current = null;
     if (!d || d.id !== e.pointerId) return;
-    if (!d.moved) { if (top) router.push(`/people/${top.id}`); return; }
+    if (!d.moved) { if (top) { markOrigin(el.current); router.push(`/people/${top.id}`); } return; }
     const still = e.timeStamp - d.lt > 80;  // finger paused before lifting: not a flick
     const v = verdict(d.dx, still ? 0 : d.v, el.current?.offsetWidth ?? 360);
     if (v) commit(v === 'like'); else paint(0, true);
@@ -120,7 +120,7 @@ export default function SwipeDeck({ cards, onDecide, busy }: {
       </div>
       <div className="actions">
         <button className="round" aria-label={`Pass on ${top.first_name}`} disabled={busy || leaving} onClick={() => commit(false)}><IconX /></button>
-        <button className="round info" aria-label={`Open ${top.first_name}'s profile`} onClick={() => router.push(`/people/${top.id}`)}>
+        <button className="round info" aria-label={`Open ${top.first_name}'s profile`} onClick={() => { markOrigin(el.current); router.push(`/people/${top.id}`); }}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 11v6M12 7.5v.01" /><circle cx="12" cy="12" r="9.5" /></svg>
         </button>
         <button ref={likeBtn} className="round like" aria-label={`Like ${top.first_name}`} disabled={busy || leaving} onClick={() => commit(true)}>
