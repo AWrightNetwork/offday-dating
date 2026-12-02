@@ -121,7 +121,12 @@ nav.tabs .unread { position: absolute; top: 10px; right: 10px; width: 9px; heigh
 .back { width: 44px; height: 44px; border-radius: 999px; border: 0; background: var(--soft); display: grid; place-items: center; flex: none; color: var(--ink); }
 
 .match { position: fixed; inset: 0; z-index: 12; background: var(--blue); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 32px; gap: 16px; }
-.match h2 { font-size: 52px; line-height: 1; margin: 0; letter-spacing: -.04em; }
+.match h2 { font-size: 40px; line-height: 1.05; margin: 4px 0 6px; letter-spacing: -.03em; }
+.match .mx-art { overflow: visible; margin-bottom: 4px; }
+.match .mx-dot, .match .mx-faces { transform-box: view-box; transform-origin: 130px 70px; }
+.match .mx-text { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+.match .mx-k { font-weight: 700; letter-spacing: .08em; }
+.match p { font-size: 17px; max-width: 300px; margin: 0 0 6px; }
 .match .btn { background: #fff; color: var(--blue-ink); max-width: 360px; }
 .match .btn.ghost { background: transparent; color: #fff; }
 

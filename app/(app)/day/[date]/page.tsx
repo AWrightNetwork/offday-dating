@@ -126,7 +126,7 @@ export default function Day() {
       <p className="meta">Share My Date sends where you&apos;ll be to a friend from your own phone. Nothing goes to Off Day or the person you&apos;re meeting.</p>
 
       <ShareDateSheet open={shareOpen} onClose={() => setShareOpen(false)} whenPlaceholder={`${weekday}, 7pm`} defaultWhen={weekday} />
-      {match && <MatchScreen name={match.name} city={match.city} matchId={match.id} onClose={() => setMatch(null)} />}
+      {match && <MatchScreen name={match.name} city={match.city} date={date} matchId={match.id} onClose={() => setMatch(null)} />}
     </>
   );
 }

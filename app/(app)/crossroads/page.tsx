@@ -1,9 +1,10 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import Avatar from '@/components/Avatar';
 import MatchScreen from '@/components/MatchScreen';
+import { prefersReducedMotion } from '@/lib/motion';
 import PersonRow from '@/components/PersonRow';
 import PrivacyLine from '@/components/PrivacyLine';
 import { usePhotoUrls } from '@/components/usePhotoUrls';
@@ -30,7 +31,7 @@ export default function Crossroads() {
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [liked, setLiked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
-  const [match, setMatch] = useState<{ id: string; name: string; city?: string } | null>(null);
+  const [match, setMatch] = useState<{ id: string; name: string; city?: string; date?: string } | null>(null);
 
   useEffect(() => {
     const sb = createClient();
@@ -49,19 +50,35 @@ export default function Crossroads() {
   const next = runs.find((r) => r.people.length > 0);
   const empty = runs.filter((r) => r.people.length === 0).length;
 
-  async function like(personId: string, name: string, city: string) {
+  async function like(personId: string, name: string, city: string, date?: string) {
     setBusy(personId); setError('');
     const { data, error: e } = await createClient().rpc('like_member', { target: personId });
     setBusy(null);
     if (e) { setError(limitMessage(e) ?? 'That like did not save. Try again.'); return; }
     setLiked((s) => new Set(s).add(personId));
     if (data) {
-      setMatch({ id: data as string, name, city });
+      setMatch({ id: data as string, name, city, date });
       setStops((list) => (list ?? []).map((s) => ({ ...s, people: s.people.map((p) => (p.id === personId ? { ...p, match_id: data as string } : p)) })));
     }
   }
 
-  const jump = (key: string) => document.getElementById(`run-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // The route dot travels to the stop you tap (300 ms), then the list scrolls to that city.
+  const routeRef = useRef<HTMLElement>(null);
+  const trav = useRef<HTMLSpanElement>(null);
+  const [at, setAt] = useState<string | null>(null);
+  const placeDot = useCallback((key: string | undefined, animate: boolean) => {
+    const nav = routeRef.current, dot = trav.current; if (!nav || !dot || !key) return;
+    const stop = nav.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"] .dot`); if (!stop) return;
+    const x = stop.offsetLeft + stop.parentElement!.offsetLeft + stop.offsetWidth / 2 - 18;
+    dot.style.transition = animate && !prefersReducedMotion() ? 'transform 300ms cubic-bezier(.2,0,0,1)' : 'none';
+    dot.style.transform = `translateX(${x}px)`; dot.style.opacity = '1';
+  }, []);
+  useEffect(() => { if (!at) placeDot(next?.key, false); }, [next?.key, at, placeDot]);
+  const jump = (key: string) => {
+    const calm = prefersReducedMotion();
+    setAt(key); placeDot(key, true);
+    setTimeout(() => document.getElementById(`run-${key}`)?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' }), calm ? 0 : 300);
+  };
   let lastMonth = '';
 
   return (
@@ -77,9 +94,10 @@ export default function Crossroads() {
           <div style={{ marginTop: 14 }}><Link className="btn small" href="/me#schedule">Add your dates</Link></div></div>
       ) : (
         <>
-          <nav className="route" aria-label="Your route">
+          <nav ref={routeRef} className="route" aria-label="Your route">
+            <span ref={trav} className="route-trav" aria-hidden="true" />
             {runs.map((r) => (
-              <button key={r.key} type="button" className={`route-stop${r.people.length ? ' has' : ''}${next && r.key === next.key ? ' next' : ''}`}
+              <button key={r.key} data-key={r.key} type="button" className={`route-stop${r.people.length ? ' has' : ''}${next && r.key === next.key ? ' next' : ''}`}
                 onClick={() => r.people.length && jump(r.key)} aria-label={`${r.city_name}, ${runDates(r)}, ${r.people.length} ${r.people.length === 1 ? 'person' : 'people'}`}>
                 <span className="dot">{r.people.length || ''}</span>
                 <b>{short(r.city_name)}</b><small>{runDates(r)}</small>
@@ -146,7 +164,7 @@ export default function Crossroads() {
                         <PersonRow key={x.id} person={x} photoUrl={x.photo ? urls[x.photo] : undefined} subtitle={x.role_title || 'On Off Day'}
                           extra={x.crossings > 1 || x.is_local ? [x.crossings > 1 ? `You cross ${x.crossings} times` : null, x.is_local ? 'Lives here' : null].filter(Boolean).join(' · ') : null}
                           tag={{ ...overlapTag(x.my_day, x.their_day), text: `${r.days.length > 1 ? `${dayName(x.date)}: ` : ''}${overlapTag(x.my_day, x.their_day).text}` }}
-                          liked={liked.has(x.id)} busy={busy === x.id} onLike={() => like(x.id, x.first_name, r.city_name)} />
+                          liked={liked.has(x.id)} busy={busy === x.id} onLike={() => like(x.id, x.first_name, r.city_name, x.date)} />
                       ))}
                     </ul>
                     {many && <button className="xr-more" onClick={() => setOpen({ ...open, [r.key]: true })}>Show {r.people.length - 4} more</button>}
@@ -164,7 +182,7 @@ export default function Crossroads() {
           )}
         </>
       )}
-      {match && <MatchScreen name={match.name} city={match.city} matchId={match.id} onClose={() => setMatch(null)} />}
+      {match && <MatchScreen name={match.name} city={match.city} date={match.date} matchId={match.id} onClose={() => setMatch(null)} />}
     </>
   );
 }

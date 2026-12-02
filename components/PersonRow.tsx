@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { popHeart } from '@/lib/motion';
 import Avatar from './Avatar';
 import { IconHeart, IconMessage } from './icons';
 
@@ -27,7 +28,7 @@ export default function PersonRow({ person, photoUrl, subtitle, extra, tag, like
       ) : liked ? (
         <span className="xr-act done" role="img" aria-label={`You liked ${x.first_name}`} title="Liked"><IconHeart /></span>
       ) : (
-        <button type="button" className="xr-act like" disabled={busy} aria-label={`Like ${x.first_name}`} onClick={onLike}><IconHeart /></button>
+        <button type="button" className="xr-act like" disabled={busy} aria-label={`Like ${x.first_name}`} onClick={(e) => { popHeart(e.currentTarget); onLike(); }}><IconHeart /></button>
       )}
     </li>
   );

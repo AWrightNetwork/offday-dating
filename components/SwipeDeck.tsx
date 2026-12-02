@@ -5,7 +5,7 @@ import type { Card } from '@/lib/format';
 import { cardOverlap, roleLine } from '@/lib/overlap';
 import { usePhotoUrls } from './usePhotoUrls';
 import { IconX } from './icons';
-import { prefersReducedMotion } from '@/lib/motion';
+import { prefersReducedMotion, popHeart } from '@/lib/motion';
 import { follow, verdict, tilt } from '@/lib/swipe';
 
 const TONES = ['#9fb0f5', '#f2b9a0', '#9fd1bb', '#e3d4f7', '#f5d98f'];
@@ -28,6 +28,7 @@ export default function SwipeDeck({ cards, onDecide, busy }: {
   const passStamp = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; dx: number; moved: boolean; id: number; lx: number; lt: number; v: number } | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const likeBtn = useRef<HTMLButtonElement>(null);
 
   function paint(dx: number, animate: boolean) {
     const n = el.current; if (!n) return;
@@ -42,6 +43,7 @@ export default function SwipeDeck({ cards, onDecide, busy }: {
   async function commit(like: boolean) {
     if (!top || leaving || busy) return;
     setLeaving(true);
+    if (like) popHeart(likeBtn.current);
     if (navigator.vibrate) navigator.vibrate(8);
     const calm = prefersReducedMotion();
     if (calm && el.current) { el.current.style.transition = 'opacity .12s ease-out'; el.current.style.opacity = '0'; }
@@ -121,7 +123,7 @@ export default function SwipeDeck({ cards, onDecide, busy }: {
         <button className="round info" aria-label={`Open ${top.first_name}'s profile`} onClick={() => router.push(`/people/${top.id}`)}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 11v6M12 7.5v.01" /><circle cx="12" cy="12" r="9.5" /></svg>
         </button>
-        <button className="round like" aria-label={`Like ${top.first_name}`} disabled={busy || leaving} onClick={() => commit(true)}>
+        <button ref={likeBtn} className="round like" aria-label={`Like ${top.first_name}`} disabled={busy || leaving} onClick={() => commit(true)}>
           <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-8-5.2-8-11.2A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8C20 15.8 12 21 12 21z" /></svg>
         </button>
       </div>

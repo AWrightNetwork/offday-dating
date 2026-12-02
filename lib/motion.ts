@@ -14,3 +14,10 @@ export function setAppReducedMotion(on: boolean) {
 
 /** Runs before first paint (inlined in the layout), so a reduced-motion choice never flashes an animation. */
 export const MOTION_BOOT = `try{if(localStorage.getItem('${MOTION_KEY}')==='reduced')document.documentElement.dataset.motion='reduced'}catch(e){}`;
+
+/** The like heart pops once (240 ms). Skipped under reduced motion. */
+export function popHeart(el: Element | null | undefined) {
+  if (!el || prefersReducedMotion() || !('animate' in el)) return;
+  (el as HTMLElement).animate([{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }],
+    { duration: 240, easing: 'cubic-bezier(.2,0,0,1)' });
+}

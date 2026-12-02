@@ -13,7 +13,7 @@ export default function Discover() {
   const [cards, setCards] = useState<Card[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [match, setMatch] = useState<{ id: string; name: string; city?: string } | null>(null);
+  const [match, setMatch] = useState<{ id: string; name: string; city?: string; date?: string } | null>(null);
   const [undo, setUndo] = useState<Card | null>(null);   // the last pass, free to take back for 5 seconds
   const undoTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const load = useCallback(async () => {
@@ -33,7 +33,7 @@ export default function Discover() {
     clearTimeout(undoTimer.current);
     if (like) setUndo(null);
     else { setUndo(card); undoTimer.current = setTimeout(() => setUndo(null), UNDO_FOR_MS); }
-    if (like && res.data) setMatch({ id: res.data as string, name: card.first_name, city: card.shared[0]?.city });
+    if (like && res.data) setMatch({ id: res.data as string, name: card.first_name, city: card.shared[0]?.city, date: card.shared[0]?.date });
     if ((cards?.length ?? 0) <= 2) load();
     return true;
   }
@@ -87,7 +87,7 @@ export default function Discover() {
           <button onClick={takeBack}>Undo</button>
         </div>
       )}
-      {match && <MatchScreen name={match.name} city={match.city} matchId={match.id} onClose={() => setMatch(null)} />}
+      {match && <MatchScreen name={match.name} city={match.city} date={match.date} matchId={match.id} onClose={() => setMatch(null)} />}
     </>
   );
 }

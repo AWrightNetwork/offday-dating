@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { limitMessage } from '@/lib/errors';
 import ProfileView from '@/components/ProfileView';
 import MatchScreen from '@/components/MatchScreen';
+import { popHeart } from '@/lib/motion';
 import ActionMenu from '@/components/ActionMenu';
 import { IconX, IconBack } from '@/components/icons';
 import type { Card } from '@/lib/format';
@@ -46,13 +47,13 @@ export default function Person({ params }: { params: Promise<{ id: string }> }) 
           : liked ? <p className="meta" style={{ margin: 0, textAlign: 'center' }}>You liked {card.first_name}. If they like you back, you&apos;ll match.</p>
           : <div className="actions" style={{ margin: 0 }}>
               <button className="round" aria-label={`Pass on ${card.first_name}`} onClick={pass}><IconX /></button>
-              <button className="round like" aria-label={`Like ${card.first_name}`} onClick={like}>
+              <button className="round like" aria-label={`Like ${card.first_name}`} onClick={(e) => { popHeart(e.currentTarget); like(); }}>
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-8-5.2-8-11.2A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8C20 15.8 12 21 12 21z" /></svg>
               </button>
             </div>}
       </div>
       <ActionMenu open={menu} onClose={() => setMenu(false)} name={card.first_name} otherId={card.id} matchId={card.match_id ?? undefined} />
-      {match && <MatchScreen name={card.first_name} city={card.shared[0]?.city} matchId={match} onClose={() => setMatch(null)} />}
+      {match && <MatchScreen name={card.first_name} city={card.shared[0]?.city} date={card.shared[0]?.date} matchId={match} onClose={() => setMatch(null)} />}
     </>
   );
 }
