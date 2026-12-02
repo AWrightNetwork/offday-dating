@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { play, buzz } from '@/lib/feedback';
 import Skeleton from '@/components/Skeleton';
 import { use, useCallback, useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -48,6 +49,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
   const [typing, setTyping] = useState(false);
   const typingOff = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const lastTypingSent = useRef(0);
+  const meRef = useRef<string | null>(null);
   const chan = useRef<ReturnType<ReturnType<typeof createClient>['channel']> | null>(null);
   const [ended, setEnded] = useState<{ first_name: string; other_id: string; ended_at: string } | null>(null);
   const loadPlans = useCallback(() => {
@@ -59,7 +61,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
 
   useEffect(() => {
     const sb = createClient();
-    sb.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null));
+    sb.auth.getUser().then(({ data }) => { meRef.current = data.user?.id ?? null; setMe(meRef.current); });
     sb.rpc('my_matches').then(async ({ data }) => {
       const live = ((data ?? []) as (Other & { match_id: string })[]).find((m) => m.match_id === id) ?? null;
       if (!live) {
@@ -79,7 +81,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `match_id=eq.${id}` }, (p) => {
         const m = p.new as Msg;
         setMsgs((list) => (list.some((x) => x.id === m.id) ? list : [...list, m]));
-        setFresh((f) => new Set(f).add(m.id));
+        if (m.sender_id !== meRef.current) { setFresh((f) => new Set(f).add(m.id)); play('msg'); } // your own echo stays put
         setTyping(false);
         sb.rpc('mark_match_read', { target_match: id });
       })
@@ -133,6 +135,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
     const { data, error } = await createClient().from('messages').insert({ match_id: id, body: o.body }).select('id, sender_id, body, created_at').single();
     if (error) {
       setOutbox((list) => list.map((x) => (x.key === o.key ? { ...x, state: 'failed' } : x)));
+      play('err'); buzz('err');
       setErr(limitMessage(error) ?? '');
       return;
     }
@@ -140,6 +143,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
     setOutbox((list) => list.filter((x) => x.key !== o.key));
     setMsgs((list) => (list.some((x) => x.id === data.id) ? list : [...list, data as Msg]));
     setSentId((data as Msg).id);
+    play('sent');
   }
 
   const today = new Date().toISOString().slice(0, 10);

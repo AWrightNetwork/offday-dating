@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { play, buzz } from '@/lib/feedback';
 import { next, isBusy, SLOW_AFTER_MS, DONE_FOR_MS, FAILED_FOR_MS, type Phase, type ActionEvent } from '@/lib/actionState';
 
 /**
@@ -27,6 +28,7 @@ export default function ActionButton({ onAction, children, done, className = 'bt
     try { ok = (await onAction()) !== false; } catch { ok = false; }
     clearTimeout(slow);
     go(ok ? 'ok' : 'fail');
+    if (ok) play('ok'); else { play('err'); buzz('err'); }
     setTimeout(() => { go('reset'); if (btn.current) btn.current.style.minWidth = ''; }, ok ? DONE_FOR_MS : FAILED_FOR_MS);
   }
 

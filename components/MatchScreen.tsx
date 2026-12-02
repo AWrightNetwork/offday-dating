@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { play, buzz } from '@/lib/feedback';
 import { useEffect, useRef } from 'react';
 import { fmtDate } from '@/lib/format';
 import { prefersReducedMotion } from '@/lib/motion';
@@ -13,8 +14,10 @@ export default function MatchScreen({ name, city, date, matchId, onClose }: {
 }) {
   const root = useRef<HTMLDivElement>(null);
   const plan = useRef<HTMLAnchorElement>(null);
+  const chimed = useRef(false);
   useEffect(() => {
     plan.current?.focus({ preventScroll: true });
+    if (!chimed.current) { chimed.current = true; play('match'); buzz('match'); } // once, even if React mounts twice
     const r = root.current; if (!r) return;
     if (prefersReducedMotion()) { r.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120 }); return; }
     const ease = 'cubic-bezier(.2,0,0,1)', land = 'cubic-bezier(.05,.7,.1,1)';

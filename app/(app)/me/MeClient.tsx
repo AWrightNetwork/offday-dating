@@ -10,6 +10,7 @@ import AccountActions from '@/components/AccountActions';
 import BlockedList from '@/components/BlockedList';
 import PushToggle from '@/components/PushToggle';
 import MotionToggle from '@/components/MotionToggle';
+import FeedbackSettings from '@/components/FeedbackSettings';
 import { createClient } from '@/lib/supabase/client';
 import { limitMessage } from '@/lib/errors';
 
@@ -41,6 +42,7 @@ export default function MeClient({ uid, profile, discretion, verification, found
       <BlockedList />
       <h2>Notifications</h2>
       <PushToggle />
+      <FeedbackSettings />
       <MotionToggle />
       <h2>Help and safety</h2>
       <p className="meta"><Link href="/safety">Safety tips and policy</Link> · <Link href="/terms">Terms</Link> · <Link href="/privacy">Privacy</Link> · <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p>

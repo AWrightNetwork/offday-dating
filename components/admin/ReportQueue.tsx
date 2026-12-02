@@ -1,4 +1,6 @@
 'use client';
+import { useEffect, useRef } from 'react';
+import { buzz } from '@/lib/feedback';
 import type { Ask, Report } from './types';
 import { when } from './types';
 
@@ -15,6 +17,9 @@ function dueLabel(r: Report) {
 /** Open reports, most urgent first, each with its deadline and the actions the playbook allows. */
 export default function ReportQueue({ reports, ask, startReview }: { reports: Report[]; ask: Ask; startReview: (r: Report) => void }) {
   const urgent = reports.filter((r) => r.level === 1).length;
+  // One urgent-alert buzz when a new urgent report appears in the queue (not on every refresh).
+  const seen = useRef(0);
+  useEffect(() => { if (urgent > seen.current) buzz('alert'); seen.current = urgent; }, [urgent]);
   return (
     <>
       <h2>Reports to review ({reports.length}){urgent > 0 && <span className="lvl l1" style={{ marginLeft: 8 }}>{urgent} urgent</span>}</h2>

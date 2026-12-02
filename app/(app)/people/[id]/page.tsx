@@ -1,5 +1,6 @@
 'use client';
 import { NO_BACKGROUND_CHECKS } from '@/lib/legal';
+import { play } from '@/lib/feedback';
 import Skeleton from '@/components/Skeleton';
 import Link from 'next/link';
 import { use, useEffect, useState } from 'react';
@@ -48,7 +49,7 @@ export default function Person({ params }: { params: Promise<{ id: string }> }) 
           : liked ? <p className="meta" style={{ margin: 0, textAlign: 'center' }}>You liked {card.first_name}. If they like you back, you&apos;ll match.</p>
           : <div className="actions" style={{ margin: 0 }}>
               <button className="round" aria-label={`Pass on ${card.first_name}`} onClick={pass}><IconX /></button>
-              <button className="round like" aria-label={`Like ${card.first_name}`} onClick={(e) => { popHeart(e.currentTarget); like(); }}>
+              <button className="round like" aria-label={`Like ${card.first_name}`} onClick={(e) => { popHeart(e.currentTarget); play('like'); like(); }}>
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-8-5.2-8-11.2A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8C20 15.8 12 21 12 21z" /></svg>
               </button>
             </div>}

@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { play } from '@/lib/feedback';
 import { useRouter } from 'next/navigation';
 import type { Card } from '@/lib/format';
 import { cardOverlap, roleLine } from '@/lib/overlap';
@@ -43,8 +44,7 @@ export default function SwipeDeck({ cards, onDecide, busy }: {
   async function commit(like: boolean) {
     if (!top || leaving || busy) return;
     setLeaving(true);
-    if (like) popHeart(likeBtn.current);
-    if (navigator.vibrate) navigator.vibrate(8);
+    if (like) { popHeart(likeBtn.current); play('like'); }
     const calm = prefersReducedMotion();
     if (calm && el.current) { el.current.style.transition = 'opacity .12s ease-out'; el.current.style.opacity = '0'; }
     else paint((like ? 1 : -1) * (window.innerWidth + 200), true);

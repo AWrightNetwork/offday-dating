@@ -28,3 +28,4 @@
 .pv-noroute { margin: 6px 0 12px; color: var(--mute); font-weight: 700; font-size: 14px; }
 .pv-stop { gap: 10px; }
 .pv-stop .tag { flex: none; max-width: 46%; white-space: normal; text-align: center; line-height: 1.25; }
+.fb-try { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -4px 0 12px; font-size: 13px; color: var(--mute); font-weight: 600; }
