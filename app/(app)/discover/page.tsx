@@ -1,17 +1,21 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { limitMessage } from '@/lib/errors';
 import SwipeDeck from '@/components/SwipeDeck';
 import MatchScreen from '@/components/MatchScreen';
 import PrivacyLine from '@/components/PrivacyLine';
 import type { Card } from '@/lib/format';
+import { UNDO_FOR_MS } from '@/lib/swipe';
 
 export default function Discover() {
   const [cards, setCards] = useState<Card[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [match, setMatch] = useState<{ id: string; name: string; city?: string } | null>(null);
+  const [undo, setUndo] = useState<Card | null>(null);   // the last pass, free to take back for 5 seconds
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const load = useCallback(async () => {
     const { data, error: e } = await createClient().rpc('discover_feed', { max_results: 20 });
     if (e) setError('Could not load Discover. Pull to refresh or try again shortly.');
@@ -26,10 +30,35 @@ export default function Discover() {
     setBusy(false);
     if (res.error) { setError(limitMessage(res.error) ?? 'That did not save. Try again.'); return false; }
     setCards((c) => (c ?? []).filter((x) => x.id !== card.id));
+    clearTimeout(undoTimer.current);
+    if (like) setUndo(null);
+    else { setUndo(card); undoTimer.current = setTimeout(() => setUndo(null), UNDO_FOR_MS); }
     if (like && res.data) setMatch({ id: res.data as string, name: card.first_name, city: card.shared[0]?.city });
     if ((cards?.length ?? 0) <= 2) load();
     return true;
   }
+
+  const takeBack = useCallback(async () => {
+    const card = undo; if (!card) return;
+    clearTimeout(undoTimer.current); setUndo(null);
+    const sb = createClient();
+    const { data: me } = await sb.auth.getUser();
+    const { error: e } = await sb.from('passes').delete().eq('user_id', me.user?.id ?? '').eq('target_id', card.id);
+    if (e) { setError('Could not undo that pass. Try again.'); return; }
+    setCards((c) => [card, ...(c ?? []).filter((x) => x.id !== card.id)]);
+  }, [undo]);
+
+  // Desktop: Z takes back the last pass
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const t = e.target as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey || t?.closest('input, textarea, select, [contenteditable], [role=dialog]')) return;
+      if (e.key === 'z' || e.key === 'Z') takeBack();
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [takeBack]);
+  useEffect(() => () => clearTimeout(undoTimer.current), []);
 
   return (
     <>
@@ -45,7 +74,18 @@ export default function Discover() {
       {cards === null ? <div className="loader"><span className="meta">Loading…</span></div> : cards.length ? (
         <SwipeDeck cards={cards} busy={busy} onDecide={decide} />
       ) : (
-        <div className="empty"><b>You&apos;ve seen everyone for now</b>Add more dates to your route to meet people in more cities. New members show up here as soon as they&apos;re approved.</div>
+        <div className="deck-end">
+          <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="6" cy="18" r="2.2" /><circle cx="18" cy="6" r="2.2" /><path d="M8 17c5 0 3-10 8-10" strokeDasharray="2.5 3" /></svg>
+          <b>You&apos;ve seen everyone for now</b>
+          <p>Add more dates to your route to meet people in more cities. New members show up here as soon as they&apos;re approved.</p>
+          <Link className="btn" href="/me#schedule">Add travel dates</Link>
+        </div>
+      )}
+      {undo && (
+        <div className="undo-toast" role="status">
+          <span>Passed on {undo.first_name}</span>
+          <button onClick={takeBack}>Undo</button>
+        </div>
       )}
       {match && <MatchScreen name={match.name} city={match.city} matchId={match.id} onClose={() => setMatch(null)} />}
     </>

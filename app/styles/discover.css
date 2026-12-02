@@ -23,3 +23,12 @@
 .overlap.off-route { background: rgba(255,255,255,.82); color: var(--mute); }
 .route-divider { background: var(--tint); color: var(--blue-ink); border-radius: 18px; padding: 12px 14px; margin-bottom: 12px; font-size: 14px; line-height: 1.4; }
 .route-divider b { display: block; }
+.deck-end { text-align: center; padding: 48px 20px; color: var(--mute); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.deck-end svg { color: var(--blue); margin-bottom: 6px; }
+.deck-end b { color: var(--ink); font-size: 19px; }
+.deck-end p { margin: 0 0 10px; max-width: 30ch; line-height: 1.45; }
+.undo-toast { position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 14px; background: #1c1f33; color: #fff; padding: 6px 6px 6px 18px; border-radius: 999px; box-shadow: 0 8px 24px rgba(20,22,35,.25); font-size: 15px; animation: undo-in var(--t-move, 260ms) cubic-bezier(.2,.8,.2,1); white-space: nowrap; }
+.undo-toast button { height: 44px; padding: 0 18px; border-radius: 999px; border: 0; background: #fff; color: var(--blue); font-weight: 800; font-size: 15px; }
+@keyframes undo-in { from { opacity: 0; transform: translate(-50%, -12px); } }
+@media (prefers-reduced-motion: reduce) { .undo-toast { animation: fade-in .12s; } }
+:root[data-motion='reduced'] .undo-toast { animation: fade-in .12s; }

@@ -1,13 +1,13 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Card } from '@/lib/format';
 import { cardOverlap, roleLine } from '@/lib/overlap';
 import { usePhotoUrls } from './usePhotoUrls';
 import { IconX } from './icons';
 import { prefersReducedMotion } from '@/lib/motion';
+import { follow, verdict, tilt } from '@/lib/swipe';
 
-const COMMIT = 0.3;          // share of the card width to drag before a swipe counts
 const TONES = ['#9fb0f5', '#f2b9a0', '#9fd1bb', '#e3d4f7', '#f5d98f'];
 
 export function overlapLabel(c: Card) {
@@ -15,7 +15,7 @@ export function overlapLabel(c: Card) {
   return o ? `${o.lead}${o.more ? ` · +${o.more} more` : ''}` : null;
 }
 
-/** A Tinder/Bumble-style stack: drag right to like, left to pass, tap to open the profile. */
+/** A Tinder/Bumble-style stack: drag or flick right to like, left to pass, tap to open the profile. Arrow keys work on desktop. */
 export default function SwipeDeck({ cards, onDecide, busy }: {
   cards: Card[]; busy: boolean; onDecide: (card: Card, like: boolean) => Promise<boolean>;
 }) {
@@ -26,14 +26,14 @@ export default function SwipeDeck({ cards, onDecide, busy }: {
   const el = useRef<HTMLDivElement>(null);
   const likeStamp = useRef<HTMLDivElement>(null);
   const passStamp = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ x: number; y: number; dx: number; moved: boolean; id: number } | null>(null);
+  const drag = useRef<{ x: number; y: number; dx: number; moved: boolean; id: number; lx: number; lt: number; v: number } | null>(null);
   const [leaving, setLeaving] = useState(false);
 
   function paint(dx: number, animate: boolean) {
     const n = el.current; if (!n) return;
     const calm = prefersReducedMotion();
     n.style.transition = animate ? (calm ? 'opacity .12s ease-out' : 'transform .28s cubic-bezier(.2,.8,.2,1)') : 'none';
-    n.style.transform = `translateX(${dx}px)${calm ? '' : ` rotate(${dx / 18}deg)`}`;
+    n.style.transform = `translateX(${dx}px)${calm ? '' : ` rotate(${tilt(dx)}deg)`}`;
     const w = n.offsetWidth * 0.4;
     if (likeStamp.current) likeStamp.current.style.opacity = String(Math.max(0, Math.min(1, dx / w)));
     if (passStamp.current) passStamp.current.style.opacity = String(Math.max(0, Math.min(1, -dx / w)));
@@ -56,23 +56,37 @@ export default function SwipeDeck({ cards, onDecide, busy }: {
   function onDown(e: React.PointerEvent) {
     if (leaving || busy) return;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    drag.current = { x: e.clientX, y: e.clientY, dx: 0, moved: false, id: e.pointerId };
+    drag.current = { x: e.clientX, y: e.clientY, dx: 0, moved: false, id: e.pointerId, lx: e.clientX, lt: e.timeStamp, v: 0 };
   }
   function onMove(e: React.PointerEvent) {
     const d = drag.current; if (!d || d.id !== e.pointerId) return;
     d.dx = e.clientX - d.x;
+    const dt = e.timeStamp - d.lt;
+    if (dt > 0) { d.v = 0.7 * ((e.clientX - d.lx) / dt) + 0.3 * d.v; d.lx = e.clientX; d.lt = e.timeStamp; } // smoothed speed
     if (Math.abs(d.dx) > 6) d.moved = true;
-    if (d.moved) paint(d.dx, false);
+    if (d.moved) paint(follow(d.dx, el.current?.offsetWidth ?? 360), false);
   }
   function onUp(e: React.PointerEvent) {
     const d = drag.current; drag.current = null;
     if (!d || d.id !== e.pointerId) return;
     if (!d.moved) { if (top) router.push(`/people/${top.id}`); return; }
-    const w = el.current?.offsetWidth ?? 360;
-    if (d.dx > w * COMMIT) commit(true);
-    else if (d.dx < -w * COMMIT) commit(false);
-    else paint(0, true);
+    const still = e.timeStamp - d.lt > 80;  // finger paused before lifting: not a flick
+    const v = verdict(d.dx, still ? 0 : d.v, el.current?.offsetWidth ?? 360);
+    if (v) commit(v === 'like'); else paint(0, true);
   }
+
+  // Desktop: ← pass, → like. Ignored while typing or when a sheet is open.
+  const keyRef = useRef(commit); keyRef.current = commit;
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const t = e.target as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey || t?.closest('input, textarea, select, [contenteditable], [role=dialog]')) return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); keyRef.current(true); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); keyRef.current(false); }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   if (!top) return null;
   const topPhoto = top.photo_paths[0] ? urls[top.photo_paths[0]] : undefined;
