@@ -6,6 +6,7 @@ const ACTION: Record<string, string> = {
   reinstate: 'Reinstated', approve: 'Approved', remove: 'Removed permanently', report_reviewing: 'Review started',
   report_actioned: 'Report actioned', report_dismissed: 'Report dismissed', report_open: 'Report reopened', create_invite: 'Invite created',
   verification_verified: 'Marked verified', verification_unverified: 'Verification removed',
+  email_blocked: 'Email blocked from rejoining', email_not_blocked: 'No email to block', email_unblocked: 'Email unblocked',
 };
 
 /** The append-only record of every admin and automatic decision. */

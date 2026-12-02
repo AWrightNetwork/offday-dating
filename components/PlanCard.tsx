@@ -5,13 +5,16 @@ import { sendToFriend } from '@/lib/share';
 import ActionButton from './ActionButton';
 import { DONE_FOR_MS } from '@/lib/actionState';
 import { type Plan, when, what, shareText, uberLink, mapsLink } from '@/lib/plans';
-import { googleCalLink, planIcs } from '@/lib/calendar';
+import { googleCalLink } from '@/lib/calendar';
 import { checkinDue, localToday } from '@/lib/checkin';
+
+// iPhone, iPad and Mac open a calendar file in Apple Calendar; everything else opens Google Calendar.
+const isApple = () => typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+const calendarHref = (p: Plan, name: string) => (isApple() ? `/api/plans/${p.id}/calendar` : googleCalLink(p, name));
 
 /** A plan inside the chat: accept / decline, then Share My Date, add to calendar, a ride and directions. */
 export default function PlanCard({ plan, me, name, answer, onChange }: { plan: Plan; me: string | null; name: string; answer?: boolean; onChange: () => void }) {
   const [msg, setMsg] = useState('');
-  const [cal, setCal] = useState(false);
   const [met, setMet] = useState<boolean | undefined>(answer);
   useEffect(() => setMet(answer), [answer]);  // answers load just after the plans
   const due = plan.status === 'accepted' && checkinDue(plan.plan_date, plan.city?.timezone);
@@ -53,16 +56,9 @@ export default function PlanCard({ plan, me, name, answer, onChange }: { plan: P
       {plan.status === 'accepted' && !past && (
         <div className="plan-actions">
           <button className="btn small" onClick={share}>Share My Date</button>
-          <button className="btn small ghost" aria-expanded={cal} onClick={() => setCal((v) => !v)}>Add to calendar</button>
+          <a className="btn small ghost" href={calendarHref(plan, name)} target="_blank" rel="noopener noreferrer">Add to calendar</a>
           <a className="btn small ghost" href={uberLink(plan)} target="_blank" rel="noopener noreferrer">Get a ride</a>
           <a className="btn small ghost" href={mapsLink(plan)} target="_blank" rel="noopener noreferrer">Directions</a>
-        </div>
-      )}
-      {plan.status === 'accepted' && !past && cal && (
-        <div className="plan-cal">
-          <a className="btn small ghost" href={`data:text/calendar;charset=utf-8,${encodeURIComponent(planIcs(plan, name))}`}
-            download={`off-day-plan-${plan.plan_date}.ics`}>Apple or Outlook</a>
-          <a className="btn small ghost" href={googleCalLink(plan, name)} target="_blank" rel="noopener noreferrer">Google Calendar</a>
         </div>
       )}
       {due && met === undefined && (

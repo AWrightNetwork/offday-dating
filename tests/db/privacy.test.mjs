@@ -23,6 +23,11 @@ await db.exec(`
   grant usage on schema auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
   grant usage on schema public to anon, authenticated;
+  -- Supabase Vault stand-in (holds the banned-email key)
+  create schema vault;
+  create table vault.decrypted_secrets (name text primary key, decrypted_secret text);
+  create function vault.create_secret(secret text, name text, description text default null) returns uuid language sql as
+    $$ insert into vault.decrypted_secrets values (name, secret); select gen_random_uuid() $$;
 `);
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261130000100_core_schema.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/seed.sql', import.meta.url), 'utf8'));
@@ -609,11 +614,12 @@ const mkPlan = async (status, offsetDays) => (await db.query(
    values ($1, $2, (now() at time zone 'America/Denver')::date + $4::int, $3, 'evening', 'drinks', 'Some Bar', $5) returning id`,
   [xy, X, DEN, offsetDays, status])).rows[0].id;
 const pastPlan = await mkPlan('accepted', -1), futurePlan = await mkPlan('accepted', 3), openPlan = await mkPlan('proposed', -1);
+const silentPlan = await mkPlan('accepted', -2);  // nobody answers this one
 const checkins = (u) => as(u, "select match_id from public.notifications where kind = 'checkin' and read_at is null");
 
 await test('Check-in: the day after an accepted plan, both people are asked once', async () => {
-  assert.equal((await db.query('select public.queue_meet_checkins() n')).rows[0].n, 2);
-  assert.equal((await db.query('select public.queue_meet_checkins() n')).rows[0].n, 0, 'not asked twice');
+  assert.equal((await db.query('select public.queue_meet_checkins(true) n')).rows[0].n, 2);
+  assert.equal((await db.query('select public.queue_meet_checkins(true) n')).rows[0].n, 0, 'not asked twice');
   assert.equal((await checkins(X)).length, 1); assert.equal((await checkins(Y)).length, 1);
   await fails(as(X, 'select public.queue_meet_checkins()'), /permission denied/);
 });
@@ -634,10 +640,18 @@ await test('Check-in: an answer is private, can be changed, and clears the quest
 await test('Pilot numbers: admins see totals only; members are refused', async () => {
   await fails(as(X, 'select public.admin_pilot_stats()'), /admins only/);
   let st = (await as(U.admin, 'select public.admin_pilot_stats() s'))[0].s;
-  assert.equal(st.plans_answered, 1); assert.equal(st.met_one_said_yes, 1); assert.equal(st.met_both_said_yes, 0);
+  assert.equal(st.accepted_plans, 2, 'only accepted plans whose date has passed');
+  assert.equal(st.one_answer_yes, 1); assert.equal(st.both_yes, 0);
+  assert.equal(st.no_answers, 1, 'unanswered plan counted as no answer');
+  assert.equal(st.both_no + st.one_answer_no + st.one_yes_one_no, 0, 'unanswered is never counted as did not meet');
+  await as(Y, 'select public.answer_meet_checkin($1, false)', [pastPlan]);
+  st = (await as(U.admin, 'select public.admin_pilot_stats() s'))[0].s;
+  assert.equal(st.one_yes_one_no, 1, 'answers are independent'); assert.equal(st.one_answer_yes, 0);
   await as(Y, 'select public.answer_meet_checkin($1, true)', [pastPlan]);
   st = (await as(U.admin, 'select public.admin_pilot_stats() s'))[0].s;
-  assert.equal(st.met_both_said_yes, 1); assert.equal(st.met_one_said_yes, 0);
+  assert.equal(st.both_yes, 1); assert.equal(st.one_yes_one_no, 0);
+  assert.equal(st.days, 30); assert.equal((await as(U.admin, 'select public.admin_pilot_stats(365) s'))[0].s.days, 30, 'capped at 30 days');
+  void silentPlan;
   assert.ok(!JSON.stringify(st).includes(X) && !JSON.stringify(st).includes('Xan'), 'no ids or names');
 });
 
@@ -652,11 +666,26 @@ await test('Removing a member blocks their email from rejoining (dots, +tags and
   await fails(mk(Z2, 'Zed again'), /account_unavailable/);
   await mk(Z3, 'Zoe');  // a different address still works
 });
+await test('Banned emails use HMAC-SHA256 with a secret key (RFC 4231 test vector)', async () => {
+  const h = (await db.query("select encode(public.hmac_sha256(convert_to('Jefe', 'UTF8'), convert_to('what do ya want for nothing?', 'UTF8')), 'hex') h")).rows[0].h;
+  assert.equal(h, '5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843');
+  const plain = (await db.query("select encode(sha256(convert_to('zedtest@gmail.com', 'UTF8')), 'hex') h")).rows[0].h;
+  assert.equal((await db.query('select count(*)::int n from public.banned_emails where fingerprint = $1', [plain])).rows[0].n, 0, 'not a plain hash');
+});
+await test('Blocking and unblocking are in the decision log; unblocking needs an admin and a reason', async () => {
+  const acts = (await db.query("select action from public.admin_audit where member_id = $1 order by id", [Z])).rows.map((r) => r.action);
+  assert.deepEqual(acts.slice(-2), ['remove', 'email_blocked']);
+  await fails(as(X, "select public.admin_unblock_email('zedtest@gmail.com', 'mistake here')"), /admins only/);
+  await fails(as(U.admin, "select public.admin_unblock_email('zedtest@gmail.com', 'x')"), /short reason/);
+});
 await test('Banned list survives the account being deleted', async () => {
   await db.query('delete from auth.users where id = $1', [Z]);
   const Z4 = '00000000-0000-4000-8000-00000000b4e4';
   await db.query("insert into auth.users (id, email) values ($1, 'ZED.TEST@gmail.com')", [Z4]);
   await fails(mk(Z4, 'Zed'), /account_unavailable/);
+  assert.equal((await as(U.admin, "select public.admin_unblock_email('Zed.Test@GMAIL.com', 'Wrong person, reviewed') ok"))[0].ok, true);
+  assert.equal((await db.query("select count(*)::int n from public.admin_audit where action = 'email_unblocked'")).rows[0].n, 1);
+  await mk(Z4, 'Zed');  // a false positive can join after unblocking
 });
 
 // ---------------------------------------------------------------- attacker sweep
@@ -897,7 +926,7 @@ await test('Day notes: private to their owner and limited to 500 characters', as
 await test('Attacker sweep: only the listed functions are callable, and none by signed-out visitors', async () => {
   const MEMBER = ['admin_create_invite', 'admin_member_queue', 'admin_resolve_report', 'admin_set_member', 'block_member', 'can_send_in',
     'can_view_photo_owner', 'crossroads', 'discover_feed', 'ended_matches', 'get_profile_card', 'guess_cities', 'is_admin', 'like_member',
-    'mark_crossroads_read', 'mark_match_read', 'my_blocks', 'my_matches', 'my_route_count', 'admin_hold', 'admin_remove_member', 'admin_report_queue', 'admin_audit_log', 'admin_pilot_stats', 'answer_meet_checkin', 'pass_member', 'propose_plan', 'redeem_invite', 'register_push', 'respond_plan',
+    'mark_crossroads_read', 'mark_match_read', 'my_blocks', 'my_matches', 'my_route_count', 'admin_hold', 'admin_remove_member', 'admin_report_queue', 'admin_audit_log', 'admin_pilot_stats', 'admin_unblock_email', 'answer_meet_checkin', 'pass_member', 'propose_plan', 'redeem_invite', 'register_push', 'respond_plan',
     'search_cities', 'unblock_member', 'unmatch'];
   const callable = async (role) => (await db.query(`select distinct p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prorettype <> 'trigger'::regtype and has_function_privilege($1, p.oid, 'execute') order by 1`, [role])).rows.map((r) => r.proname);
