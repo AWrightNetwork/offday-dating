@@ -3,7 +3,7 @@ import { fmtDate } from './format';
 export type Plan = {
   id: string; match_id: string; proposer_id: string; plan_date: string; slot: Slot; start_time: string | null;
   kind: Kind; place: string; note: string | null; status: 'proposed' | 'accepted' | 'declined' | 'cancelled';
-  created_at: string; city?: { name: string; region: string | null; country: string } | null;
+  created_at: string; city?: { name: string; region: string | null; country: string; timezone?: string } | null;
 };
 export type Slot = 'morning' | 'afternoon' | 'evening' | 'late';
 export type Kind = 'coffee' | 'food' | 'drinks' | 'walk' | 'show' | 'other';
@@ -30,3 +30,4 @@ export function shareText(p: Plan, otherName: string) {
 export const uberLink = (p: Plan) =>
   `https://m.uber.com/ul/?action=setPickup&pickup=my_location&dropoff[formatted_address]=${encodeURIComponent(where(p))}`;
 export const mapsLink = (p: Plan) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(where(p))}`;
+

@@ -57,6 +57,10 @@ export async function POST(req: Request) {
     // Admins only. No names or details on the lock screen.
     title = 'Urgent safety report'; body = 'A serious report needs a first look within 12 hours.'; url = '/admin';
   }
+  if (n.kind === 'checkin') {
+    // No names on the lock screen.
+    title = 'How was your off day?'; body = 'Did your plan happen? One tap to let us know.'; url = `/matches/${n.match_id}`;
+  }
   if (n.kind === 'approved') { title = 'You’re in'; body = 'Welcome to Off Day. Add your schedule to see who’s in your next city.'; url = '/me'; }
   if (n.kind === 'verified') { title = 'You’re verified'; body = 'Your profile now shows the Verified badge.'; url = '/me'; }
 

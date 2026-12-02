@@ -17,7 +17,7 @@ async function test(name, fn) {
 await db.exec(`
   create role anon nologin; create role authenticated nologin; create role service_role nologin;
   create schema auth;
-  create table auth.users (id uuid primary key);
+  create table auth.users (id uuid primary key, email text);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth to anon, authenticated;
@@ -397,6 +397,8 @@ await db.exec(readFileSync(new URL('../../supabase/migrations/20261130000900_cro
 // Safety tools build on Crossroads' notification kinds, so they load right after it.
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000900_safety_admin.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261201001100_one_visibility_rule.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261202000100_meet_checkins.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261202000200_banned_emails.sql', import.meta.url), 'utf8'));
 const P = '00000000-0000-4000-8000-00000000c0f1', Q = '00000000-0000-4000-8000-00000000c0f2',
       R = '00000000-0000-4000-8000-00000000c0f3', S = '00000000-0000-4000-8000-00000000c0f4';
 await db.query('insert into auth.users (id) values ($1), ($2), ($3), ($4)', [P, Q, R, S]);
@@ -592,6 +594,71 @@ await test('No role name says "crew", and the three renamed roles keep their ids
   for (const n of ['Film and TV production', 'Festival production', 'Pilots and flight attendants']) assert.ok(rows.some((r) => r.name === n), n);
 });
 
+
+// ---------------------------------------------------------------- "Did you meet?" check-in
+const X = '00000000-0000-4000-8000-00000000c4e1', Y = '00000000-0000-4000-8000-00000000c4e2';
+await db.query('insert into auth.users (id) values ($1), ($2)', [X, Y]);
+await mk(X, 'Xan'); await mk(Y, 'Yara');
+await db.query("update public.profiles set status = 'approved' where id in ($1, $2)", [X, Y]);
+await as(X, 'insert into public.stops (user_id, stop_date, city_id) values ($1, $2, $3)', [X, day(16), DEN]);
+await as(Y, 'insert into public.stops (user_id, stop_date, city_id) values ($1, $2, $3)', [Y, day(16), DEN]);
+await as(X, 'select public.like_member($1)', [Y]);
+const xy = (await as(Y, 'select public.like_member($1) m', [X]))[0].m;
+const mkPlan = async (status, offsetDays) => (await db.query(
+  `insert into public.plans (match_id, proposer_id, plan_date, city_id, slot, kind, place, status)
+   values ($1, $2, (now() at time zone 'America/Denver')::date + $4::int, $3, 'evening', 'drinks', 'Some Bar', $5) returning id`,
+  [xy, X, DEN, offsetDays, status])).rows[0].id;
+const pastPlan = await mkPlan('accepted', -1), futurePlan = await mkPlan('accepted', 3), openPlan = await mkPlan('proposed', -1);
+const checkins = (u) => as(u, "select match_id from public.notifications where kind = 'checkin' and read_at is null");
+
+await test('Check-in: the day after an accepted plan, both people are asked once', async () => {
+  assert.equal((await db.query('select public.queue_meet_checkins() n')).rows[0].n, 2);
+  assert.equal((await db.query('select public.queue_meet_checkins() n')).rows[0].n, 0, 'not asked twice');
+  assert.equal((await checkins(X)).length, 1); assert.equal((await checkins(Y)).length, 1);
+  await fails(as(X, 'select public.queue_meet_checkins()'), /permission denied/);
+});
+await test('Check-in: only the two people can answer, only for accepted plans that have happened', async () => {
+  await fails(as(U.amy, 'select public.answer_meet_checkin($1, true)', [pastPlan]), /not allowed/);
+  await fails(as(X, 'select public.answer_meet_checkin($1, true)', [futurePlan]), /not yet/);
+  await fails(as(X, 'select public.answer_meet_checkin($1, true)', [openPlan]), /only accepted/);
+  await fails(as(X, "insert into public.meet_checkins (plan_id, user_id, plan_date, city_id, met) values ($1, $2, current_date, $3, true)", [pastPlan, X, DEN]), /permission denied/);
+});
+await test('Check-in: an answer is private, can be changed, and clears the question', async () => {
+  await as(X, 'select public.answer_meet_checkin($1, false)', [pastPlan]);
+  await as(X, 'select public.answer_meet_checkin($1, true)', [pastPlan]);
+  assert.deepEqual((await as(X, 'select met from public.meet_checkins')).map((r) => r.met), [true]);
+  assert.equal((await as(Y, 'select * from public.meet_checkins')).length, 0, 'the other person cannot see it');
+  assert.equal((await checkins(X)).length, 0, 'question marked answered');
+  assert.equal((await checkins(Y)).length, 1, 'still open for the other person');
+});
+await test('Pilot numbers: admins see totals only; members are refused', async () => {
+  await fails(as(X, 'select public.admin_pilot_stats()'), /admins only/);
+  let st = (await as(U.admin, 'select public.admin_pilot_stats() s'))[0].s;
+  assert.equal(st.plans_answered, 1); assert.equal(st.met_one_said_yes, 1); assert.equal(st.met_both_said_yes, 0);
+  await as(Y, 'select public.answer_meet_checkin($1, true)', [pastPlan]);
+  st = (await as(U.admin, 'select public.admin_pilot_stats() s'))[0].s;
+  assert.equal(st.met_both_said_yes, 1); assert.equal(st.met_one_said_yes, 0);
+  assert.ok(!JSON.stringify(st).includes(X) && !JSON.stringify(st).includes('Xan'), 'no ids or names');
+});
+
+// ---------------------------------------------------------------- banned emails
+const Z = '00000000-0000-4000-8000-00000000b4e1', Z2 = '00000000-0000-4000-8000-00000000b4e2', Z3 = '00000000-0000-4000-8000-00000000b4e3';
+await db.query("insert into auth.users (id, email) values ($1, 'Zed.Test+tour@gmail.com'), ($2, 'zedtest@googlemail.com'), ($3, 'zed.other@gmail.com')", [Z, Z2, Z3]);
+await mk(Z, 'Zed');
+await test('Removing a member blocks their email from rejoining (dots, +tags and googlemail too)', async () => {
+  await as(U.admin, "select public.admin_remove_member($1, 'Harassment, confirmed')", [Z]);
+  assert.equal((await db.query('select count(*)::int n from public.banned_emails')).rows[0].n >= 1, true);
+  assert.equal((await db.query("select count(*)::int n from public.banned_emails where fingerprint like '%@%'")).rows[0].n, 0, 'no plain emails stored');
+  await fails(mk(Z2, 'Zed again'), /account_unavailable/);
+  await mk(Z3, 'Zoe');  // a different address still works
+});
+await test('Banned list survives the account being deleted', async () => {
+  await db.query('delete from auth.users where id = $1', [Z]);
+  const Z4 = '00000000-0000-4000-8000-00000000b4e4';
+  await db.query("insert into auth.users (id, email) values ($1, 'ZED.TEST@gmail.com')", [Z4]);
+  await fails(mk(Z4, 'Zed'), /account_unavailable/);
+});
+
 // ---------------------------------------------------------------- attacker sweep
 // Runs last, over everything the tests above created. For each table, the rows a member should see are
 // written out here independently of the policies; any extra row a member can read, or any write that
@@ -600,13 +667,13 @@ const OWN = {
   admins: 'false', // non-admins only below
   blocks: 'blocker_id = $1', cities: 'true', role_categories: 'true',
   likes: 'liker_id = $1', match_mutes: 'user_id = $1', notifications: 'user_id = $1', passes: 'user_id = $1',
-  photos: 'user_id = $1', profiles: 'id = $1', push_subscriptions: 'user_id = $1', reports: 'reporter_id = $1', stops: 'user_id = $1',
+  photos: 'user_id = $1', meet_checkins: 'user_id = $1', profiles: 'id = $1', push_subscriptions: 'user_id = $1', reports: 'reporter_id = $1', stops: 'user_id = $1',
   matches: '$1 in (user_a, user_b)',
   messages: 'exists (select 1 from public.matches m where m.id = match_id and $1 in (m.user_a, m.user_b))',
   plans: `exists (select 1 from public.matches m where m.id = match_id and $1 in (m.user_a, m.user_b) and m.ended_at is null
           and not exists (select 1 from public.blocks b where (b.blocker_id, b.blocked_id) in ((m.user_a, m.user_b), (m.user_b, m.user_a))))`,
 };
-const CLOSED = ['invites', 'invite_redemptions', 'blocked_terms', 'admin_audit']; // nobody but the server
+const CLOSED = ['invites', 'invite_redemptions', 'blocked_terms', 'admin_audit', 'banned_emails']; // nobody but the server
 const tables = (await db.query("select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and relkind = 'r' order by 1")).rows.map((r) => r.relname);
 const members = (await db.query('select p.id from public.profiles p where not exists (select 1 from public.admins a where a.user_id = p.id)')).rows.map((r) => r.id);
 // Give every member something in each personal table, so the sweep has other people's rows to try.
@@ -640,7 +707,7 @@ await test('Attacker sweep: members cannot change or delete anyone else\'s rows,
   const set = { blocks: 'created_at = now()', likes: 'created_at = now()', match_mutes: 'created_at = now()', notifications: 'read_at = now()',
     passes: 'created_at = now()', photos: 'position = 5', profiles: "first_name = 'X'", push_subscriptions: "p256dh = 'x'", reports: "status = 'open'",
     stops: "day_type = 'off'", matches: 'ended_at = now()', messages: "body = 'x'", plans: "status = 'cancelled'",
-    admins: 'user_id = user_id', invites: "note = 'x'", invite_redemptions: 'user_id = user_id', blocked_terms: "kind = 'slur'", admin_audit: "note = 'x'" };
+    admins: 'user_id = user_id', invites: "note = 'x'", invite_redemptions: 'user_id = user_id', blocked_terms: "kind = 'slur'", admin_audit: "note = 'x'", meet_checkins: 'met = true', banned_emails: "reason = 'x'" };
   const notMine = (t) => (t in OWN && OWN[t] !== 'false' ? `not (${OWN[t]})` : 'true');
   let tried = 0;
   for (const m of members.slice(0, 5)) {
@@ -830,7 +897,7 @@ await test('Day notes: private to their owner and limited to 500 characters', as
 await test('Attacker sweep: only the listed functions are callable, and none by signed-out visitors', async () => {
   const MEMBER = ['admin_create_invite', 'admin_member_queue', 'admin_resolve_report', 'admin_set_member', 'block_member', 'can_send_in',
     'can_view_photo_owner', 'crossroads', 'discover_feed', 'ended_matches', 'get_profile_card', 'guess_cities', 'is_admin', 'like_member',
-    'mark_crossroads_read', 'mark_match_read', 'my_blocks', 'my_matches', 'my_route_count', 'admin_hold', 'admin_remove_member', 'admin_report_queue', 'admin_audit_log', 'pass_member', 'propose_plan', 'redeem_invite', 'register_push', 'respond_plan',
+    'mark_crossroads_read', 'mark_match_read', 'my_blocks', 'my_matches', 'my_route_count', 'admin_hold', 'admin_remove_member', 'admin_report_queue', 'admin_audit_log', 'admin_pilot_stats', 'answer_meet_checkin', 'pass_member', 'propose_plan', 'redeem_invite', 'register_push', 'respond_plan',
     'search_cities', 'unblock_member', 'unmatch'];
   const callable = async (role) => (await db.query(`select distinct p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prorettype <> 'trigger'::regtype and has_function_privilege($1, p.oid, 'execute') order by 1`, [role])).rows.map((r) => r.proname);

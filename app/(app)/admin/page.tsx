@@ -6,6 +6,7 @@ import MemberTable from '@/components/admin/MemberTable';
 import DecisionLog from '@/components/admin/DecisionLog';
 import DecisionSheet from '@/components/admin/DecisionSheet';
 import SetupTools from '@/components/admin/SetupTools';
+import PilotNumbers from '@/components/admin/PilotNumbers';
 import type { Ask, Decision, Entry, Member, Report } from '@/components/admin/types';
 
 /** Admin: loads the data and holds the shared state; each section is its own component. */
@@ -47,6 +48,7 @@ export default function Admin() {
       {msg && <div className="note" role="status">{msg}</div>}
       <ReportQueue reports={reports} ask={ask} startReview={startReview} />
       <MemberTable members={members} ask={ask} setMember={setMember} />
+      <PilotNumbers />
       <DecisionLog log={log} />
       <SetupTools onMessage={(m) => { setMsg(m); load(); }} />
       <DecisionSheet decision={decision} onClose={() => setDecision(null)} onDone={(m) => { setMsg(m); load(); }} />
