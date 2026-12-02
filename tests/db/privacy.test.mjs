@@ -942,6 +942,19 @@ await test('Attacker sweep: admin functions refuse non-admins', async () => {
   await fails(as(m, "select public.admin_create_invite('ATTACK1')"), /admins only/);
 });
 
+await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside a transaction, then undone)', async () => {
+  const sql = readFileSync(new URL('../../supabase/rollback/20261202_pilot_tools_rollback.sql', import.meta.url), 'utf8')
+    .replace(/^begin;$/m, '').replace(/^commit;$/m, '');
+  await db.exec('begin');
+  try {
+    await db.exec(sql);
+    const left = (await db.query("select count(*)::int n from pg_class where relname in ('meet_checkins', 'banned_emails')")).rows[0].n;
+    assert.equal(left, 0, 'tables removed');
+    assert.equal((await db.query("select count(*)::int n from pg_trigger where tgname = 'profiles_refuse_banned'")).rows[0].n, 0);
+  } finally { await db.exec('rollback'); }
+  assert.equal((await db.query("select count(*)::int n from pg_class where relname = 'meet_checkins'")).rows[0].n, 1, 'undone after the test');
+});
+
 // ---------------------------------------------------------------- report
 const pass = results.filter((r) => r.ok).length;
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : '\n      ' + r.err}`);
