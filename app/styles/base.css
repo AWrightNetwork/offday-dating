@@ -55,7 +55,7 @@ h2 { font-size: 18px; margin: 24px 0 10px; font-weight: 800; letter-spacing: -.0
 .btn { display: inline-flex; align-items: center; justify-content: center; height: 52px; border-radius: 16px; border: 0; background: var(--blue); color: #fff; font-weight: 700; font-size: 16px; padding: 0 20px; width: 100%; text-decoration: none; }
 .btn.ghost { background: var(--soft); color: var(--ink); }
 .btn.danger { background: var(--warn-bg); color: var(--warn); }
-.btn.small { height: 40px; width: auto; font-size: 14px; border-radius: 999px; padding: 0 16px; }
+.btn.small { height: 44px; width: auto; font-size: 14px; border-radius: 999px; padding: 0 16px; }
 .btn:disabled { background: var(--line); color: var(--mute); cursor: not-allowed; }
 .stack { display: grid; gap: 10px; }
 
@@ -68,7 +68,7 @@ h2 { font-size: 18px; margin: 24px 0 10px; font-weight: 800; letter-spacing: -.0
 .row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
 .row > * { flex: 1 1 140px; }
 .seg { display: flex; background: var(--soft); border-radius: 999px; padding: 4px; margin-bottom: 14px; }
-.seg button { flex: 1; height: 40px; border: 0; border-radius: 999px; background: transparent; font-weight: 700; font-size: 14px; }
+.seg button { flex: 1; height: 44px; border: 0; border-radius: 999px; background: transparent; font-weight: 700; font-size: 14px; }
 .seg button[aria-pressed='true'] { background: #fff; box-shadow: 0 2px 8px rgba(27,27,31,.12); }
 .toggle { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-top: 1px solid var(--soft); cursor: pointer; }
 .toggle div { flex: 1; } .toggle b { display: block; font-size: 15px; } .toggle small { color: var(--mute); font-size: 13px; }
@@ -99,7 +99,7 @@ h2 { font-size: 18px; margin: 24px 0 10px; font-weight: 800; letter-spacing: -.0
 .stop { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: var(--soft); margin-bottom: 8px; }
 .stop .d { font-weight: 800; font-size: 14px; width: 104px; flex: none; }
 .stop .c { flex: 1; font-weight: 600; }
-.x { width: 40px; height: 40px; border-radius: 999px; border: 0; background: #fff; display: grid; place-items: center; flex: none; }
+.x { width: 44px; height: 44px; border-radius: 999px; border: 0; background: #fff; display: grid; place-items: center; flex: none; }
 
 .photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
 .photos .slot { aspect-ratio: 1; border-radius: 16px; overflow: hidden; position: relative; background: var(--soft); border: 2px dashed #c9cee0; display: grid; place-items: center; }
@@ -141,3 +141,6 @@ table.admin td, table.admin th { padding: 8px 6px; border-bottom: 1px solid var(
 
 .privacy-line { display: inline-flex; align-items: center; gap: 6px; color: var(--good); font-size: 13px; font-weight: 700; text-decoration: none; margin: 2px 0 10px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.photo-confirm { position: absolute; inset: 0; background: rgba(20,22,35,.82); color: #fff; display: flex; flex-direction: column; justify-content: center; gap: 5px; text-align: center; padding: 6px; border-radius: inherit; font-size: 13px; }
+.photo-confirm > div { display: flex; flex-direction: column; gap: 5px; }
+.photo-confirm .btn.small { height: 38px; padding: 0 8px; font-size: 14px; width: 100%; }

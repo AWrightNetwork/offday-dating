@@ -1,0 +1,42 @@
+/* Motion language (approved Dec 1, 2026): tokens, press feedback, reduced motion. See the interaction review. */
+:root {
+  --t-instant: 90ms;   /* press feedback */
+  --t-quick: 160ms;    /* tab changes, fades, toggles */
+  --t-move: 260ms;     /* profiles, sheets, cards leaving the deck */
+  --ease-enter: cubic-bezier(.05, .7, .1, 1);
+  --ease-move: cubic-bezier(.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(.3, 0, .8, .15);
+}
+
+/* Every tappable thing answers within 0.1 s: a slight press-in. */
+:where(.btn, .round, .x, .xr-act, .menu-item, .seg button, .chips button, .pill-btn, .chatbar button, .starters button, .route-stop, .plan-cancel) {
+  transition: transform var(--t-instant) var(--ease-move), background-color var(--t-quick), color var(--t-quick), filter var(--t-quick);
+}
+:is(.btn, .round, .x, .xr-act, .menu-item, .seg button, .chips button, .pill-btn, .chatbar button, .starters button, .route-stop, .plan-cancel):active:not(:disabled):not([aria-busy='true']) {
+  transform: scale(.96);
+}
+.btn[aria-busy='true'] { cursor: progress; }
+
+/* Inside an action button: spinner for slow saves, check for success, shake for failure. */
+.btn-spin { display: inline-block; width: 20px; height: 20px; border-radius: 50%; border: 3px solid currentColor; border-right-color: transparent; opacity: .8; animation: btn-spin .7s linear infinite; }
+@keyframes btn-spin { to { transform: rotate(360deg); } }
+.btn-done { display: inline-flex; align-items: center; gap: 6px; }
+.shake { animation: shake .32s var(--ease-move); }
+@keyframes shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+
+/* Tap areas: at least 44 px. The photo remove button stays small to look at but gets a larger invisible area. */
+.photos .slot .x::before { content: ''; position: absolute; inset: -6px; }
+
+/* Reduced motion, from the phone's setting or Off Day's own switch in Me: no sliding, scaling, tilting or shaking.
+   Press feedback becomes a slight darkening; sheets and cards fade in under 120 ms. */
+@media (prefers-reduced-motion: reduce) {
+  :is(.btn, .round, .x, .xr-act, .menu-item, .seg button, .chips button, .pill-btn, .chatbar button, .starters button, .route-stop, .plan-cancel):active:not(:disabled) { transform: none; filter: brightness(.92); }
+  .shake { animation: none; }
+  .sheet { animation: fade-in .12s ease-out; }
+  .btn-spin { animation-duration: 1.6s; }
+}
+:root[data-motion='reduced'] :is(.btn, .round, .x, .xr-act, .menu-item, .seg button, .chips button, .pill-btn, .chatbar button, .starters button, .route-stop, .plan-cancel):active:not(:disabled) { transform: none; filter: brightness(.92); }
+:root[data-motion='reduced'] .shake { animation: none; }
+:root[data-motion='reduced'] .sheet { animation: fade-in .12s ease-out; }
+:root[data-motion='reduced'] .card, :root[data-motion='reduced'] .match { animation: none; }
+:root[data-motion='reduced'] .btn-spin { animation-duration: 1.6s; }

@@ -14,6 +14,6 @@
 .prow.need { background: var(--warn-bg); }
 .prow b { width: 92px; font-size: 13px; flex: none; }
 .prow input[type='checkbox'] { width: 22px; height: 22px; accent-color: var(--blue); flex: none; }
-.prow select { flex: 1 1 120px; height: 40px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; font-size: 14px; font-weight: 600; padding: 0 8px; }
+.prow select { flex: 1 1 120px; height: 44px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; font-size: 14px; font-weight: 600; padding: 0 8px; }
 .prow select.dt { flex: 0 0 86px; }
 .prow .replaces { flex-basis: 100%; color: var(--mute); font-size: 12px; padding-left: 30px; }

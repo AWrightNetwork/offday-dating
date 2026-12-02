@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Sheet from './Sheet';
+import ActionButton from './ActionButton';
 import { createClient } from '@/lib/supabase/client';
 
 const REASONS = ['Assault, violence or threats', 'Harassment or abuse', 'Fake profile or not in the industry', 'Under 18', 'Inappropriate photos', 'Spam or scam', 'Made me feel unsafe', 'Other'];
@@ -30,7 +31,8 @@ export default function ActionMenu({ open, onClose, name, otherId, matchId, onSh
     setBusy(true); setErr('');
     const { error } = await fn();
     setBusy(false);
-    if (error) setErr('That did not go through. Try again.'); else after();
+    if (error) { setErr('That did not go through. Try again.'); return false; }
+    after(); return true;
   }
   const sb = () => createClient();
   const toggleMute = () => run(
@@ -63,7 +65,7 @@ export default function ActionMenu({ open, onClose, name, otherId, matchId, onSh
         <>
           <h2 style={{ marginTop: 0 }}>Unmatch {name}?</h2>
           <p className="meta">The chat closes for both of you and you won&apos;t see each other in Discover again. Nobody is reported.</p>
-          <div className="stack"><button className="btn danger" disabled={busy} onClick={unmatch}>Unmatch</button>
+          <div className="stack"><ActionButton className="btn danger" onAction={unmatch}>Unmatch</ActionButton>
             <button className="btn ghost" onClick={() => setMode('menu')}>Back</button></div>
         </>
       )}
@@ -71,7 +73,7 @@ export default function ActionMenu({ open, onClose, name, otherId, matchId, onSh
         <>
           <h2 style={{ marginTop: 0 }}>Block {name}?</h2>
           <p className="meta">You won&apos;t see each other anywhere in Off Day, and any chat or plan ends.</p>
-          <div className="stack"><button className="btn danger" disabled={busy} onClick={() => block(false)}>Block</button>
+          <div className="stack"><ActionButton className="btn danger" onAction={() => block(false)}>Block</ActionButton>
             <button className="btn ghost" onClick={() => setMode('report')}>Block and report instead</button>
             <button className="btn ghost" onClick={() => setMode('menu')}>Back</button></div>
         </>
@@ -86,7 +88,7 @@ export default function ActionMenu({ open, onClose, name, otherId, matchId, onSh
         </div>
       )}
       {mode === 'report' && (
-        <form onSubmit={(e) => { e.preventDefault(); block(true); }}>
+        <form onSubmit={(e) => e.preventDefault()}>
           <h2 style={{ marginTop: 0 }}>Report {name}</h2>
           <p className="meta" style={{ marginTop: -6 }}>Reports go only to the Off Day team. Reporting also blocks {name}.</p>
           <label className="field" htmlFor="reason"><span>What happened?</span>
@@ -96,7 +98,7 @@ export default function ActionMenu({ open, onClose, name, otherId, matchId, onSh
             <textarea id="details" maxLength={2000} value={details} onChange={(e) => setDetails(e.target.value)} />
           </label>
           <p className="meta">In danger right now? Call 911 or your local emergency number.</p>
-          <div className="stack"><button className="btn danger" disabled={busy || !reason}>Report and block</button>
+          <div className="stack"><ActionButton type="submit" className="btn danger" disabled={!reason} onAction={() => block(true)}>Report and block</ActionButton>
             <button type="button" className="btn ghost" onClick={() => setMode('menu')}>Back</button></div>
         </form>
       )}

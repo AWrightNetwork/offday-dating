@@ -9,6 +9,7 @@ import DiscretionForm, { type Discretion } from '@/components/DiscretionForm';
 import AccountActions from '@/components/AccountActions';
 import BlockedList from '@/components/BlockedList';
 import PushToggle from '@/components/PushToggle';
+import MotionToggle from '@/components/MotionToggle';
 import { createClient } from '@/lib/supabase/client';
 import { limitMessage } from '@/lib/errors';
 
@@ -40,6 +41,7 @@ export default function MeClient({ uid, profile, discretion, verification, found
       <BlockedList />
       <h2>Notifications</h2>
       <PushToggle />
+      <MotionToggle />
       <h2>Help and safety</h2>
       <p className="meta"><Link href="/safety">Safety tips and policy</Link> · <Link href="/terms">Terms</Link> · <Link href="/privacy">Privacy</Link> · <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p>
       <h2>Account</h2>

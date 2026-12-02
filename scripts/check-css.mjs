@@ -1,6 +1,7 @@
 // Fails if the same class name is given its own base style in more than one style file.
 // That is how today's admin label picked up an older style with the same name. Adding to a class
 // within its own file (an override, a :hover, a child) is fine; defining it again somewhere else is not.
+// Behavior shared across many components (press feedback) goes in a :where(...) group in motion.css.
 import { readdirSync, readFileSync } from 'node:fs';
 
 const dir = new URL('../app/styles/', import.meta.url);
@@ -21,7 +22,11 @@ function topLevelRules(css) {
 
 for (const file of readdirSync(dir).filter((f) => f.endsWith('.css')).sort()) {
   for (const selector of topLevelRules(readFileSync(new URL(file, dir), 'utf8'))) {
-    for (const part of selector.split(',').map((s) => s.trim())) {
+    // Split on top-level commas only, so a shared-behavior group like :where(.btn, .round) stays one selector.
+    const parts = []; let depth = 0, cur = '';
+    for (const ch of selector) { if (ch === '(') depth++; if (ch === ')') depth--; if (ch === ',' && depth === 0) { parts.push(cur.trim()); cur = ''; } else cur += ch; }
+    parts.push(cur.trim());
+    for (const part of parts) {
       // A "base style" is a selector that is just one class, like ".chip" (not ".rcard .chip" or ".chip.warn").
       if (!/^\.[\w-]+$/.test(part)) continue;
       const prev = owner.get(part);

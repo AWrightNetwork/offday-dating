@@ -2,18 +2,20 @@
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { sendToFriend } from '@/lib/share';
+import ActionButton from './ActionButton';
+import { DONE_FOR_MS } from '@/lib/actionState';
 import { type Plan, when, what, shareText, uberLink, mapsLink } from '@/lib/plans';
 
 /** A plan inside the chat: accept / decline, then Share My Date, a ride and directions. */
 export default function PlanCard({ plan, me, name, onChange }: { plan: Plan; me: string | null; name: string; onChange: () => void }) {
-  const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const mine = plan.proposer_id === me;
   async function respond(status: 'accepted' | 'declined' | 'cancelled') {
-    setBusy(true); setMsg('');
+    setMsg('');
     const { error } = await createClient().rpc('respond_plan', { target_plan: plan.id, new_status: status });
-    setBusy(false);
-    if (error) setMsg('That did not save. Try again.'); else onChange();
+    if (error) { setMsg('That did not save. Try again.'); return false; }
+    setTimeout(onChange, DONE_FOR_MS); // let the check show before the card updates
+    return true;
   }
   async function share() {
     if (await sendToFriend(shareText(plan, name), { copyFirst: true }) === 'copied') setMsg('Copied. Paste it into a text to a friend.');
@@ -31,8 +33,8 @@ export default function PlanCard({ plan, me, name, onChange }: { plan: Plan; me:
       <div className={`plan-status ${plan.status}`}>{label}</div>
       {plan.status === 'proposed' && !mine && (
         <div className="plan-actions">
-          <button className="btn small" disabled={busy} onClick={() => respond('accepted')}>Accept</button>
-          <button className="btn small ghost" disabled={busy} onClick={() => respond('declined')}>Can&apos;t make it</button>
+          <ActionButton className="btn small" onAction={() => respond('accepted')} done="Accepted">Accept</ActionButton>
+          <ActionButton className="btn small ghost" onAction={() => respond('declined')} done="Sent">Can&apos;t make it</ActionButton>
         </div>
       )}
       {plan.status === 'accepted' && (
@@ -43,7 +45,7 @@ export default function PlanCard({ plan, me, name, onChange }: { plan: Plan; me:
         </div>
       )}
       {(plan.status === 'accepted' || (plan.status === 'proposed' && mine)) && (
-        <button className="plan-cancel" disabled={busy} onClick={() => respond('cancelled')}>Cancel plan</button>
+        <ActionButton className="plan-cancel" onAction={() => respond('cancelled')}>Cancel plan</ActionButton>
       )}
       {msg && <div className="meta" role="status">{msg}</div>}
     </div>

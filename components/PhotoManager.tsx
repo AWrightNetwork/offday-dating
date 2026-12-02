@@ -20,6 +20,7 @@ async function cleanImage(file: File): Promise<Blob> {
 export default function PhotoManager({ uid, onCount }: { uid: string; onCount?: (n: number) => void }) {
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [msg, setMsg] = useState('');
+  const [confirming, setConfirming] = useState<string | null>(null);
   const urls = usePhotoUrls(photos.map((p) => p.storage_path));
   const load = () => createClient().from('photos').select('id, storage_path, position').order('position').then(({ data }) => setPhotos(data ?? []));
   useEffect(() => { load(); }, []);
@@ -54,7 +55,13 @@ export default function PhotoManager({ uid, onCount }: { uid: string; onCount?: 
         {photos.map((p, i) => (
           <div className="slot" key={p.id} style={{ borderStyle: 'solid', borderColor: 'transparent' }}>
             {urls[p.storage_path] && <img src={urls[p.storage_path]} alt={i === 0 ? 'Main photo' : `Photo ${i + 1}`} />}
-            <button className="x" aria-label={`Remove photo ${i + 1}`} onClick={() => remove(p)}><IconX /></button>
+            {confirming === p.id ? (
+              <div className="photo-confirm" role="group" aria-label={`Remove photo ${i + 1}?`}>
+                <b>Remove?</b>
+                <div><button className="btn small danger" onClick={() => { setConfirming(null); remove(p); }}>Remove</button>
+                  <button className="btn small ghost" onClick={() => setConfirming(null)}>Keep</button></div>
+              </div>
+            ) : <button className="x" aria-label={`Remove photo ${i + 1}`} onClick={() => setConfirming(p.id)}><IconX /></button>}
           </div>
         ))}
         {photos.length < 6 && (

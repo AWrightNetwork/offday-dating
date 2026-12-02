@@ -5,6 +5,7 @@ import type { Card } from '@/lib/format';
 import { cardOverlap, roleLine } from '@/lib/overlap';
 import { usePhotoUrls } from './usePhotoUrls';
 import { IconX } from './icons';
+import { prefersReducedMotion } from '@/lib/motion';
 
 const COMMIT = 0.3;          // share of the card width to drag before a swipe counts
 const TONES = ['#9fb0f5', '#f2b9a0', '#9fd1bb', '#e3d4f7', '#f5d98f'];
@@ -30,8 +31,9 @@ export default function SwipeDeck({ cards, onDecide, busy }: {
 
   function paint(dx: number, animate: boolean) {
     const n = el.current; if (!n) return;
-    n.style.transition = animate ? 'transform .28s cubic-bezier(.2,.8,.2,1)' : 'none';
-    n.style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)`;
+    const calm = prefersReducedMotion();
+    n.style.transition = animate ? (calm ? 'opacity .12s ease-out' : 'transform .28s cubic-bezier(.2,.8,.2,1)') : 'none';
+    n.style.transform = `translateX(${dx}px)${calm ? '' : ` rotate(${dx / 18}deg)`}`;
     const w = n.offsetWidth * 0.4;
     if (likeStamp.current) likeStamp.current.style.opacity = String(Math.max(0, Math.min(1, dx / w)));
     if (passStamp.current) passStamp.current.style.opacity = String(Math.max(0, Math.min(1, -dx / w)));
@@ -41,8 +43,11 @@ export default function SwipeDeck({ cards, onDecide, busy }: {
     if (!top || leaving || busy) return;
     setLeaving(true);
     if (navigator.vibrate) navigator.vibrate(8);
-    paint((like ? 1 : -1) * (window.innerWidth + 200), true);
+    const calm = prefersReducedMotion();
+    if (calm && el.current) { el.current.style.transition = 'opacity .12s ease-out'; el.current.style.opacity = '0'; }
+    else paint((like ? 1 : -1) * (window.innerWidth + 200), true);
     const ok = await onDecide(top, like);
+    if (el.current) el.current.style.opacity = '';
     if (!ok) paint(0, true);                // save failed: bring the card back
     setLeaving(false);
     requestAnimationFrame(() => paint(0, false));

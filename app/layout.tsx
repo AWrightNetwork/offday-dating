@@ -15,6 +15,8 @@ import './styles/crossroads.css';
 import './styles/schedule.css';
 import './styles/admin.css';
 import './styles/day.css';
+import './styles/motion.css';
+import { MOTION_BOOT } from '@/lib/motion';
 import type { Metadata, Viewport } from 'next';
 import Splash from '@/components/Splash';
 
@@ -37,6 +39,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         {/* Skip the splash on reloads within the same session, before first paint. */}
         <script dangerouslySetInnerHTML={{ __html: "try{if(sessionStorage.getItem('od-splash'))document.documentElement.classList.add('ns')}catch(e){}" }} />
+        {/* Off Day's own reduced-motion switch (Me), applied before first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: MOTION_BOOT }} />
       </head>
       <body><Splash />{children}</body>
     </html>
