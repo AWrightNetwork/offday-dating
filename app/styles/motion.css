@@ -61,3 +61,9 @@
 .sk-bub.w { width: 70%; height: 58px; }
 @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
 :root[data-motion='reduced'] .sk { animation: none; }
+
+/* Unread dots pop in once when they appear */
+:where(nav.tabs .unread, nav.tabs .count, .list .dot) { animation: dot-pop .4s cubic-bezier(.3,1.6,.5,1); }
+@keyframes dot-pop { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { :where(nav.tabs .unread, nav.tabs .count, .list .dot) { animation: none; } }
+:root[data-motion='reduced'] :where(nav.tabs .unread, nav.tabs .count, .list .dot) { animation: none; }

@@ -19,6 +19,10 @@ import { starters } from '@/lib/starters';
 import { type Plan, shareText } from '@/lib/plans';
 
 type Msg = { id: number; sender_id: string; body: string; created_at: string };
+// A message you sent that the server hasn't confirmed yet (or that failed). Shown at once, like iMessage.
+type Out = { key: string; body: string; state: 'sending' | 'failed'; at: string };
+const TYPING_SEND_EVERY = 2000;  // tell the other person at most every 2 s while you type
+const TYPING_SHOW_FOR = 3500;    // show their typing dots for 3.5 s after the last signal
 type Other = { other_id: string; first_name: string; photo_path: string | null; next_shared: string | null };
 const PAGE = 50;
 
@@ -38,6 +42,13 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [nudge, setNudge] = useState(false);
+  const [outbox, setOutbox] = useState<Out[]>([]);
+  const [sentId, setSentId] = useState<number | null>(null);      // your newest confirmed message shows "Sent"
+  const [fresh, setFresh] = useState<Set<number>>(new Set());      // replies that just arrived fade in
+  const [typing, setTyping] = useState(false);
+  const typingOff = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const lastTypingSent = useRef(0);
+  const chan = useRef<ReturnType<ReturnType<typeof createClient>['channel']> | null>(null);
   const [ended, setEnded] = useState<{ first_name: string; other_id: string; ended_at: string } | null>(null);
   const loadPlans = useCallback(() => {
     createClient().from('plans').select('*, city:cities(name, region, country)').eq('match_id', id).order('created_at')
@@ -68,10 +79,18 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `match_id=eq.${id}` }, (p) => {
         const m = p.new as Msg;
         setMsgs((list) => (list.some((x) => x.id === m.id) ? list : [...list, m]));
+        setFresh((f) => new Set(f).add(m.id));
+        setTyping(false);
         sb.rpc('mark_match_read', { target_match: id });
       })
+      // Typing signal: an empty broadcast, never stored. Your own signals don't echo back to you.
+      .on('broadcast', { event: 'typing' }, () => {
+        setTyping(true); clearTimeout(typingOff.current);
+        typingOff.current = setTimeout(() => setTyping(false), TYPING_SHOW_FOR);
+      })
       .subscribe();
-    return () => { sb.removeChannel(ch); };
+    chan.current = ch;
+    return () => { chan.current = null; clearTimeout(typingOff.current); sb.removeChannel(ch); };
   }, [id, loadPlans]);
 
   // Dates the two of you share (for planning), from the same card Discover uses.
@@ -82,7 +101,15 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
     });
   }, [other]);
 
-  useEffect(() => { bottom.current?.scrollIntoView({ block: 'end' }); }, [msgs.length, plans.length]);
+  // Open at the newest message, and follow new ones. `other` is in the list because the chat isn't on screen until it loads.
+  useEffect(() => { bottom.current?.scrollIntoView({ block: 'end' }); }, [other, msgs.length, plans.length, outbox.length, typing]);
+
+  function signalTyping() {
+    const now = Date.now();
+    if (now - lastTypingSent.current < TYPING_SEND_EVERY) return;
+    lastTypingSent.current = now;
+    chan.current?.send({ type: 'broadcast', event: 'typing', payload: {} });
+  }
 
   const loadEarlier = useCallback(async () => {
     if (!msgs.length) return;
@@ -97,9 +124,22 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
     const body = draft.trim(); if (!body) return;
     if (!confirmed && hurtful(body)) { setNudge(true); return; }
     setNudge(false); setDraft(''); setErr('');
-    const { data, error } = await createClient().from('messages').insert({ match_id: id, body }).select('id, sender_id, body, created_at').single();
-    if (error) { setDraft(body); return setErr(limitMessage(error) ?? 'Message not sent. This chat is closed or paused right now.'); }
+    deliver({ key: `o${Date.now()}`, body, state: 'sending', at: new Date().toISOString() });
+  }
+
+  // Show the message at once, then confirm it. On failure it stays, marked "Not sent", with Retry.
+  async function deliver(o: Out) {
+    setOutbox((list) => [...list.filter((x) => x.key !== o.key), { ...o, state: 'sending' }]);
+    const { data, error } = await createClient().from('messages').insert({ match_id: id, body: o.body }).select('id, sender_id, body, created_at').single();
+    if (error) {
+      setOutbox((list) => list.map((x) => (x.key === o.key ? { ...x, state: 'failed' } : x)));
+      setErr(limitMessage(error) ?? '');
+      return;
+    }
+    setErr('');
+    setOutbox((list) => list.filter((x) => x.key !== o.key));
     setMsgs((list) => (list.some((x) => x.id === data.id) ? list : [...list, data as Msg]));
+    setSentId((data as Msg).id);
   }
 
   const today = new Date().toISOString().slice(0, 10);
@@ -124,7 +164,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
         {more && <button className="btn small ghost" style={{ alignSelf: 'center' }} onClick={loadEarlier}>Load earlier messages</button>}
         {msgs.map((m) => <div key={'m' + m.id} className={`b${m.sender_id === me ? ' me' : ''}`}>{m.body}</div>)}
         <div className="b sys">{ended.first_name} ended this chat. It stays here for 30 days in case you need to report something.</div>
-        <div ref={bottom} />
+        <div ref={bottom} style={{ scrollMarginBottom: 190 }} />
       </div>
       <div className="composer-wrap ended-bar">
         <button className="btn" onClick={() => setMenuOpen(true)}>Report {ended.first_name}</button>
@@ -154,7 +194,8 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
           const scam = m.sender_id !== me ? scamSignal(m.body, i) : null;
           return { at: m.created_at, el: (
             <div key={'m' + m.id} className="bwrap">
-              <div className={`b${m.sender_id === me ? ' me' : ''}`}>{m.body}</div>
+              <div className={`b${m.sender_id === me ? ' me' : ''}${fresh.has(m.id) ? ' arrive' : ''}`}>{m.body}</div>
+              {m.id === sentId && outbox.length === 0 && <div className="b-status">Sent</div>}
               {scam && (
                 <div className="scam-note" role="note">
                   <b>Be careful.</b> {SCAM_COPY[scam]} <button type="button" onClick={() => setReportOpen(true)}>Report {other.first_name}</button>
@@ -165,6 +206,18 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
         }),
           ...plans.map((pl) => ({ at: pl.created_at, el: <PlanCard key={'p' + pl.id} plan={pl} me={me} name={other.first_name} onChange={loadPlans} /> }))]
           .sort((a, b) => a.at.localeCompare(b.at)).map((x) => x.el)}
+        {outbox.map((o) => (
+          <div key={o.key} className="bwrap">
+            <div className={`b me${o.state === 'failed' ? ' failed' : ' pending'}`}>{o.body}</div>
+            {o.state === 'sending' ? <div className="b-status" role="status">Sending…</div> : (
+              <div className="b-status failed" role="alert">
+                Not sent. <button type="button" onClick={() => deliver(o)}>Retry</button>
+                <button type="button" onClick={() => setOutbox((l) => l.filter((x) => x.key !== o.key))}>Delete</button>
+              </div>
+            )}
+          </div>
+        ))}
+        {typing && <div className="b typing" role="status" aria-label={`${other.first_name} is typing`}><span /><span /><span /></div>}
         {msgs.length === 0 && plans.length === 0 && (
           <div className="starters" aria-label="Conversation starters">
             <small>Not sure what to say? Tap one to edit it.</small>
@@ -172,7 +225,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
           </div>
         )}
         {err && <div className="note warn" role="alert">{err}</div>}
-        <div ref={bottom} />
+        <div ref={bottom} style={{ scrollMarginBottom: 190 }} />
       </div>
       <div className="composer-wrap">
         <div className="chatbar">
@@ -187,7 +240,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
       )}
       <form className="composer" onSubmit={send}>
         <label className="sr" htmlFor="msg">Message {other.first_name}</label>
-        <input id="msg" autoComplete="off" maxLength={2000} placeholder={`Message ${other.first_name}`} value={draft} onChange={(e) => { setDraft(e.target.value); setNudge(false); }} />
+        <input id="msg" autoComplete="off" maxLength={2000} placeholder={`Message ${other.first_name}`} value={draft} onChange={(e) => { setDraft(e.target.value); setNudge(false); if (e.target.value) signalTyping(); }} />
         <button aria-label="Send"><IconSend /></button>
       </form>
       </div>
