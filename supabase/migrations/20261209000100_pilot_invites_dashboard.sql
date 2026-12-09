@@ -140,6 +140,14 @@ end $$;
 revoke all on function public.admin_pilot_settings() from public, anon;
 grant execute on function public.admin_pilot_settings() to authenticated;
 
+-- The old hand-typed code maker could make multi-use codes. Retired: every code is now individual and counted.
+create or replace function public.admin_create_invite(invite_code text, uses smallint default 1, note text default null)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'admins only'; end if;
+  raise exception 'retired: make codes in Admin -> Pilot invitations';
+end $$;
+
 -- Redeeming: refuses revoked codes, and pilot codes while invitations are paused. No longer approves anyone:
 -- the member is marked a founding member and waits for an admin, like everyone else.
 create or replace function public.redeem_invite(invite_code text)
@@ -210,10 +218,13 @@ revoke all on function public.any_test(uuid, uuid) from public, anon, authentica
 -- Totals since the pilot start date (activity) or right now (members), each split {"pilot": n, "test": n}.
 -- Definitions:
 --   registrations          sign-ups since the start; no_profile = signed up but no profile yet
---   approved               members approved now
+--   approved, pending      members approved now / waiting for approval now
 --   completed_profiles     at least one photo, a department and a home base
 --   with_upcoming_routes   at least one stop today or later
---   route_overlaps         pairs who can see each other and share a city and date, today or later
+--   route_overlaps         pairs of current members (approved or pending) with a stop in the same city on the same
+--                          date, today or later, whether or not they can see each other
+--   discoverable_overlaps  of those, pairs who can actually see each other now: both approved, compatible
+--                          Dating/Friends settings, no block, snooze, hold or tour/company hiding
 --   likes, matches         created since the start
 --   conversations          of those matches, both people have sent at least one message
 --   plans_proposed         plans created since the start; plans_accepted = of those, accepted
@@ -238,10 +249,12 @@ begin
   ),
   routed as (select l.is_test test from live l where exists (select 1 from public.stops s where s.user_id = l.id and s.stop_date >= current_date)),
   crossings as (
-    select public.any_test(x, y) test from (
+    select public.any_test(x, y) test, public.can_discover(x, y) visible from (
       select distinct a.user_id x, b.user_id y from public.stops a
       join public.stops b on b.city_id = a.city_id and b.stop_date = a.stop_date and b.user_id > a.user_id
-      where a.stop_date >= current_date and public.can_discover(a.user_id, b.user_id)) o
+      join public.profiles pa on pa.id = a.user_id and pa.removed_at is null and pa.status in ('approved', 'pending')
+      join public.profiles pb on pb.id = b.user_id and pb.removed_at is null and pb.status in ('approved', 'pending')
+      where a.stop_date >= current_date) o
   ),
   lk as (select public.any_test(liker_id, likee_id) test from public.likes where created_at >= since),
   m as (select mm.*, public.any_test(mm.user_a, mm.user_b) test from public.matches mm where mm.created_at >= since),
@@ -265,9 +278,11 @@ begin
     'registrations', (select jsonb_build_object('pilot', count(*) filter (where not test), 'test', count(*) filter (where test)) from regs),
     'no_profile', (select count(*) from regs where no_profile),
     'approved', (select jsonb_build_object('pilot', count(*) filter (where not is_test), 'test', count(*) filter (where is_test)) from live where status = 'approved'),
+    'pending', (select jsonb_build_object('pilot', count(*) filter (where not is_test), 'test', count(*) filter (where is_test)) from live where status = 'pending'),
     'completed_profiles', (select jsonb_build_object('pilot', count(*) filter (where not test), 'test', count(*) filter (where test)) from complete),
     'with_upcoming_routes', (select jsonb_build_object('pilot', count(*) filter (where not test), 'test', count(*) filter (where test)) from routed),
     'route_overlaps', (select jsonb_build_object('pilot', count(*) filter (where not test), 'test', count(*) filter (where test)) from crossings),
+    'discoverable_overlaps', (select jsonb_build_object('pilot', count(*) filter (where not test), 'test', count(*) filter (where test)) from crossings where visible),
     'likes', (select jsonb_build_object('pilot', count(*) filter (where not test), 'test', count(*) filter (where test)) from lk),
     'matches', (select jsonb_build_object('pilot', count(*) filter (where not test), 'test', count(*) filter (where test)) from m),
     'conversations', (select jsonb_build_object('pilot', count(*) filter (where not test), 'test', count(*) filter (where test)) from convo),

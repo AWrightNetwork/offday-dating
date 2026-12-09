@@ -1110,6 +1110,9 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
     const left = (await db.query("select count(*)::int n from pg_class where relname in ('meet_checkins', 'banned_emails')")).rows[0].n;
     assert.equal(left, 0, 'tables removed');
     assert.equal((await db.query("select count(*)::int n from pg_trigger where tgname = 'profiles_refuse_banned'")).rows[0].n, 0);
+    assert.equal((await db.query("select count(*)::int n from information_schema.columns where table_name = 'notifications' and column_name = 'about_plan'")).rows[0].n, 0, 'check-in column removed');
+    assert.equal((await db.query("select count(*)::int n from pg_proc where proname = 'admin_remove_member' and pronargs = 2")).rows[0].n, 1, 'removal restored to the live version');
+    assert.equal((await db.query("select count(*)::int n from public.notifications where kind = 'checkin'")).rows[0].n, 0, 'check-in notifications removed (data collected since release is lost)');
   } finally { await db.exec('rollback'); }
   assert.equal((await db.query("select count(*)::int n from pg_class where relname = 'meet_checkins'")).rows[0].n, 1, 'undone after the test');
 });
@@ -1131,6 +1134,9 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
     const row = (await db.query('select max_uses, pilot, note, round(extract(epoch from expires_at - created_at) / 86400) d from public.invites where code = $1', [c])).rows[0];
     assert.equal(row.max_uses, 1); assert.equal(row.pilot, true); assert.equal(row.note, 'Nia (Nashville crew)'); assert.equal(Number(row.d), 14);
     assert.ok((await db.query("select 1 from public.admin_audit where action = 'create_invite' and note = $1", ['Pilot invite ' + c])).rows.length, 'logged');
+  });
+  await test('The old hand-typed code maker is retired, so no multi-use code can be made', async () => {
+    await fails(as(U.admin, "select public.admin_create_invite('SHARED100', 100::smallint)"), /retired/);
   });
   await test('Redeeming a code no longer approves: the member stays pending, marked founding, with the code recorded', async () => {
     const c = await make('Ned');
@@ -1172,7 +1178,7 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
   });
   await test('Dashboard: admins only; every measure split into pilot and test; anything involving a test account counts as test', async () => {
     const d0 = (await as(U.admin, 'select public.admin_pilot_dashboard() d'))[0].d;
-    for (const k of ['registrations', 'approved', 'completed_profiles', 'with_upcoming_routes', 'route_overlaps', 'likes', 'matches',
+    for (const k of ['registrations', 'approved', 'pending', 'completed_profiles', 'with_upcoming_routes', 'route_overlaps', 'discoverable_overlaps', 'likes', 'matches',
       'conversations', 'plans_proposed', 'plans_accepted', 'meetings_confirmed', 'meetings_one_yes', 'reports', 'blocks']) {
       assert.ok(d0[k] && 'pilot' in d0[k] && 'test' in d0[k], k);
     }
@@ -1184,7 +1190,16 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
     const d1 = (await as(U.admin, 'select public.admin_pilot_dashboard() d'))[0].d;
     assert.equal(d1.matches.test - d0.matches.test, 1); assert.equal(d1.matches.pilot, d0.matches.pilot);
     assert.equal(d1.likes.test - d0.likes.test, 2); assert.equal(d1.likes.pilot, d0.likes.pilot);
-    assert.equal(d1.route_overlaps.test - d0.route_overlaps.test, 1);
+    assert.equal(d1.discoverable_overlaps.test - d0.discoverable_overlaps.test, 1);
+    assert.ok(d1.route_overlaps.test >= d1.discoverable_overlaps.test, 'raw overlaps include the discoverable ones');
+    // A pending member on the same date is a route overlap but not a discoverable one.
+    const N4 = '00000000-0000-4000-8000-0000000009a4';
+    await db.query('insert into auth.users (id) values ($1)', [N4]); await mk(N4, 'Nova');
+    await as(N4, 'insert into public.stops (user_id, stop_date, city_id) values ($1, $2, $3)', [N4, day(20), CHI]);
+    const d2 = (await as(U.admin, 'select public.admin_pilot_dashboard() d'))[0].d;
+    assert.ok(d2.route_overlaps.pilot + d2.route_overlaps.test > d1.route_overlaps.pilot + d1.route_overlaps.test, 'pending overlap counted as a route overlap');
+    assert.equal(d2.discoverable_overlaps.pilot + d2.discoverable_overlaps.test, d1.discoverable_overlaps.pilot + d1.discoverable_overlaps.test, 'but not as discoverable');
+    assert.equal(d2.pending.pilot - d1.pending.pilot, 1);
     assert.equal(d1.approved.test - d0.approved.test, 1); assert.equal(d1.approved.pilot - d0.approved.pilot, 1);
   });
 }
@@ -1192,11 +1207,15 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
 await test('Rollback script for the Dec 9 pilot invites update runs cleanly (tried inside a transaction, then undone)', async () => {
   const sql = readFileSync(new URL('../../supabase/rollback/20261209_pilot_invites_rollback.sql', import.meta.url), 'utf8')
     .replace(/^begin;$/m, '').replace(/^commit;$/m, '');
+  const before = (await db.query('select (select count(*) from public.invites)::int i, (select count(*) from public.invite_redemptions)::int r')).rows[0];
   await db.exec('begin');
   try {
     await db.exec(sql);
     assert.equal((await db.query("select count(*)::int n from pg_class where relname = 'pilot_settings'")).rows[0].n, 0);
     assert.equal((await db.query("select count(*)::int n from information_schema.columns where table_name = 'profiles' and column_name = 'is_test'")).rows[0].n, 0);
+    const after = (await db.query('select (select count(*) from public.invites)::int i, (select count(*) from public.invite_redemptions)::int r')).rows[0];
+    assert.deepEqual(after, before, 'every code and redemption kept');
+    assert.equal((await db.query("select count(*)::int n from public.invites where uses = 0 and (expires_at is null or expires_at > now())")).rows[0].n, 0, 'no unused code left that could approve someone');
   } finally { await db.exec('rollback'); }
   assert.equal((await db.query("select count(*)::int n from pg_class where relname = 'pilot_settings'")).rows[0].n, 1, 'undone after the test');
 });

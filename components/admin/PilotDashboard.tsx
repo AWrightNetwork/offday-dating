@@ -17,7 +17,7 @@ export default function PilotDashboard() {
   }, []);
   if (err) return <p className="meta">{err}</p>;
   if (!d) return null;
-  const overlaps = counts(d, 'route_overlaps').pilot;
+  const overlaps = counts(d, 'discoverable_overlaps').pilot;
   const met = counts(d, 'meetings_confirmed').pilot;
   let group = '';
   return (
@@ -44,8 +44,8 @@ export default function PilotDashboard() {
           </tbody>
         </table>
       </div>
-      <p className="pilot-rate">{share(met, overlaps) === null ? 'No pilot route overlaps yet.'
-        : <>Confirmed meetings per route overlap (pilot): <b>{share(met, overlaps)}</b></>}</p>
+      <p className="pilot-rate">{share(met, overlaps) === null ? 'No discoverable overlaps yet.'
+        : <>Confirmed meetings per discoverable overlap (pilot): <b>{share(met, overlaps)}</b></>}</p>
     </>
   );
 }

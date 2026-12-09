@@ -37,6 +37,15 @@ end; $$;
 revoke all on function public.redeem_invite(text) from public, anon;
 grant execute on function public.redeem_invite(text) to authenticated;
 
+-- The old code maker, exactly as live today.
+create or replace function public.admin_create_invite(invite_code text, uses smallint default 1, note text default null)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'admins only'; end if;
+  insert into public.invites (code, max_uses, note, created_by) values (lower(btrim(invite_code)), uses, note, auth.uid());
+  perform public.audit('create_invite', null, null, coalesce(note, 'single-use code'));
+end; $$;
+
 -- Unused pilot codes would become ordinary codes again (and approve on use), so expire them first.
 update public.invites set expires_at = now() where pilot and uses = 0;
 

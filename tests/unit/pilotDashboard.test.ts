@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { ROWS, counts, share, type Dashboard } from '../../lib/pilotDashboard.ts';
 
 const keys = ROWS.map((r) => r.key);
-for (const k of ['registrations', 'approved', 'completed_profiles', 'with_upcoming_routes', 'route_overlaps', 'likes', 'matches',
+for (const k of ['registrations', 'approved', 'completed_profiles', 'pending', 'with_upcoming_routes', 'route_overlaps', 'discoverable_overlaps', 'likes', 'matches',
   'conversations', 'plans_proposed', 'plans_accepted', 'meetings_confirmed', 'reports', 'blocks']) {
   assert.ok(keys.includes(k as keyof Dashboard), `dashboard shows ${k}`);
 }
