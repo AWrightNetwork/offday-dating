@@ -25,7 +25,7 @@ export default function Pending() {
       {msg && <div className="note warn" role="alert">{msg}</div>}
       {accepted ? (
         <div className="note" role="status">
-          <b>Code accepted.</b> You&apos;re on the founding list. Every new member is approved by hand, usually within a day.
+          <b>Code accepted.</b> You&apos;re on the founding list. Every new member is approved by hand.
           While you wait, finish your profile and add your upcoming cities and dates: that&apos;s how Off Day finds people on your route.
           <p style={{ marginTop: 10 }}><button className="btn small" onClick={() => { router.push('/onboarding'); }}>Finish my profile</button></p>
         </div>
