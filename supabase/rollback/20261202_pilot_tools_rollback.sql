@@ -45,6 +45,12 @@ end $$;
 drop function if exists public.queue_meet_checkins(boolean, timestamptz);
 drop function if exists public.queue_meet_checkins(boolean);
 drop function if exists public.answer_meet_checkin(uuid, boolean);
+-- Opening a chat goes back to marking everything in it read (as in 20261130000100_core_schema.sql).
+create or replace function public.mark_match_read(target_match uuid)
+returns void language sql security definer set search_path = public as $$
+  update public.notifications set read_at = now()
+  where user_id = auth.uid() and match_id = target_match and read_at is null;
+$$;
 drop function if exists public.admin_pilot_stats(int);
 delete from public.notifications where kind = 'checkin';
 drop index if exists public.notifications_checkin_once;

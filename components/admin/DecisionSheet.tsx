@@ -18,6 +18,12 @@ const BLOCK_REASONS: [string, string][] = [
   ['underage', 'Under 18'], ['ban_evasion', 'Came back after a removal'],
 ];
 
+const REMOVE_OUTCOME: Record<string, string> = {
+  removed_email_blocked: 'Removed and logged. Their email is blocked from rejoining.',
+  removed_key_missing: 'Removed and logged. Their email was NOT blocked: the ban key is missing (see Setup).',
+  removed_no_email: 'Removed and logged. There was no email on the account to block.',
+};
+
 /** Collects the reason for a decision (it goes in the log) and carries it out. */
 export default function DecisionSheet({ decision, onClose, onDone }: {
   decision: Decision | null; onClose: () => void; onDone: (message: string) => void;
@@ -35,10 +41,15 @@ export default function DecisionSheet({ decision, onClose, onDone }: {
     if (d.kind === 'dismiss' || d.kind === 'actioned') ({ error } = await sb.rpc('admin_resolve_report', { report: d.report!.id, new_status: d.kind === 'dismiss' ? 'dismissed' : 'actioned', note: why }));
     if (d.kind === 'suspend') ({ error } = await sb.rpc('admin_set_member', { target: d.memberId, new_status: 'suspended', new_verification: null, note: why }));
     if (d.kind === 'hold' || d.kind === 'lift') ({ error } = await sb.rpc('admin_hold', { target: d.memberId, put_on: d.kind === 'hold', note: why }));
-    if (d.kind === 'remove') ({ error } = await sb.rpc('admin_remove_member', { target: d.memberId, note: why, block_email: block, block_reason: block ? blockWhy : null }));
+    let outcome: unknown = null;
+    if (d.kind === 'remove') {
+      // Block arguments are sent only when the box is ticked, so a plain removal matches every version of the function.
+      const args = block ? { target: d.memberId, note: why, block_email: true, block_reason: blockWhy } : { target: d.memberId, note: why };
+      ({ data: outcome, error } = await sb.rpc('admin_remove_member', args));
+    }
     setBusy(false);
     if (error) { onDone(error.message === 'add a short reason' ? 'Add a short reason (it goes in the log).' : error.message); return; }
-    setNote(''); onDone(`${DECIDE[d.kind].button}: done and logged.`); onClose();
+    setNote(''); onDone(REMOVE_OUTCOME[String(outcome)] ?? `${DECIDE[d.kind].button}: done and logged.`); onClose();
   }
   return (
     <Sheet open={!!decision} onClose={onClose} title={decision ? DECIDE[decision.kind].title : ''}>

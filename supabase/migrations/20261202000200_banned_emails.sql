@@ -64,7 +64,7 @@ revoke all on function public.ban_key_current() from public, anon, authenticated
 
 create or replace function public.normalize_email(email text)
 returns text language plpgsql immutable set search_path = public as $$
-declare e text := lower(btrim(coalesce(email, ''))); local text; domain text;
+declare e text := lower(regexp_replace(coalesce(email, ''), '^\s+|\s+$', '', 'g')); local text; domain text;
 begin
   if e !~ '^[^@\s]+@[^@\s]+$' then return null; end if;
   local := split_part(e, '@', 1); domain := split_part(e, '@', 2);
@@ -107,25 +107,29 @@ returns boolean language sql stable security definer set search_path = public as
 $$;
 revoke all on function public.is_email_banned(text) from public, anon, authenticated;
 
--- Returns true when the email was blocked. A missing key is an error, so a block is never silently skipped.
+-- Returns 'blocked', 'no_email' or 'key_missing'. Never raises for a missing key, so removing a dangerous
+-- member can never be stopped by a Vault problem; the caller logs and reports the outcome instead.
 create or replace function public.ban_member_email(target uuid, why text)
-returns boolean language plpgsql security definer set search_path = public as $$
+returns text language plpgsql security definer set search_path = public as $$
 declare v int := public.ban_key_current(); fp text; addr text;
 begin
-  if v is null then raise exception 'ban key missing: create the offday_ban_key secret in Vault'; end if;
+  if v is null or public.ban_key(v) is null then return 'key_missing'; end if;
   select u.email into addr from auth.users u where u.id = target;
   fp := public.email_fingerprint(addr, v);
-  if fp is null then return false; end if;
+  if fp is null then return 'no_email'; end if;
   insert into public.banned_emails (key_version, fingerprint, reason) values (v, fp, why) on conflict do nothing;
-  return true;
+  return 'blocked';
 end $$;
 revoke all on function public.ban_member_email(uuid, text) from public, anon, authenticated;
 
 -- Removing a member: unchanged, plus an optional email block that needs a reason category.
+-- Returns 'removed', 'removed_email_blocked', 'removed_no_email' or 'removed_key_missing'. The removal always
+-- happens; a failed block is logged and shown to the admin, never a reason to keep the member.
 drop function if exists public.admin_remove_member(uuid, text);
 create or replace function public.admin_remove_member(target uuid, note text, block_email boolean default false,
                                                       block_reason text default null)
-returns void language plpgsql security definer set search_path = public as $$
+returns text language plpgsql security definer set search_path = public as $$
+declare outcome text;
 begin
   if not public.is_admin() then raise exception 'admins only'; end if;
   if char_length(btrim(coalesce(note, ''))) < 5 then raise exception 'add a short reason'; end if;
@@ -138,13 +142,16 @@ begin
   if not found then raise exception 'no such member'; end if;
   update public.matches set ended_at = now() where (user_a = target or user_b = target) and ended_at is null;
   perform public.audit('remove', target, null, note);
-  if block_email then
-    if public.ban_member_email(target, block_reason) then
-      perform public.audit('email_blocked', target, null, 'Email blocked from rejoining: ' || block_reason);
-    else
-      perform public.audit('email_not_blocked', target, null, 'No email on the account to block');
-    end if;
+  if not block_email then return 'removed'; end if;
+  outcome := public.ban_member_email(target, block_reason);
+  if outcome = 'blocked' then
+    perform public.audit('email_blocked', target, null, 'Email blocked from rejoining: ' || block_reason);
+    return 'removed_email_blocked';
   end if;
+  perform public.audit('email_not_blocked', target, null,
+    case outcome when 'key_missing' then 'Email NOT blocked: the ban key is missing from Vault'
+                 else 'No email on the account to block' end);
+  return 'removed_' || outcome;
 end; $$;
 revoke all on function public.admin_remove_member(uuid, text, boolean, text) from public, anon;
 grant execute on function public.admin_remove_member(uuid, text, boolean, text) to authenticated;

@@ -32,6 +32,13 @@ alter table public.notifications add column if not exists about_plan uuid refere
 -- At most one check-in per person per plan, whatever runs when.
 create unique index if not exists notifications_checkin_once on public.notifications (user_id, about_plan) where kind = 'checkin';
 
+-- Opening a chat marks its messages read but leaves check-in questions until they're answered.
+create or replace function public.mark_match_read(target_match uuid)
+returns void language sql security definer set search_path = public as $$
+  update public.notifications set read_at = now()
+  where user_id = auth.uid() and match_id = target_match and read_at is null and kind <> 'checkin';
+$$;
+
 -- Answer (or change an answer) for an accepted plan you were part of, from its day until 14 days after.
 create or replace function public.answer_meet_checkin(target_plan uuid, did_meet boolean)
 returns void language plpgsql security definer set search_path = public as $$
@@ -41,6 +48,9 @@ begin
     into p from public.plans pl join public.matches m on m.id = pl.match_id join public.cities c on c.id = pl.city_id
     where pl.id = target_plan;
   if p.id is null or auth.uid() is null or auth.uid() not in (p.user_a, p.user_b) then raise exception 'not allowed'; end if;
+  -- Suspended or removed members can't answer. A block or unmatch afterwards doesn't undo a meeting that happened,
+  -- so those answers still count (no new questions are sent to a blocked or ended pair).
+  if not exists (select 1 from public.profiles where id = auth.uid() and status = 'approved') then raise exception 'not allowed'; end if;
   if p.status <> 'accepted' then raise exception 'only accepted plans'; end if;
   today := (now() at time zone p.timezone)::date;
   if p.plan_date > today then raise exception 'not yet'; end if;
@@ -72,8 +82,9 @@ begin
   cross join lateral (values (m.user_a), (m.user_b)) as u(uid)
   join public.profiles pr on pr.id = u.uid
   where pl.status = 'accepted'
-    and pl.plan_date = (at at time zone c.timezone)::date - 1
-    and (force or extract(hour from at at time zone c.timezone) >= 10)
+    -- Yesterday's plans from 10am local; plans from 2 or 3 days ago are caught up if earlier runs were missed.
+    and pl.plan_date between (at at time zone c.timezone)::date - 3 and (at at time zone c.timezone)::date - 1
+    and (force or pl.plan_date < (at at time zone c.timezone)::date - 1 or extract(hour from at at time zone c.timezone) >= 10)
     and m.ended_at is null
     and not public.is_blocked_between(m.user_a, m.user_b)
     and pr.status = 'approved' and pr.safety_hold_at is null
