@@ -7,6 +7,8 @@ const ACTION: Record<string, string> = {
   report_actioned: 'Report actioned', report_dismissed: 'Report dismissed', report_open: 'Report reopened', create_invite: 'Invite created',
   verification_verified: 'Marked verified', verification_unverified: 'Verification removed',
   email_blocked: 'Email blocked from rejoining', email_not_blocked: 'No email to block', email_unblocked: 'Email unblocked',
+  revoke_invite: 'Invite revoked', invites_paused: 'Invitations paused', invites_resumed: 'Invitations resumed',
+  invite_allowance: 'Invite allowance changed', mark_test: 'Marked as test account', unmark_test: 'No longer a test account',
 };
 
 /** The append-only record of every admin and automatic decision. */

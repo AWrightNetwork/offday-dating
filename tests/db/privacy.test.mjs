@@ -17,7 +17,7 @@ async function test(name, fn) {
 await db.exec(`
   create role anon nologin; create role authenticated nologin; create role service_role nologin;
   create schema auth;
-  create table auth.users (id uuid primary key, email text);
+  create table auth.users (id uuid primary key, email text, created_at timestamptz not null default now());
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth to anon, authenticated;
@@ -404,6 +404,7 @@ await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000900_saf
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261201001100_one_visibility_rule.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261202000100_meet_checkins.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261202000200_banned_emails.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261209000100_pilot_invites_dashboard.sql', import.meta.url), 'utf8'));
 const P = '00000000-0000-4000-8000-00000000c0f1', Q = '00000000-0000-4000-8000-00000000c0f2',
       R = '00000000-0000-4000-8000-00000000c0f3', S = '00000000-0000-4000-8000-00000000c0f4';
 await db.query('insert into auth.users (id) values ($1), ($2), ($3), ($4)', [P, Q, R, S]);
@@ -852,7 +853,7 @@ const OWN = {
   plans: `exists (select 1 from public.matches m where m.id = match_id and $1 in (m.user_a, m.user_b) and m.ended_at is null
           and not exists (select 1 from public.blocks b where (b.blocker_id, b.blocked_id) in ((m.user_a, m.user_b), (m.user_b, m.user_a))))`,
 };
-const CLOSED = ['invites', 'invite_redemptions', 'blocked_terms', 'admin_audit', 'banned_emails']; // nobody but the server
+const CLOSED = ['invites', 'invite_redemptions', 'blocked_terms', 'admin_audit', 'banned_emails', 'pilot_settings']; // nobody but the server
 const tables = (await db.query("select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and relkind = 'r' order by 1")).rows.map((r) => r.relname);
 const members = (await db.query('select p.id from public.profiles p where not exists (select 1 from public.admins a where a.user_id = p.id)')).rows.map((r) => r.id);
 // Give every member something in each personal table, so the sweep has other people's rows to try.
@@ -886,7 +887,7 @@ await test('Attacker sweep: members cannot change or delete anyone else\'s rows,
   const set = { blocks: 'created_at = now()', likes: 'created_at = now()', match_mutes: 'created_at = now()', notifications: 'read_at = now()',
     passes: 'created_at = now()', photos: 'position = 5', profiles: "first_name = 'X'", push_subscriptions: "p256dh = 'x'", reports: "status = 'open'",
     stops: "day_type = 'off'", matches: 'ended_at = now()', messages: "body = 'x'", plans: "status = 'cancelled'",
-    admins: 'user_id = user_id', invites: "note = 'x'", invite_redemptions: 'user_id = user_id', blocked_terms: "kind = 'slur'", admin_audit: "note = 'x'", meet_checkins: 'met = true', banned_emails: "reason = 'x'" };
+    admins: 'user_id = user_id', invites: "note = 'x'", invite_redemptions: 'user_id = user_id', blocked_terms: "kind = 'slur'", admin_audit: "note = 'x'", meet_checkins: 'met = true', banned_emails: "reason = 'x'", pilot_settings: 'invites_paused = true' };
   const notMine = (t) => (t in OWN && OWN[t] !== 'false' ? `not (${OWN[t]})` : 'true');
   let tried = 0;
   for (const m of members.slice(0, 5)) {
@@ -1076,7 +1077,7 @@ await test('Day notes: private to their owner and limited to 500 characters', as
 await test('Attacker sweep: only the listed functions are callable, and none by signed-out visitors', async () => {
   const MEMBER = ['admin_create_invite', 'admin_member_queue', 'admin_resolve_report', 'admin_set_member', 'block_member', 'can_send_in',
     'can_view_photo_owner', 'crossroads', 'discover_feed', 'ended_matches', 'get_profile_card', 'guess_cities', 'is_admin', 'like_member',
-    'mark_crossroads_read', 'mark_match_read', 'my_blocks', 'my_matches', 'my_route_count', 'admin_hold', 'admin_remove_member', 'admin_report_queue', 'admin_audit_log', 'admin_pilot_stats', 'admin_unblock_email', 'admin_banned_summary', 'answer_meet_checkin', 'pass_member', 'propose_plan', 'redeem_invite', 'register_push', 'respond_plan',
+    'mark_crossroads_read', 'mark_match_read', 'my_blocks', 'my_matches', 'my_route_count', 'admin_hold', 'admin_remove_member', 'admin_report_queue', 'admin_audit_log', 'admin_pilot_stats', 'admin_unblock_email', 'admin_banned_summary', 'admin_create_pilot_invite', 'admin_revoke_invite', 'admin_set_invites_paused', 'admin_set_invite_allowance', 'admin_pilot_invites', 'admin_pilot_settings', 'admin_set_test_account', 'admin_pilot_members', 'admin_pilot_dashboard', 'answer_meet_checkin', 'pass_member', 'propose_plan', 'redeem_invite', 'register_push', 'respond_plan',
     'search_cities', 'unblock_member', 'unmatch'];
   const callable = async (role) => (await db.query(`select distinct p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prorettype <> 'trigger'::regtype and has_function_privilege($1, p.oid, 'execute') order by 1`, [role])).rows.map((r) => r.proname);
@@ -1090,6 +1091,14 @@ await test('Attacker sweep: admin functions refuse non-admins', async () => {
   await fails(as(m, "select public.admin_resolve_report(gen_random_uuid(), 'dismissed', 'x')"), /admins only/);
   await fails(as(m, "select public.admin_set_member($1, 'approved')", [members[1]]), /admins only/);
   await fails(as(m, "select public.admin_create_invite('ATTACK1')"), /admins only/);
+  await fails(as(m, "select public.admin_create_pilot_invite('Me')"), /admins only/);
+  await fails(as(m, "select public.admin_set_invites_paused(true)"), /admins only/);
+  await fails(as(m, "select public.admin_set_invite_allowance(1000)"), /admins only/);
+  await fails(as(m, "select public.admin_set_test_account($1, true)", [m]), /admins only/);
+  await fails(as(m, "select public.admin_pilot_dashboard()"), /admins only/);
+  await fails(as(m, "select public.admin_pilot_settings()"), /admins only/);
+  assert.equal((await as(m, 'select * from public.admin_pilot_invites()')).length, 0, 'invite list is empty for non-admins');
+  assert.equal((await as(m, 'select * from public.admin_pilot_members()')).length, 0, 'member list is empty for non-admins');
 });
 
 await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside a transaction, then undone)', async () => {
@@ -1103,6 +1112,93 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
     assert.equal((await db.query("select count(*)::int n from pg_trigger where tgname = 'profiles_refuse_banned'")).rows[0].n, 0);
   } finally { await db.exec('rollback'); }
   assert.equal((await db.query("select count(*)::int n from pg_class where relname = 'meet_checkins'")).rows[0].n, 1, 'undone after the test');
+});
+
+
+// ---------------------------------------------------------------- Dec 9: pilot invites, test accounts, dashboard
+{
+  const N1 = '00000000-0000-4000-8000-0000000009a1', N2 = '00000000-0000-4000-8000-0000000009a2', N3 = '00000000-0000-4000-8000-0000000009a3';
+  await db.query('insert into auth.users (id) values ($1), ($2), ($3)', [N1, N2, N3]);
+  for (const [id, n] of [[N1, 'Nia'], [N2, 'Ned'], [N3, 'Noor']]) {
+    await as(id, `insert into public.profiles (id, first_name, birth_date, terms_version) values ($1, $2, '1990-01-01', 'v1')`, [id, n]);
+  }
+  const make = async (who) => (await as(U.admin, 'select public.admin_create_pilot_invite($1) c', [who]))[0].c;
+
+  await test('Pilot invite: an admin makes a single-use code for a named person, expiring in 14 days', async () => {
+    await fails(as(U.admin, "select public.admin_create_pilot_invite(' ')"), /say who/);
+    const c = await make('Nia (Nashville crew)');
+    assert.match(c, /^od-[a-hj-km-np-z2-9]{4}-[a-hj-km-np-z2-9]{4}$/);
+    const row = (await db.query('select max_uses, pilot, note, round(extract(epoch from expires_at - created_at) / 86400) d from public.invites where code = $1', [c])).rows[0];
+    assert.equal(row.max_uses, 1); assert.equal(row.pilot, true); assert.equal(row.note, 'Nia (Nashville crew)'); assert.equal(Number(row.d), 14);
+    assert.ok((await db.query("select 1 from public.admin_audit where action = 'create_invite' and note = $1", ['Pilot invite ' + c])).rows.length, 'logged');
+  });
+  await test('Redeeming a code no longer approves: the member stays pending, marked founding, with the code recorded', async () => {
+    const c = await make('Ned');
+    assert.equal((await as(N2, 'select public.redeem_invite($1) ok', [c.toUpperCase()]))[0].ok, true);
+    const p = (await db.query('select status::text s, is_founding_member f from public.profiles where id = $1', [N2])).rows[0];
+    assert.equal(p.s, 'pending'); assert.equal(p.f, true);
+    assert.equal((await as(N3, 'select public.redeem_invite($1) ok', [c]))[0].ok, false, 'single use');
+    const inv = (await as(U.admin, 'select state, used_by_name from public.admin_pilot_invites() where code = $1', [c]))[0];
+    assert.equal(inv.state, 'used'); assert.equal(inv.used_by_name, 'Ned');
+  });
+  await test('Revoked codes and paused invitations refuse redemption; pausing also stops new codes', async () => {
+    const c1 = await make('Revoke me'), c2 = await make('Paused');
+    assert.equal((await as(U.admin, 'select public.admin_revoke_invite($1, $2) ok', [c1, 'sent to wrong person']))[0].ok, true);
+    assert.equal((await as(N3, 'select public.redeem_invite($1) ok', [c1]))[0].ok, false, 'revoked');
+    await as(U.admin, 'select public.admin_set_invites_paused(true)');
+    assert.equal((await as(N3, 'select public.redeem_invite($1) ok', [c2]))[0].ok, false, 'paused');
+    await fails(as(U.admin, "select public.admin_create_pilot_invite('Someone')"), /invites_paused/);
+    await as(U.admin, 'select public.admin_set_invites_paused(false)');
+    assert.equal((await as(N3, 'select public.redeem_invite($1) ok', [c2]))[0].ok, true, 'works again after resuming');
+    const acts = (await db.query("select action from public.admin_audit where action in ('revoke_invite', 'invites_paused', 'invites_resumed')")).rows.map((r) => r.action);
+    for (const a of ['revoke_invite', 'invites_paused', 'invites_resumed']) assert.ok(acts.includes(a), a + ' logged');
+  });
+  await test('Allowance: no more codes once it is reached; used codes count, revoked unused ones free a place', async () => {
+    const taken = (await as(U.admin, 'select public.admin_pilot_settings() s'))[0].s.taken;
+    await as(U.admin, 'select public.admin_set_invite_allowance($1)', [taken + 1]);
+    const last = await make('Last place');
+    await fails(as(U.admin, "select public.admin_create_pilot_invite('One too many')"), /allowance_reached/);
+    await as(U.admin, 'select public.admin_revoke_invite($1)', [last]);
+    await make('Takes the freed place');
+    await as(U.admin, 'select public.admin_set_invite_allowance(100)');
+  });
+  await test('Test accounts: only admins can mark them, and members cannot set the flag themselves', async () => {
+    await fails(as(N1, 'update public.profiles set is_test = true where id = $1', [N1]), /permission denied/);
+    await as(U.admin, 'select public.admin_set_test_account($1, true)', [N1]);
+    assert.equal((await db.query('select is_test from public.profiles where id = $1', [N1])).rows[0].is_test, true);
+    assert.ok((await db.query("select 1 from public.admin_audit where action = 'mark_test' and member_id = $1", [N1])).rows.length, 'logged');
+    const row = (await as(U.admin, 'select is_test, invite_code from public.admin_pilot_members() where id = $1', [N2]))[0];
+    assert.equal(row.is_test, false); assert.ok(row.invite_code, 'shows the code they used');
+  });
+  await test('Dashboard: admins only; every measure split into pilot and test; anything involving a test account counts as test', async () => {
+    const d0 = (await as(U.admin, 'select public.admin_pilot_dashboard() d'))[0].d;
+    for (const k of ['registrations', 'approved', 'completed_profiles', 'with_upcoming_routes', 'route_overlaps', 'likes', 'matches',
+      'conversations', 'plans_proposed', 'plans_accepted', 'meetings_confirmed', 'meetings_one_yes', 'reports', 'blocks']) {
+      assert.ok(d0[k] && 'pilot' in d0[k] && 'test' in d0[k], k);
+    }
+    // Two approved members, one a test account, like each other: the like and the match count as test, not pilot.
+    await db.query("update public.profiles set status = 'approved' where id in ($1, $2)", [N1, N3]);
+    await as(N1, 'insert into public.stops (user_id, stop_date, city_id) values ($1, $2, $3)', [N1, day(20), CHI]);
+    await as(N3, 'insert into public.stops (user_id, stop_date, city_id) values ($1, $2, $3)', [N3, day(20), CHI]);
+    await as(N1, 'select public.like_member($1)', [N3]); await as(N3, 'select public.like_member($1)', [N1]);
+    const d1 = (await as(U.admin, 'select public.admin_pilot_dashboard() d'))[0].d;
+    assert.equal(d1.matches.test - d0.matches.test, 1); assert.equal(d1.matches.pilot, d0.matches.pilot);
+    assert.equal(d1.likes.test - d0.likes.test, 2); assert.equal(d1.likes.pilot, d0.likes.pilot);
+    assert.equal(d1.route_overlaps.test - d0.route_overlaps.test, 1);
+    assert.equal(d1.approved.test - d0.approved.test, 1); assert.equal(d1.approved.pilot - d0.approved.pilot, 1);
+  });
+}
+
+await test('Rollback script for the Dec 9 pilot invites update runs cleanly (tried inside a transaction, then undone)', async () => {
+  const sql = readFileSync(new URL('../../supabase/rollback/20261209_pilot_invites_rollback.sql', import.meta.url), 'utf8')
+    .replace(/^begin;$/m, '').replace(/^commit;$/m, '');
+  await db.exec('begin');
+  try {
+    await db.exec(sql);
+    assert.equal((await db.query("select count(*)::int n from pg_class where relname = 'pilot_settings'")).rows[0].n, 0);
+    assert.equal((await db.query("select count(*)::int n from information_schema.columns where table_name = 'profiles' and column_name = 'is_test'")).rows[0].n, 0);
+  } finally { await db.exec('rollback'); }
+  assert.equal((await db.query("select count(*)::int n from pg_class where relname = 'pilot_settings'")).rows[0].n, 1, 'undone after the test');
 });
 
 // ---------------------------------------------------------------- report

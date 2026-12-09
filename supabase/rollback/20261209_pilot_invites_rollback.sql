@@ -1,0 +1,48 @@
+-- Rollback for 20261209000100_pilot_invites_dashboard.sql.
+-- Run only if this update must be undone. Roll the app back on Vercel first, then run this in one transaction.
+-- Loses: the pilot settings, the test-account marks, and which codes were pilot codes or revoked.
+-- Keeps: every invite code and redemption (who used which code), and every member's approval status.
+
+begin;
+
+drop function if exists public.admin_pilot_dashboard();
+drop function if exists public.any_test(uuid, uuid);
+drop function if exists public.admin_pilot_members();
+drop function if exists public.admin_set_test_account(uuid, boolean);
+drop function if exists public.admin_pilot_settings();
+drop function if exists public.admin_pilot_invites();
+drop function if exists public.admin_set_invite_allowance(int);
+drop function if exists public.admin_set_invites_paused(boolean);
+drop function if exists public.admin_revoke_invite(text, text);
+drop function if exists public.admin_create_pilot_invite(text);
+drop function if exists public.pilot_invites_taken();
+drop function if exists public.new_invite_code();
+
+-- Redeeming goes back exactly to the live version (a valid code approves the member straight away).
+create or replace function public.redeem_invite(invite_code text)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare inv public.invites;
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  select * into inv from public.invites where code = lower(btrim(invite_code)) for update;
+  if not found or inv.uses >= inv.max_uses or (inv.expires_at is not null and inv.expires_at < now()) then
+    return false;
+  end if;
+  if not exists (select 1 from public.profiles where id = auth.uid()) then raise exception 'create your profile first'; end if;
+  insert into public.invite_redemptions (code, user_id) values (inv.code, auth.uid()) on conflict do nothing;
+  if found then update public.invites set uses = uses + 1 where code = inv.code; end if;
+  update public.profiles set status = 'approved', is_founding_member = true where id = auth.uid() and status = 'pending';
+  return true;
+end; $$;
+revoke all on function public.redeem_invite(text) from public, anon;
+grant execute on function public.redeem_invite(text) to authenticated;
+
+-- Unused pilot codes would become ordinary codes again (and approve on use), so expire them first.
+update public.invites set expires_at = now() where pilot and uses = 0;
+
+alter table public.profiles drop column if exists is_test;
+alter table public.invites drop column if exists revoked_at;
+alter table public.invites drop column if exists pilot;
+drop table if exists public.pilot_settings;
+
+commit;

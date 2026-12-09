@@ -7,6 +7,9 @@ import DecisionLog from '@/components/admin/DecisionLog';
 import DecisionSheet from '@/components/admin/DecisionSheet';
 import SetupTools from '@/components/admin/SetupTools';
 import PilotNumbers from '@/components/admin/PilotNumbers';
+import PilotDashboard from '@/components/admin/PilotDashboard';
+import PilotInvites from '@/components/admin/PilotInvites';
+import PilotMembers from '@/components/admin/PilotMembers';
 import type { Ask, Decision, Entry, Member, Report } from '@/components/admin/types';
 
 /** Admin: loads the data and holds the shared state; each section is its own component. */
@@ -16,8 +19,10 @@ export default function Admin() {
   const [log, setLog] = useState<Entry[]>([]);
   const [msg, setMsg] = useState('');
   const [decision, setDecision] = useState<Decision | null>(null);
+  const [tick, setTick] = useState(0); // reloads the pilot sections after any change
 
   const load = useCallback(() => {
+    setTick((t) => t + 1);
     const sb = createClient();
     sb.rpc('admin_member_queue').then(({ data }) => setMembers((data ?? []) as Member[]));
     sb.rpc('admin_report_queue').then(({ data }) => setReports((data ?? []) as Report[]));
@@ -47,6 +52,9 @@ export default function Admin() {
       <h1>Admin</h1>
       {msg && <div className="note" role="status">{msg}</div>}
       <ReportQueue reports={reports} ask={ask} startReview={startReview} />
+      <PilotDashboard key={`d${tick}`} />
+      <PilotInvites onMessage={(m) => { setMsg(m); load(); }} />
+      <PilotMembers key={`m${tick}`} onChanged={(m) => { setMsg(m); load(); }} />
       <MemberTable members={members} ask={ask} setMember={setMember} />
       <PilotNumbers />
       <DecisionLog log={log} />
