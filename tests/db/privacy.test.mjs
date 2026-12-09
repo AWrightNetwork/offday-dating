@@ -1208,16 +1208,22 @@ await test('Rollback script for the Dec 9 pilot invites update runs cleanly (tri
   const sql = readFileSync(new URL('../../supabase/rollback/20261209_pilot_invites_rollback.sql', import.meta.url), 'utf8')
     .replace(/^begin;$/m, '').replace(/^commit;$/m, '');
   const before = (await db.query('select (select count(*) from public.invites)::int i, (select count(*) from public.invite_redemptions)::int r')).rows[0];
+  // A partly used multi-use code and a revoked code: neither may come back to life after the rollback.
+  await db.query("insert into public.invites (code, max_uses, uses) values ('legacy-multi', 10, 3)");
+  await db.query("insert into public.invites (code, max_uses, uses, pilot, revoked_at) values ('od-revk-0001', 1, 0, true, now())");
   await db.exec('begin');
   try {
     await db.exec(sql);
     assert.equal((await db.query("select count(*)::int n from pg_class where relname = 'pilot_settings'")).rows[0].n, 0);
+    assert.equal((await db.query("select count(*)::int n from public.invites where uses < max_uses and (expires_at is null or expires_at > now())")).rows[0].n, 0,
+      'no partly used, revoked or unused code survives the rollback');
     assert.equal((await db.query("select count(*)::int n from information_schema.columns where table_name = 'profiles' and column_name = 'is_test'")).rows[0].n, 0);
     const after = (await db.query('select (select count(*) from public.invites)::int i, (select count(*) from public.invite_redemptions)::int r')).rows[0];
-    assert.deepEqual(after, before, 'every code and redemption kept');
+    assert.deepEqual(after, { ...before, i: before.i + 2 }, 'every code and redemption kept');
     assert.equal((await db.query("select count(*)::int n from public.invites where uses = 0 and (expires_at is null or expires_at > now())")).rows[0].n, 0, 'no unused code left that could approve someone');
   } finally { await db.exec('rollback'); }
   assert.equal((await db.query("select count(*)::int n from pg_class where relname = 'pilot_settings'")).rows[0].n, 1, 'undone after the test');
+  await db.query("delete from public.invites where code in ('legacy-multi', 'od-revk-0001')");
 });
 
 // ---------------------------------------------------------------- report

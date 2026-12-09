@@ -16,7 +16,7 @@ export const ROWS: Row[] = [
   { key: 'pending', label: 'Waiting for approval', help: 'Pending now', group: 'Members' },
   { key: 'completed_profiles', label: 'Completed profiles', help: 'A photo, a department and a home base', group: 'Members' },
   { key: 'with_upcoming_routes', label: 'With upcoming routes', help: 'At least one date from today on', group: 'Members' },
-  { key: 'route_overlaps', label: 'Route overlaps', help: 'Pairs of members in the same city on the same upcoming date', group: 'Activity' },
+  { key: 'route_overlaps', label: 'Route overlaps', help: 'Pairs of members in the same city on the same date in the next 60 days', group: 'Activity' },
   { key: 'discoverable_overlaps', label: 'Discoverable overlaps', help: 'Of those, pairs who can actually see each other now', group: 'Activity' },
   { key: 'likes', label: 'Likes', help: 'Sent since the pilot started', group: 'Activity' },
   { key: 'matches', label: 'Matches', help: 'Both liked each other', group: 'Activity' },

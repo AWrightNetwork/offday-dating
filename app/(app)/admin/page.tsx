@@ -6,7 +6,6 @@ import MemberTable from '@/components/admin/MemberTable';
 import DecisionLog from '@/components/admin/DecisionLog';
 import DecisionSheet from '@/components/admin/DecisionSheet';
 import SetupTools from '@/components/admin/SetupTools';
-import PilotNumbers from '@/components/admin/PilotNumbers';
 import PilotDashboard from '@/components/admin/PilotDashboard';
 import PilotInvites from '@/components/admin/PilotInvites';
 import PilotMembers from '@/components/admin/PilotMembers';
@@ -56,7 +55,6 @@ export default function Admin() {
       <PilotInvites onMessage={(m) => { setMsg(m); load(); }} />
       <PilotMembers key={`m${tick}`} onChanged={(m) => { setMsg(m); load(); }} />
       <MemberTable members={members} ask={ask} setMember={setMember} />
-      <PilotNumbers />
       <DecisionLog log={log} />
       <SetupTools onMessage={(m) => { setMsg(m); load(); }} />
       <DecisionSheet decision={decision} onClose={() => setDecision(null)} onDone={(m) => { setMsg(m); load(); }} />

@@ -47,7 +47,10 @@ begin
 end; $$;
 
 -- Unused pilot codes would become ordinary codes again (and approve on use), so expire them first.
-update public.invites set expires_at = now() where pilot and uses = 0;
+-- The old redeem_invite approves on redemption, so every code that could still be used is closed first
+-- (unused, partly used, revoked or paused alike). Nothing that was redeemed is touched.
+update public.invites set expires_at = now()
+where uses < max_uses and (expires_at is null or expires_at > now());
 
 alter table public.profiles drop column if exists is_test;
 alter table public.invites drop column if exists revoked_at;

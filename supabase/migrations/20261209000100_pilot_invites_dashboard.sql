@@ -24,8 +24,12 @@ revoke all on public.pilot_settings from public, anon, authenticated;  -- server
 
 alter table public.invites add column if not exists pilot boolean not null default false;
 alter table public.invites add column if not exists revoked_at timestamptz;
+-- Older (non-pilot) codes would bypass the pause and the allowance, so any still usable are closed now.
+-- In production on Dec 9 there are none (2 codes, both used up), so this changes no real data.
+update public.invites set expires_at = now()
+where not pilot and uses < max_uses and (expires_at is null or expires_at > now());
 
--- Test accounts. Not in the member column grants, so only admin functions can set it.
+-- Test accounts. Not in the member column grants, so only admin functions can set it (members can see their own flag).
 alter table public.profiles add column if not exists is_test boolean not null default false;
 
 -- ---------------------------------------------------------------- invites
@@ -222,7 +226,7 @@ revoke all on function public.any_test(uuid, uuid) from public, anon, authentica
 --   completed_profiles     at least one photo, a department and a home base
 --   with_upcoming_routes   at least one stop today or later
 --   route_overlaps         pairs of current members (approved or pending) with a stop in the same city on the same
---                          date, today or later, whether or not they can see each other
+--                          date in the next 60 days, whether or not they can see each other
 --   discoverable_overlaps  of those, pairs who can actually see each other now: both approved, compatible
 --                          Dating/Friends settings, no block, snooze, hold or tour/company hiding
 --   likes, matches         created since the start
@@ -249,12 +253,12 @@ begin
   ),
   routed as (select l.is_test test from live l where exists (select 1 from public.stops s where s.user_id = l.id and s.stop_date >= current_date)),
   crossings as (
-    select public.any_test(x, y) test, public.can_discover(x, y) visible from (
-      select distinct a.user_id x, b.user_id y from public.stops a
+    select test, public.can_discover(x, y) visible from (
+      select distinct a.user_id x, b.user_id y, (pa.is_test or pb.is_test) test from public.stops a
       join public.stops b on b.city_id = a.city_id and b.stop_date = a.stop_date and b.user_id > a.user_id
       join public.profiles pa on pa.id = a.user_id and pa.removed_at is null and pa.status in ('approved', 'pending')
       join public.profiles pb on pb.id = b.user_id and pb.removed_at is null and pb.status in ('approved', 'pending')
-      where a.stop_date >= current_date) o
+      where a.stop_date between current_date and current_date + 60) o
   ),
   lk as (select public.any_test(liker_id, likee_id) test from public.likes where created_at >= since),
   m as (select mm.*, public.any_test(mm.user_a, mm.user_b) test from public.matches mm where mm.created_at >= since),
