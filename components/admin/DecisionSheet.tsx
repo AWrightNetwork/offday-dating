@@ -10,8 +10,13 @@ export const DECIDE: Record<DecisionKind, { title: string; button: string; dange
   suspend: { title: 'Suspend temporarily', button: 'Suspend', danger: true, hint: 'They can’t use Discover, Crossroads or chats and are told their account is under review. You can reinstate them.' },
   hold: { title: 'Put on safety hold', button: 'Put on hold', danger: true, hint: 'Hidden from everyone and chats paused, without a suspension.' },
   lift: { title: 'Lift the safety hold', button: 'Lift hold', hint: 'They become visible again and their chats reopen.' },
-  remove: { title: 'Remove permanently', button: 'Remove permanently', danger: true, hint: 'Final. Their chats end and they are told the decision is final. This cannot be undone here.' },
+  remove: { title: 'Remove permanently', button: 'Remove permanently', danger: true, hint: 'Final. Their chats end and they are told the decision is final. Their email is only blocked if you tick the box below.' },
 };
+
+const BLOCK_REASONS: [string, string][] = [
+  ['safety', 'Safety: violence, threats or assault'], ['abuse', 'Abuse or harassment'], ['scam', 'Scam or fraud'],
+  ['underage', 'Under 18'], ['ban_evasion', 'Came back after a removal'],
+];
 
 /** Collects the reason for a decision (it goes in the log) and carries it out. */
 export default function DecisionSheet({ decision, onClose, onDone }: {
@@ -19,7 +24,9 @@ export default function DecisionSheet({ decision, onClose, onDone }: {
 }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { setNote(''); }, [decision]); // each decision starts with an empty reason
+  const [block, setBlock] = useState(false);
+  const [blockWhy, setBlockWhy] = useState('');
+  useEffect(() => { setNote(''); setBlock(false); setBlockWhy(''); }, [decision]); // each decision starts empty
   async function decide(e: React.FormEvent) {
     e.preventDefault(); if (!decision) return;
     setBusy(true);
@@ -28,7 +35,7 @@ export default function DecisionSheet({ decision, onClose, onDone }: {
     if (d.kind === 'dismiss' || d.kind === 'actioned') ({ error } = await sb.rpc('admin_resolve_report', { report: d.report!.id, new_status: d.kind === 'dismiss' ? 'dismissed' : 'actioned', note: why }));
     if (d.kind === 'suspend') ({ error } = await sb.rpc('admin_set_member', { target: d.memberId, new_status: 'suspended', new_verification: null, note: why }));
     if (d.kind === 'hold' || d.kind === 'lift') ({ error } = await sb.rpc('admin_hold', { target: d.memberId, put_on: d.kind === 'hold', note: why }));
-    if (d.kind === 'remove') ({ error } = await sb.rpc('admin_remove_member', { target: d.memberId, note: why }));
+    if (d.kind === 'remove') ({ error } = await sb.rpc('admin_remove_member', { target: d.memberId, note: why, block_email: block, block_reason: block ? blockWhy : null }));
     setBusy(false);
     if (error) { onDone(error.message === 'add a short reason' ? 'Add a short reason (it goes in the log).' : error.message); return; }
     setNote(''); onDone(`${DECIDE[d.kind].button}: done and logged.`); onClose();
@@ -41,7 +48,21 @@ export default function DecisionSheet({ decision, onClose, onDone }: {
           <label className="field" htmlFor="why"><span>Reason (goes in the decision log)</span>
             <textarea id="why" required minLength={5} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)}
               placeholder="One or two sentences: what you saw and why you decided this" /></label>
-          <button className={`btn${DECIDE[decision.kind].danger ? ' danger' : ''}`} disabled={busy || note.trim().length < 5}>{DECIDE[decision.kind].button}</button>
+          {decision.kind === 'remove' && (
+            <div className="block-email">
+              <label className="toggle" htmlFor="block-email"><div><b>Also block this email from rejoining</b>
+                <small>Only for safety or abuse. The email isn&apos;t stored, only a protected fingerprint. You can unblock it later.</small></div>
+                <input id="block-email" type="checkbox" checked={block} onChange={(e) => setBlock(e.target.checked)} /></label>
+              {block && (
+                <label className="field" htmlFor="block-why"><span>Why block the email?</span>
+                  <select id="block-why" required value={blockWhy} onChange={(e) => setBlockWhy(e.target.value)}>
+                    <option value="">Choose one</option>
+                    {BLOCK_REASONS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+                  </select></label>
+              )}
+            </div>
+          )}
+          <button className={`btn${DECIDE[decision.kind].danger ? ' danger' : ''}`} disabled={busy || note.trim().length < 5 || (block && !blockWhy)}>{DECIDE[decision.kind].button}</button>
         </form>
       )}
     </Sheet>

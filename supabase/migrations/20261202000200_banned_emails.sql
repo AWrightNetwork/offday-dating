@@ -1,13 +1,25 @@
--- Stop removed members from coming back with the same email (approved by Aubrey, Dec 2).
--- Off Day signs people in by email only (no phone), so the email is the identity to block.
+-- Stop people removed for safety or abuse from coming back with the same email (approved in principle Dec 2;
+-- revised Dec 9 after Aubrey's review). Off Day signs people in by email only, so the email is the identity.
 --
--- What is stored: an HMAC-SHA256 of the normalized email, keyed with a random secret kept in Supabase Vault
--- ("offday_ban_key"). Never the email itself. Without the key, a stored value cannot be checked against a
--- guessed email, unlike a plain hash.
--- Normalizing: lower case; drop a "+tag"; for Gmail, also drop dots and treat googlemail.com as gmail.com.
--- Kept until an admin unblocks it, including after the account is deleted (that is when someone would rejoin).
--- Logged: every block and unblock goes to the admin decision log. Refused sign-ups are not stored anywhere.
--- ID and face duplicate checks come later with Persona.
+-- What is stored: an HMAC-SHA256 fingerprint of the normalized email, keyed with a random secret kept in
+-- Supabase Vault. Never the email itself, and never the key. A fingerprint is pseudonymous personal data (it
+-- can be matched against an email by anyone holding the key), so it is kept only as long as the block applies.
+--
+-- Normalizing (deliberately narrow, so a legitimate person is never refused because of someone else):
+--   every address: surrounding spaces removed, lower case.
+--   gmail.com and googlemail.com only: dots in the name removed, anything after "+" removed, googlemail.com
+--   treated as gmail.com. Google documents that these all reach the same inbox.
+--   every other provider: the address is kept exactly as typed (after lower-casing). A "+" or a dot elsewhere
+--   may be a different mailbox, so it is never stripped.
+--
+-- When an email is blocked: only when an admin removes a member AND ticks "block this email", choosing a
+-- reason (safety, abuse, scam or fraud, under 18, ban evasion). Removing someone does not block by default.
+-- Reversal: an admin types the email in Admin -> Unblock an email, with a reason; logged in the decision log.
+-- Appeal: the refusal message tells the person to write to hello@offdaydating.com.
+-- Retention: kept until unblocked; the admin summary shows blocks older than a year for review.
+-- Keys are versioned (key 1 = Vault secret "offday_ban_key", key n = "offday_ban_key_v<n>"). New blocks use
+-- the newest key; checks use every key still referenced, so adding a new key never lifts an existing block.
+-- A key must never be deleted while blocks reference it (the admin summary shows this).
 
 -- HMAC-SHA256 (RFC 2104) using Postgres's built-in sha256(), so no extra extension is needed.
 create or replace function public.hmac_sha256(k bytea, msg bytea)
@@ -25,103 +37,159 @@ begin
 end $$;
 revoke all on function public.hmac_sha256(bytea, bytea) from public, anon, authenticated;
 
--- One random key, created once and kept in Vault. Skipped where Vault isn't available (the test database
--- creates its own stand-in).
+-- Key 1, created once. Skipped where Vault isn't available (the test database creates its own stand-in).
 do $$
 begin
   if exists (select 1 from pg_namespace where nspname = 'vault')
      and not exists (select 1 from vault.decrypted_secrets where name = 'offday_ban_key') then
     perform vault.create_secret(replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', ''),
-                                'offday_ban_key', 'Key for banned-email fingerprints. Rotating it unblocks everyone.');
+                                'offday_ban_key', 'Key 1 for banned-email fingerprints. Never delete while blocks use it.');
   end if;
 end $$;
 
-create or replace function public.ban_key()
+create or replace function public.ban_key(version int)
 returns bytea language sql stable security definer set search_path = public as $$
-  select convert_to(decrypted_secret, 'UTF8') from vault.decrypted_secrets where name = 'offday_ban_key' limit 1;
+  select convert_to(decrypted_secret, 'UTF8') from vault.decrypted_secrets
+  where name = case when version = 1 then 'offday_ban_key' else 'offday_ban_key_v' || version end limit 1;
 $$;
-revoke all on function public.ban_key() from public, anon, authenticated;
+revoke all on function public.ban_key(int) from public, anon, authenticated;
 
-create or replace function public.email_fingerprint(email text)
-returns text language plpgsql stable security definer set search_path = public as $$
-declare e text := lower(btrim(coalesce(email, ''))); local text; domain text; k bytea := public.ban_key();
+-- The newest key that exists (used for new blocks).
+create or replace function public.ban_key_current()
+returns int language sql stable security definer set search_path = public as $$
+  select max(case when name = 'offday_ban_key' then 1 else substring(name from '_v([0-9]+)$')::int end)
+  from vault.decrypted_secrets where name ~ '^offday_ban_key(_v[0-9]+)?$';
+$$;
+revoke all on function public.ban_key_current() from public, anon, authenticated;
+
+create or replace function public.normalize_email(email text)
+returns text language plpgsql immutable set search_path = public as $$
+declare e text := lower(btrim(coalesce(email, ''))); local text; domain text;
 begin
-  if k is null or position('@' in e) = 0 then return null; end if;
+  if e !~ '^[^@\s]+@[^@\s]+$' then return null; end if;
   local := split_part(e, '@', 1); domain := split_part(e, '@', 2);
-  local := split_part(local, '+', 1);
-  if domain in ('gmail.com', 'googlemail.com') then local := replace(local, '.', ''); domain := 'gmail.com'; end if;
+  if domain in ('gmail.com', 'googlemail.com') then
+    local := replace(split_part(local, '+', 1), '.', '');
+    domain := 'gmail.com';
+  end if;
   if local = '' then return null; end if;
-  return encode(public.hmac_sha256(k, convert_to(local || '@' || domain, 'UTF8')), 'hex');
+  return local || '@' || domain;
 end $$;
-revoke all on function public.email_fingerprint(text) from public, anon, authenticated;
+revoke all on function public.normalize_email(text) from public, anon, authenticated;
+
+create or replace function public.email_fingerprint(email text, version int)
+returns text language plpgsql stable security definer set search_path = public as $$
+declare n text := public.normalize_email(email); k bytea := public.ban_key(version);
+begin
+  if k is null or n is null then return null; end if;
+  return encode(public.hmac_sha256(k, convert_to(n, 'UTF8')), 'hex');
+end $$;
+revoke all on function public.email_fingerprint(text, int) from public, anon, authenticated;
 
 create table if not exists public.banned_emails (
-  fingerprint text primary key,
+  key_version smallint not null default 1,
+  fingerprint text not null,
+  reason      text not null check (reason in ('safety', 'abuse', 'scam', 'underage', 'ban_evasion')),
   banned_at   timestamptz not null default now(),
-  reason      text not null default 'removed'
+  primary key (key_version, fingerprint)
 );
 alter table public.banned_emails enable row level security;
 revoke all on public.banned_emails from public, anon, authenticated;  -- server only; no policies
 
--- Returns true when the email was blocked. A missing key is an error, so a removal never silently skips the block.
-create or replace function public.ban_member_email(target uuid)
+-- Is this email blocked under any key still in use?
+create or replace function public.is_email_banned(email text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from (select distinct key_version from public.banned_emails) v
+    join public.banned_emails b on b.key_version = v.key_version
+      and b.fingerprint = public.email_fingerprint(email, v.key_version)
+  );
+$$;
+revoke all on function public.is_email_banned(text) from public, anon, authenticated;
+
+-- Returns true when the email was blocked. A missing key is an error, so a block is never silently skipped.
+create or replace function public.ban_member_email(target uuid, why text)
 returns boolean language plpgsql security definer set search_path = public as $$
-declare fp text; addr text;
+declare v int := public.ban_key_current(); fp text; addr text;
 begin
-  if public.ban_key() is null then raise exception 'ban key missing: create the offday_ban_key secret in Vault'; end if;
+  if v is null then raise exception 'ban key missing: create the offday_ban_key secret in Vault'; end if;
   select u.email into addr from auth.users u where u.id = target;
-  fp := public.email_fingerprint(addr);
+  fp := public.email_fingerprint(addr, v);
   if fp is null then return false; end if;
-  insert into public.banned_emails (fingerprint) values (fp) on conflict do nothing;
+  insert into public.banned_emails (key_version, fingerprint, reason) values (v, fp, why) on conflict do nothing;
   return true;
 end $$;
-revoke all on function public.ban_member_email(uuid) from public, anon, authenticated;
+revoke all on function public.ban_member_email(uuid, text) from public, anon, authenticated;
 
--- Removing a member now also blocks their email from rejoining, and says so in the decision log.
-create or replace function public.admin_remove_member(target uuid, note text)
+-- Removing a member: unchanged, plus an optional email block that needs a reason category.
+drop function if exists public.admin_remove_member(uuid, text);
+create or replace function public.admin_remove_member(target uuid, note text, block_email boolean default false,
+                                                      block_reason text default null)
 returns void language plpgsql security definer set search_path = public as $$
 begin
   if not public.is_admin() then raise exception 'admins only'; end if;
   if char_length(btrim(coalesce(note, ''))) < 5 then raise exception 'add a short reason'; end if;
   if target = auth.uid() then raise exception 'cannot remove yourself'; end if;
+  if block_email and coalesce(block_reason, '') not in ('safety', 'abuse', 'scam', 'underage', 'ban_evasion') then
+    raise exception 'choose why the email is blocked';
+  end if;
   update public.profiles set status = 'suspended', removed_at = coalesce(removed_at, now()), safety_hold_at = null, safety_hold_report = null
   where id = target;
   if not found then raise exception 'no such member'; end if;
   update public.matches set ended_at = now() where (user_a = target or user_b = target) and ended_at is null;
   perform public.audit('remove', target, null, note);
-  if public.ban_member_email(target) then
-    perform public.audit('email_blocked', target, null, 'Email blocked from rejoining');
-  else
-    perform public.audit('email_not_blocked', target, null, 'No email on the account to block');
+  if block_email then
+    if public.ban_member_email(target, block_reason) then
+      perform public.audit('email_blocked', target, null, 'Email blocked from rejoining: ' || block_reason);
+    else
+      perform public.audit('email_not_blocked', target, null, 'No email on the account to block');
+    end if;
   end if;
 end; $$;
-revoke all on function public.admin_remove_member(uuid, text) from public, anon;
-grant execute on function public.admin_remove_member(uuid, text) to authenticated;
+revoke all on function public.admin_remove_member(uuid, text, boolean, text) from public, anon;
+grant execute on function public.admin_remove_member(uuid, text, boolean, text) to authenticated;
 
--- Undo a mistaken block. The admin types the email; it is used once to find the fingerprint and is not stored.
+-- Undo a mistaken block (after an appeal or a review). The typed email is used once and not stored.
 create or replace function public.admin_unblock_email(email text, note text)
 returns boolean language plpgsql security definer set search_path = public as $$
-declare fp text;
+declare n int := 0; k int;
 begin
   if not public.is_admin() then raise exception 'admins only'; end if;
   if char_length(btrim(coalesce(note, ''))) < 5 then raise exception 'add a short reason'; end if;
-  fp := public.email_fingerprint(email);
-  if fp is null then return false; end if;
-  delete from public.banned_emails where fingerprint = fp;
-  if not found then return false; end if;
+  for k in select distinct key_version from public.banned_emails loop
+    delete from public.banned_emails where key_version = k and fingerprint = public.email_fingerprint(email, k);
+    n := n + (case when found then 1 else 0 end);
+  end loop;
+  if n = 0 then return false; end if;
   perform public.audit('email_unblocked', null, null, note);
   return true;
 end $$;
 revoke all on function public.admin_unblock_email(text, text) from public, anon;
 grant execute on function public.admin_unblock_email(text, text) to authenticated;
 
+-- For the yearly review and key safety: counts only, never fingerprints.
+create or replace function public.admin_banned_summary()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'admins only'; end if;
+  return jsonb_build_object(
+    'total', (select count(*) from public.banned_emails),
+    'by_reason', coalesce((select jsonb_object_agg(reason, n) from (select reason, count(*) n from public.banned_emails group by reason) x), '{}'::jsonb),
+    'older_than_a_year', (select count(*) from public.banned_emails where banned_at < now() - interval '1 year'),
+    'keys_in_use', coalesce((select jsonb_agg(jsonb_build_object('version', key_version, 'key_present', public.ban_key(key_version) is not null))
+                             from (select distinct key_version from public.banned_emails) v), '[]'::jsonb),
+    'current_key', public.ban_key_current());
+end $$;
+revoke all on function public.admin_banned_summary() from public, anon;
+grant execute on function public.admin_banned_summary() to authenticated;
+
 -- New profiles from a blocked email are refused, with a plain message and no detail about why.
 create or replace function public.refuse_banned_profile()
 returns trigger language plpgsql security definer set search_path = public as $$
-declare fp text;
+declare addr text;
 begin
-  select public.email_fingerprint(u.email) into fp from auth.users u where u.id = new.id;
-  if fp is not null and exists (select 1 from public.banned_emails b where b.fingerprint = fp) then
+  select u.email into addr from auth.users u where u.id = new.id;
+  if addr is not null and public.is_email_banned(addr) then
     raise exception 'account_unavailable: This email can''t be used to join Off Day. If you think this is a mistake, write to hello@offdaydating.com.'
       using errcode = 'P0001';
   end if;
@@ -132,9 +200,4 @@ drop trigger if exists profiles_refuse_banned on public.profiles;
 create trigger profiles_refuse_banned before insert on public.profiles
   for each row execute function public.refuse_banned_profile();
 
--- Members removed before this change.
-insert into public.banned_emails (fingerprint)
-select fp from (select public.email_fingerprint(u.email) fp from public.profiles p join auth.users u on u.id = p.id
-                where p.removed_at is not null) x
-where fp is not null
-on conflict do nothing;
+-- No backfill: earlier removals had no block reason, and there are none in production (checked Dec 9).

@@ -2,6 +2,10 @@
 -- gets one optional question. Answers measure the pilot's main number: how many crossings become meetings.
 -- Private: a member sees only their own answers, never the other person's; admins see totals only.
 -- Answers are kept one year, then deleted (and with the account, if it is deleted sooner).
+-- Revised Dec 9 after review: a match can hold several accepted plans (even on the same date), so every
+-- check-in notification names its plan (notifications.about_plan), one per person per plan is enforced by a
+-- unique index, and answering clears only that plan's question. The hourly job also catches up: it asks any
+-- time from 10am local on the day after, so a missed run is repaired by the next one.
 
 create table if not exists public.meet_checkins (
   id          bigint generated always as identity primary key,
@@ -23,6 +27,11 @@ alter table public.notifications drop constraint if exists notifications_kind_ch
 alter table public.notifications add constraint notifications_kind_check
   check (kind in ('match', 'message', 'approved', 'verified', 'plan', 'crossroad', 'urgent_report', 'checkin'));
 
+-- Which plan a check-in is about. Deleted with the plan (a purged chat takes its questions with it).
+alter table public.notifications add column if not exists about_plan uuid references public.plans (id) on delete cascade;
+-- At most one check-in per person per plan, whatever runs when.
+create unique index if not exists notifications_checkin_once on public.notifications (user_id, about_plan) where kind = 'checkin';
+
 -- Answer (or change an answer) for an accepted plan you were part of, from its day until 14 days after.
 create or replace function public.answer_meet_checkin(target_plan uuid, did_meet boolean)
 returns void language plpgsql security definer set search_path = public as $$
@@ -40,39 +49,46 @@ begin
     values (p.id, auth.uid(), p.plan_date, p.city_id, did_meet)
     on conflict (plan_id, user_id) do update set met = excluded.met, answered_at = now();
   update public.notifications set read_at = now()
-    where user_id = auth.uid() and kind = 'checkin' and match_id = p.match_id and read_at is null;
+    where user_id = auth.uid() and kind = 'checkin' and about_plan = p.id and read_at is null;
 end $$;
 revoke all on function public.answer_meet_checkin(uuid, boolean) from public, anon;
 grant execute on function public.answer_meet_checkin(uuid, boolean) to authenticated;
 
--- Hourly: at 10am in each plan's city, ask both people about yesterday's accepted plan. One question per person
--- per plan, skipped for anyone who already answered, and never across a block. Also deletes answers over a year old.
-create or replace function public.queue_meet_checkins(force boolean default false)
+-- Hourly: from 10am local time on the day after an accepted plan (in the plan's city), ask both people once.
+-- "From 10am" rather than "at 10am" so a missed or late run is caught up by the next one; the unique index
+-- makes repeats harmless. Local time comes from the city's IANA zone, so daylight-saving changes and
+-- half-hour zones need no special handling. Skipped: blocked pairs, ended matches, members who are not
+-- approved or are on a safety hold, and anyone who already answered. Also deletes answers over a year old.
+-- `at` exists only so tests can run the job at a chosen moment.
+create or replace function public.queue_meet_checkins(force boolean default false, at timestamptz default now())
 returns int language plpgsql security definer set search_path = public as $$
 declare n int;
 begin
-  insert into public.notifications (user_id, kind, match_id, about_date, about_city)
-  select u.uid, 'checkin', pl.match_id, pl.plan_date, pl.city_id
+  insert into public.notifications (user_id, kind, match_id, about_date, about_city, about_plan)
+  select u.uid, 'checkin', pl.match_id, pl.plan_date, pl.city_id, pl.id
   from public.plans pl
   join public.matches m on m.id = pl.match_id
   join public.cities c on c.id = pl.city_id
   cross join lateral (values (m.user_a), (m.user_b)) as u(uid)
+  join public.profiles pr on pr.id = u.uid
   where pl.status = 'accepted'
-    and pl.plan_date = (now() at time zone c.timezone)::date - 1
-    and (force or extract(hour from now() at time zone c.timezone) = 10)
-    and not exists (select 1 from public.blocks b where (b.blocker_id, b.blocked_id) in ((m.user_a, m.user_b), (m.user_b, m.user_a)))
+    and pl.plan_date = (at at time zone c.timezone)::date - 1
+    and (force or extract(hour from at at time zone c.timezone) >= 10)
+    and m.ended_at is null
+    and not public.is_blocked_between(m.user_a, m.user_b)
+    and pr.status = 'approved' and pr.safety_hold_at is null
     and not exists (select 1 from public.meet_checkins k where k.plan_id = pl.id and k.user_id = u.uid)
-    and not exists (select 1 from public.notifications x where x.user_id = u.uid and x.kind = 'checkin'
-                    and x.match_id = pl.match_id and x.about_date = pl.plan_date);
+  on conflict (user_id, about_plan) where kind = 'checkin' do nothing;
   get diagnostics n = row_count;
-  delete from public.meet_checkins where answered_at < now() - interval '1 year';
+  delete from public.meet_checkins where answered_at < at - interval '1 year';
   return n;
 end $$;
-revoke all on function public.queue_meet_checkins(boolean) from public, anon, authenticated;
+revoke all on function public.queue_meet_checkins(boolean, timestamptz) from public, anon, authenticated;
 
 -- Pilot numbers for the admin screen: totals only, no names. Definitions (all within the last `days`, max 30):
---   crossings        distinct pairs who can see each other now, with a stop in the same city on the same date
---                    (up to today; travel dates are deleted 30 days after they pass, so 30 days is the limit)
+--   overlaps         route overlaps: distinct pairs with a stop in the same city on the same date (in the window,
+--                    up to today) who can see each other now. An overlap is a chance to meet, not a meeting.
+--                    (Travel dates are deleted 30 days after they pass, so 30 days is the limit.)
 --   accepted_plans   accepted plans whose date has passed in the plan's city
 --   both_yes / one_yes_one_no / both_no   both people answered
 --   one_answer_yes / one_answer_no         only one person answered

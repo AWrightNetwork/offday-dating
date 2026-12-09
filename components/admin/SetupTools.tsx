@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 
 /** Founding invites, unblocking a mistakenly blocked email, and the one-time world-cities import. */
@@ -8,6 +8,8 @@ export default function SetupTools({ onMessage }: { onMessage: (m: string) => vo
   const [cityMsg, setCityMsg] = useState('');
   const [email, setEmail] = useState('');
   const [why, setWhy] = useState('');
+  const [bans, setBans] = useState<{ total: number; older_than_a_year: number; keys_in_use: { version: number; key_present: boolean }[] } | null>(null);
+  useEffect(() => { createClient().rpc('admin_banned_summary').then(({ data }) => setBans(data ?? null)); }, []);
   const unblock = async (e: React.FormEvent) => {
     e.preventDefault();
     const { data, error } = await createClient().rpc('admin_unblock_email', { email: email.trim(), note: why.trim() });
@@ -37,7 +39,9 @@ export default function SetupTools({ onMessage }: { onMessage: (m: string) => vo
       </form>
 
       <h2>Unblock an email</h2>
-      <p className="meta">Removing a member blocks their email from rejoining. Use this only if that was a mistake. The email is not stored.</p>
+      {bans && <p className="meta">{bans.total} blocked {bans.total === 1 ? 'email' : 'emails'}{bans.older_than_a_year > 0 && <>, {bans.older_than_a_year} older than a year (review them)</>}.
+        {bans.keys_in_use.some((k) => !k.key_present) && <b style={{ color: 'var(--warn)' }}> A blocking key is missing: blocks made with it no longer work. Restore it from your backup.</b>}</p>}
+      <p className="meta">When you remove someone for safety or abuse you can block their email from rejoining. Use this after an appeal or if a block was a mistake. The email is not stored.</p>
       <form onSubmit={unblock}>
         <label className="field" htmlFor="unblock-email"><span>Email</span><input id="unblock-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
         <label className="field" htmlFor="unblock-why"><span>Reason (goes in the decision log)</span><input id="unblock-why" minLength={5} required value={why} onChange={(e) => setWhy(e.target.value)} /></label>
