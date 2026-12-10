@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import Brand from '@/components/Brand';
 import PinMark from '@/components/PinMark';
 import { createClient } from '@/lib/supabase/client';
-import { cleanCode, signInErrorMessage } from '@/lib/signInMessages';
+import { cleanCode, sendErrorMessage, signInErrorMessage } from '@/lib/signInMessages';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -27,7 +27,7 @@ export default function Login() {
       email: email.trim(),
       options: { emailRedirectTo: `${site}/auth/callback` },
     });
-    if (error) { setState('error'); setMsg(error.message); } else setState('sent');
+    if (error) { setState('error'); setMsg(sendErrorMessage(error.message)); } else setState('sent');
   }
 
   async function verify(e: React.FormEvent) {
@@ -78,7 +78,7 @@ export default function Login() {
           ) : (
             <form onSubmit={submit}>
               {arrival && <div className="note warn" role="alert">{arrival}</div>}
-              {state === 'error' && <div className="note warn" role="alert">{msg || 'Could not send the link. Try again.'}</div>}
+              {state === 'error' && <div className="note warn" role="alert">{msg}</div>}
               <label className="field" htmlFor="email"><span>Email</span>
                 <input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
               </label>

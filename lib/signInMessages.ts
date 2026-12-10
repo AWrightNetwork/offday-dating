@@ -19,3 +19,12 @@ export function cleanCode(raw: string): string | null {
   const digits = raw.replace(/\D/g, '');
   return digits.length >= 6 && digits.length <= 8 ? digits : null;
 }
+
+// When new sign-ups are switched off in Supabase, unknown emails get an error like
+// "Signups not allowed for otp". Members see a waitlist message instead.
+export function sendErrorMessage(raw: string | undefined): string {
+  if (raw && /signups? not allowed|signup.*disabled/i.test(raw)) {
+    return 'Off Day is in private testing right now. Join the waitlist at offdaydating.com and we’ll email you when we open.';
+  }
+  return raw || 'Could not send the link. Try again.';
+}
