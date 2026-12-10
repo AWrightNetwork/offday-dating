@@ -18,6 +18,10 @@ await db.exec(`
   create role anon nologin; create role authenticated nologin; create role service_role nologin;
   create schema auth;
   create table auth.users (id uuid primary key, email text);
+  -- Test users get an address. Once the gate exists, everyone except '@outsider.test' is on the access list.
+  create function auth.default_email() returns trigger language plpgsql as
+    $$ begin new.email := coalesce(new.email, new.id::text || '@team.test'); return new; end $$;
+  create trigger default_email before insert on auth.users for each row execute function auth.default_email();
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth to anon, authenticated;
@@ -404,6 +408,12 @@ await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000900_saf
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261201001100_one_visibility_rule.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261202000100_meet_checkins.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261202000200_banned_emails.sql', import.meta.url), 'utf8'));
+// Private access gate: from here on every test runs with the gate switched on.
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261210000300_private_access_gate.sql', import.meta.url), 'utf8'));
+await db.exec(`insert into public.app_access (email, note) select lower(btrim(email)), 'test team' from auth.users where email not like '%@outsider.test' on conflict do nothing;
+  create function auth.team_access() returns trigger language plpgsql security definer as
+    $$ begin if new.email not like '%@outsider.test' then insert into public.app_access (email, note) values (lower(btrim(new.email)), 'test team') on conflict do nothing; end if; return new; end $$;
+  create trigger team_access after insert on auth.users for each row execute function auth.team_access();`);
 const P = '00000000-0000-4000-8000-00000000c0f1', Q = '00000000-0000-4000-8000-00000000c0f2',
       R = '00000000-0000-4000-8000-00000000c0f3', S = '00000000-0000-4000-8000-00000000c0f4';
 await db.query('insert into auth.users (id) values ($1), ($2), ($3), ($4)', [P, Q, R, S]);
@@ -852,7 +862,7 @@ const OWN = {
   plans: `exists (select 1 from public.matches m where m.id = match_id and $1 in (m.user_a, m.user_b) and m.ended_at is null
           and not exists (select 1 from public.blocks b where (b.blocker_id, b.blocked_id) in ((m.user_a, m.user_b), (m.user_b, m.user_a))))`,
 };
-const CLOSED = ['invites', 'invite_redemptions', 'blocked_terms', 'admin_audit', 'banned_emails']; // nobody but the server
+const CLOSED = ['invites', 'invite_redemptions', 'blocked_terms', 'admin_audit', 'banned_emails', 'app_access']; // nobody but the server
 const tables = (await db.query("select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and relkind = 'r' order by 1")).rows.map((r) => r.relname);
 const members = (await db.query('select p.id from public.profiles p where not exists (select 1 from public.admins a where a.user_id = p.id)')).rows.map((r) => r.id);
 // Give every member something in each personal table, so the sweep has other people's rows to try.
@@ -886,7 +896,7 @@ await test('Attacker sweep: members cannot change or delete anyone else\'s rows,
   const set = { blocks: 'created_at = now()', likes: 'created_at = now()', match_mutes: 'created_at = now()', notifications: 'read_at = now()',
     passes: 'created_at = now()', photos: 'position = 5', profiles: "first_name = 'X'", push_subscriptions: "p256dh = 'x'", reports: "status = 'open'",
     stops: "day_type = 'off'", matches: 'ended_at = now()', messages: "body = 'x'", plans: "status = 'cancelled'",
-    admins: 'user_id = user_id', invites: "note = 'x'", invite_redemptions: 'user_id = user_id', blocked_terms: "kind = 'slur'", admin_audit: "note = 'x'", meet_checkins: 'met = true', banned_emails: "reason = 'x'" };
+    admins: 'user_id = user_id', invites: "note = 'x'", invite_redemptions: 'user_id = user_id', blocked_terms: "kind = 'slur'", admin_audit: "note = 'x'", meet_checkins: 'met = true', banned_emails: "reason = 'x'", app_access: "note = 'x'" };
   const notMine = (t) => (t in OWN && OWN[t] !== 'false' ? `not (${OWN[t]})` : 'true');
   let tried = 0;
   for (const m of members.slice(0, 5)) {
@@ -1077,7 +1087,7 @@ await test('Attacker sweep: only the listed functions are callable, and none by 
   const MEMBER = ['admin_create_invite', 'admin_member_queue', 'admin_resolve_report', 'admin_set_member', 'block_member', 'can_send_in',
     'can_view_photo_owner', 'crossroads', 'discover_feed', 'ended_matches', 'get_profile_card', 'guess_cities', 'is_admin', 'like_member',
     'mark_crossroads_read', 'mark_match_read', 'my_blocks', 'my_matches', 'my_route_count', 'admin_hold', 'admin_remove_member', 'admin_report_queue', 'admin_audit_log', 'admin_pilot_stats', 'admin_unblock_email', 'admin_banned_summary', 'answer_meet_checkin', 'pass_member', 'propose_plan', 'redeem_invite', 'register_push', 'respond_plan',
-    'search_cities', 'unblock_member', 'unmatch'];
+    'search_cities', 'unblock_member', 'unmatch', 'has_app_access', 'admin_grant_access', 'admin_revoke_access', 'admin_access_list'];
   const callable = async (role) => (await db.query(`select distinct p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prorettype <> 'trigger'::regtype and has_function_privilege($1, p.oid, 'execute') order by 1`, [role])).rows.map((r) => r.proname);
   const auth = await callable('authenticated');
@@ -1104,6 +1114,105 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
   } finally { await db.exec('rollback'); }
   assert.equal((await db.query("select count(*)::int n from pg_class where relname = 'meet_checkins'")).rows[0].n, 1, 'undone after the test');
 });
+
+// ---------------------------------------------------------------- private access gate (9 Dec 2026)
+{
+  const OUT = '00000000-0000-4000-8000-00000000c0d1';   // waitlisted, signed up before the gate, has data
+  const NEW = '00000000-0000-4000-8000-00000000c0d2';   // waitlisted, brand new, no data
+  const TEAM = '00000000-0000-4000-8000-00000000c0d3';  // internal tester, allowed
+  await db.query("insert into auth.users (id, email) values ($1, 'early.signup@outsider.test'), ($2, 'brand.new@outsider.test'), ($3, 'Tester.One@Team.test')", [OUT, NEW, TEAM]);
+  // The exposure as it happened: a profile, photos and travel dates written before the gate existed.
+  await db.query("insert into public.profiles (id, first_name, birth_date, mode, terms_version) values ($1, 'Early', '1992-02-02', 'both', '2026-11-30')", [OUT]);
+  await db.query("insert into public.photos (user_id, storage_path, position) values ($1::uuid, $1::text || '/a.jpg', 0)", [OUT]);
+  await db.query("insert into public.stops (user_id, stop_date, city_id, day_type) values ($1, current_date + 7, $2, 'off')", [OUT, DEN]);
+  await mk(TEAM, 'Tess');
+
+  const FUNCS = [
+    ['discover_feed', 'select * from public.discover_feed(20)'], ['crossroads', 'select * from public.crossroads()'],
+    ['my_matches', 'select * from public.my_matches()'], ['ended_matches', 'select * from public.ended_matches()'],
+    ['get_profile_card', 'select * from public.get_profile_card($1)', [U.amy]], ['like_member', 'select public.like_member($1)', [U.amy]],
+    ['pass_member', 'select public.pass_member($1)', [U.amy]], ['block_member', "select public.block_member($1, null, null)", [U.amy]],
+    ['my_blocks', 'select * from public.my_blocks()'], ['my_route_count', 'select public.my_route_count()'],
+    ['mark_crossroads_read', 'select public.mark_crossroads_read()'], ['redeem_invite', "select public.redeem_invite('od-anything')"],
+    ['register_push', "select public.register_push('https://push.example/x', 'k', 'a', 'ua')"],
+  ];
+
+  await test('Access gate: a waitlisted account that signed up before the gate (existing session) is refused by every member function', async () => {
+    for (const [, sql, params] of FUNCS) await fails(as(OUT, sql, params || []), /private testing/);
+  });
+  await test('Access gate: a waitlisted account cannot read any member table, not even its own uploaded profile, photos or dates', async () => {
+    const tables = (await db.query("select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and has_table_privilege('authenticated', c.oid, 'select') order by 1")).rows.map((r) => r.relname);
+    assert.ok(tables.length >= 15, 'enough tables checked');
+    for (const t of tables) assert.equal((await as(OUT, `select 1 from public.${t}`)).length, 0, `waitlisted account reads ${t}`);
+  });
+  await test('Access gate: a waitlisted account cannot create a profile, upload a photo, add dates, like, message or report', async () => {
+    await fails(as(NEW, "insert into public.profiles (id, first_name, birth_date, mode, terms_version) values ($1, 'New', '1990-01-01', 'both', '2026-11-30')", [NEW]), /row-level security/);
+    await fails(as(OUT, "insert into public.photos (user_id, storage_path, position) values ($1::uuid, $1::text || '/b.jpg', 1)", [OUT]), /row-level security/);
+    await fails(as(OUT, "insert into public.stops (user_id, stop_date, city_id) values ($1, current_date + 9, $2)", [OUT, DEN]), /row-level security/);
+    await fails(as(OUT, "insert into public.likes (liker_id, likee_id) values ($1, $2)", [OUT, U.amy]), /row-level security|permission denied/);
+    await fails(as(OUT, "insert into public.reports (reporter_id, reported_id, reason) values ($1, $2, 'x')", [OUT, U.amy]), /row-level security|permission denied/);
+    await as(OUT, "update public.profiles set first_name = 'Changed' where id = $1", [OUT]); // filtered: matches no row
+    assert.equal((await db.query('select first_name from public.profiles where id = $1', [OUT])).rows[0].first_name, 'Early', 'own profile cannot be edited either');
+  });
+  await test('Access gate: nothing a waitlisted account uploaded is visible to team members, and it is all still preserved', async () => {
+    assert.equal((await as(TEAM, 'select * from public.get_profile_card($1)', [OUT])).length, 0, 'no profile card');
+    assert.equal((await as(TEAM, 'select 1 from public.discover_feed(200) d where d.id = $1', [OUT])).length, 0, 'not in Discover');
+    const kept = (await db.query('select (select count(*) from public.profiles where id = $1)::int p, (select count(*) from public.photos where user_id = $1)::int ph, (select count(*) from public.stops where user_id = $1)::int st', [OUT])).rows[0];
+    assert.deepEqual(kept, { p: 1, ph: 1, st: 1 }, 'records preserved, nothing deleted');
+  });
+  await test('Access gate: allowlisted tester works normally (email matched without regard to case or spaces)', async () => {
+    assert.equal((await as(TEAM, 'select public.has_app_access() ok'))[0].ok, true);
+    await as(TEAM, 'select * from public.crossroads()');
+    await as(TEAM, 'select * from public.discover_feed(20)');
+    assert.equal((await as(TEAM, 'select first_name from public.profiles where id = $1', [TEAM]))[0].first_name, 'Tess');
+  });
+  await test('Access gate: revoking access cuts off an existing session at once; granting it back restores it; both audited', async () => {
+    await fails(as(TEAM, "select public.admin_revoke_access('tester.one@team.test', 'testing revoke')"), /admins only/);
+    assert.equal((await as(U.admin, "select public.admin_revoke_access(' Tester.One@team.test ', 'end of test window') ok"))[0].ok, true);
+    await fails(as(TEAM, 'select * from public.crossroads()'), /private testing/);
+    assert.equal((await as(TEAM, 'select 1 from public.profiles')).length, 0);
+    assert.equal((await as(U.admin, "select public.admin_grant_access('tester.one@team.test', 'back for round two') ok"))[0].ok, true);
+    await as(TEAM, 'select * from public.crossroads()');
+    const log = (await db.query("select action from public.admin_audit where action in ('access_revoked', 'access_granted') order by at")).rows.map((r) => r.action);
+    assert.deepEqual(log.slice(-2), ['access_revoked', 'access_granted']);
+    const list = await as(U.admin, 'select * from public.admin_access_list()');
+    assert.ok(list.some((r) => r.email === 'tester.one@team.test' && r.revoked_at === null && r.has_account));
+    await fails(as(TEAM, 'select * from public.admin_access_list()'), /admins only/);
+    await fails(as(U.admin, "select public.admin_grant_access('someone@x.test', 'no')"), /short reason/);
+  });
+  await test('Access gate: signed-out visitors and the original function bodies are unreachable', async () => {
+    await fails(as(null, 'select * from public.crossroads()'), /permission denied/);
+    await fails(as(null, 'select public.has_app_access()'), /permission denied/);
+    await fails(as(TEAM, 'select * from public.crossroads__core()'), /permission denied/);
+    await fails(as(OUT, 'select * from public.discover_feed__core(20)'), /permission denied/);
+    await fails(as(OUT, 'select public.require_app_access()'), /permission denied/);
+  });
+  await test('Access gate: every function a signed-in user can call is gated, admin-only, or a listed helper (catches future migrations)', async () => {
+    const EXEMPT = ['is_admin', 'has_app_access', 'can_send_in', 'can_view_photo_owner', 'search_cities', 'guess_cities'];
+    const rows = (await db.query(`select p.proname, p.prosrc from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.prorettype <> 'trigger'::regtype and has_function_privilege('authenticated', p.oid, 'execute')`)).rows;
+    const ungated = rows.filter((r) => !EXEMPT.includes(r.proname) && !r.prosrc.includes('require_app_access') && !(r.proname.startsWith('admin_') && r.prosrc.includes('is_admin()')));
+    assert.deepEqual(ungated.map((r) => r.proname), [], 'gate these functions');
+  });
+  await test('Access gate: every member table carries the gate policy', async () => {
+    const missing = (await db.query(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind = 'r' and has_table_privilege('authenticated', c.oid, 'select,insert,update,delete')
+      and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname and p.policyname = 'private_access_gate' and p.permissive = 'RESTRICTIVE')`)).rows.map((r) => r.relname);
+    assert.deepEqual(missing, []);
+  });
+  await test('Access gate: rollback script restores the original functions and removes the gate (run in a transaction, then undone)', async () => {
+    const sql = readFileSync(new URL('../../supabase/rollback/20261210_private_access_gate_rollback.sql', import.meta.url), 'utf8');
+    await db.exec('begin');
+    try {
+      await db.exec(sql);
+      assert.equal((await db.query("select count(*)::int n from pg_proc where proname like '%\\_\\_core'")).rows[0].n, 0);
+      assert.equal((await db.query("select count(*)::int n from pg_policies where policyname = 'private_access_gate'")).rows[0].n, 0);
+      assert.ok((await as(OUT, 'select * from public.crossroads()')) !== undefined, 'original crossroads callable again');
+      assert.equal((await db.query("select count(*)::int n from public.app_access")).rows[0].n > 0, true, 'access list kept');
+    } finally { await db.exec('rollback'); }
+    await fails(as(OUT, 'select * from public.crossroads()'), /private testing/);
+  });
+}
 
 // ---------------------------------------------------------------- report
 const pass = results.filter((r) => r.ok).length;
