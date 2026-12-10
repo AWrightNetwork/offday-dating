@@ -2,7 +2,8 @@
 // wording (../../../lib/overlap.ts), so who you see, and why, is identical on web and in the app.
 // Photos come from the private bucket as short-lived signed links, only where the database allows it.
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
+import Press from '../components/Press';
 import { router, useFocusEffect } from 'expo-router';
 import { supabase } from '../lib/supabase';
 import { cardOverlap, roleLine, type SharedDay } from '../../../lib/overlap';
@@ -61,12 +62,12 @@ export default function Discover() {
           {top.bio ? <Text style={s.bio} numberOfLines={3}>{top.bio}</Text> : null}
         </View>
       </View>
-      {note && <Pressable onPress={() => router.push('/matches')}><Text style={s.note}>{note}</Text></Pressable>}
+      {note && <Press onPress={() => router.push('/matches')} accessibilityRole="link"><Text style={s.note}>{note}</Text></Press>}
       <View style={s.actions}>
-        <Pressable style={[s.btn, s.pass]} disabled={busy} onPress={() => act('pass')} accessibilityLabel={`Pass on ${top.first_name}`}>
-          <Text style={s.passText}>Pass</Text></Pressable>
-        <Pressable style={[s.btn, s.like]} disabled={busy} onPress={() => act('like')} accessibilityLabel={`Like ${top.first_name}`}>
-          <Text style={s.likeText}>Like</Text></Pressable>
+        <Press style={[s.btn, s.pass]} busy={busy} disabled={busy} accessibilityRole="button" onPress={() => act('pass')} accessibilityLabel={`Pass on ${top.first_name}`}>
+          <Text style={s.passText}>Pass</Text></Press>
+        <Press style={[s.btn, s.like]} busy={busy} disabled={busy} accessibilityRole="button" onPress={() => act('like')} accessibilityLabel={`Like ${top.first_name}`}>
+          <Text style={s.likeText}>Like</Text></Press>
       </View>
     </View>
   );
@@ -80,13 +81,13 @@ const s = StyleSheet.create({
   body: { padding: 16, gap: 4 },
   name: { fontSize: 22, fontWeight: '700' },
   meta: { fontSize: 15, color: '#475467' },
-  overlap: { fontSize: 15, fontWeight: '600', color: '#1F2A44' },
+  overlap: { fontSize: 15, fontWeight: '600', color: '#1f35b8' },
   bio: { fontSize: 15, marginTop: 4 },
-  note: { textAlign: 'center', color: '#1F2A44', fontWeight: '600' },
+  note: { textAlign: 'center', color: '#1f35b8', fontWeight: '600' },
   actions: { flexDirection: 'row', gap: 12 },
   btn: { flex: 1, borderRadius: 12, padding: 16, alignItems: 'center' },
   pass: { borderWidth: 1, borderColor: '#c9ccd4' },
-  like: { backgroundColor: '#1F2A44' },
+  like: { backgroundColor: '#2944e6' },
   passText: { fontSize: 17, fontWeight: '600' },
   likeText: { fontSize: 17, fontWeight: '600', color: '#fff' },
   empty: { padding: 24, gap: 8 },

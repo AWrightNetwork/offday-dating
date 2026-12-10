@@ -1,9 +1,10 @@
 // Crossroads home: the same `crossroads` database function and the same city-run grouping (../../../lib/cityRuns.ts)
 // the website uses, so both show identical results.
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { Link, Redirect, useFocusEffect } from 'expo-router';
 import { useSession } from '../lib/session';
+import Press from '../components/Press';
 import { supabase } from '../lib/supabase';
 import { cityRuns, runDates, type CityRun, type RunStop } from '../../../lib/cityRuns';
 
@@ -29,7 +30,7 @@ export default function Crossroads() {
 
   if (loading) return <ActivityIndicator style={{ marginTop: 48 }} />;
   if (!session) return <Redirect href="/sign-in" />;
-  if (access === false) return <Note title="You’re on the waitlist" body="Off Day is in private testing. We’ll email you when your city opens." action={<Pressable onPress={() => supabase.auth.signOut()}><Text style={s.link}>Sign out</Text></Pressable>} />;
+  if (access === false) return <Note title="You’re on the waitlist" body="Off Day is in private testing. We’ll email you when your city opens." action={<Press onPress={() => supabase.auth.signOut()} accessibilityRole="button" style={s.tap}><Text style={s.link}>Sign out</Text></Press>} />;
   if (access === null) return <ActivityIndicator style={{ marginTop: 48 }} />;
   if (status === 'none') return <Note title="Finish setting up" body="Create your profile at app.offdaydating.com for now. Profile setup in the app is next." />;
   if (status === 'pending') return <Note title="You’re on the list" body="We review every profile. Add every city and date you’ll be in so you’re ready the moment you’re approved." />;
@@ -39,8 +40,8 @@ export default function Crossroads() {
       data={runs ?? []}
       keyExtractor={(r) => r.key}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
-      ListHeaderComponent={<View style={s.head}><Link href="/discover" style={s.link}>Discover</Link><Link href="/matches" style={s.link}>Matches</Link>
-        <Pressable onPress={() => supabase.auth.signOut()}><Text style={s.link}>Sign out</Text></Pressable></View>}
+      ListHeaderComponent={<View style={s.head}><Link href="/discover" asChild><Press accessibilityRole="link" style={s.tap}><Text style={s.link}>Discover</Text></Press></Link><Link href="/matches" asChild><Press accessibilityRole="link" style={s.tap}><Text style={s.link}>Matches</Text></Press></Link>
+        <Press onPress={() => supabase.auth.signOut()} accessibilityRole="button" style={s.tap}><Text style={s.link}>Sign out</Text></Press></View>}
       ListEmptyComponent={runs ? <Note title="No crossroads yet" body="Add your upcoming cities and dates to see who’ll be there on the same days." /> : <ActivityIndicator style={{ marginTop: 48 }} />}
       renderItem={({ item }) => (
         <View style={s.card}>
@@ -58,8 +59,9 @@ function Note({ title, body, action }: { title: string; body: string; action?: R
 }
 
 const s = StyleSheet.create({
-  head: { flexDirection: 'row', justifyContent: 'space-between', padding: 16 },
-  link: { color: '#1F2A44', fontWeight: '600', fontSize: 16 },
+  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16 },
+  tap: { justifyContent: 'center' },
+  link: { color: '#1f35b8', fontWeight: '600', fontSize: 16 },
   card: { marginHorizontal: 16, marginBottom: 12, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: '#e4e7ec', gap: 4 },
   city: { fontSize: 19, fontWeight: '700' },
   dates: { fontSize: 15, color: '#475467' },

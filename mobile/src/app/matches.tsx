@@ -31,7 +31,7 @@ export default function Matches() {
 const s = StyleSheet.create({
   row: { paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#eaecf0' },
   name: { fontSize: 17, fontWeight: '600' },
-  unread: { color: '#1F2A44' },
+  unread: { color: '#1f35b8' },
   last: { color: '#667085', marginTop: 2 },
   empty: { padding: 24, color: '#667085' },
 });

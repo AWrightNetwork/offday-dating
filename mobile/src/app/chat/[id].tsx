@@ -1,9 +1,10 @@
 // Chat: the same `messages` table, live channel and read-marking as the website. Members can only insert
 // match_id and body (the database fills sender_id), so the app can't send as anyone else.
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { supabase } from '../../lib/supabase';
+import Press from '../../components/Press';
 import { useSession } from '../../lib/session';
 
 type Msg = { id: number; sender_id: string; body: string; created_at: string };
@@ -61,9 +62,9 @@ export default function Chat() {
       {error && <Text style={s.error}>{error}</Text>}
       <View style={s.composer}>
         <TextInput style={s.input} value={text} onChangeText={setText} placeholder="Message" multiline maxLength={2000} accessibilityLabel="Message" />
-        <Pressable style={[s.send, !text.trim() && { opacity: 0.4 }]} disabled={!text.trim()} onPress={send} accessibilityLabel="Send">
+        <Press accessibilityRole="button" style={[s.send, !text.trim() && { opacity: 0.4 }]} disabled={!text.trim()} onPress={send} accessibilityLabel="Send">
           <Text style={s.sendText}>Send</Text>
-        </Pressable>
+        </Press>
       </View>
     </KeyboardAvoidingView>
   );
