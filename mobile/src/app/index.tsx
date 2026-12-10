@@ -37,6 +37,7 @@ export default function Crossroads() {
 
   return (
     <FlatList
+      contentInsetAdjustmentBehavior="automatic"
       data={runs ?? []}
       keyExtractor={(r) => r.key}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
@@ -62,7 +63,7 @@ const s = StyleSheet.create({
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16 },
   tap: { justifyContent: 'center' },
   link: { color: '#1f35b8', fontWeight: '600', fontSize: 16 },
-  card: { marginHorizontal: 16, marginBottom: 12, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: '#e4e7ec', gap: 4 },
+  card: { marginHorizontal: 16, marginBottom: 12, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: '#e4e7ec', gap: 4, backgroundColor: '#ffffff' },
   city: { fontSize: 19, fontWeight: '700' },
   dates: { fontSize: 15, color: '#475467' },
   people: { fontSize: 15 },

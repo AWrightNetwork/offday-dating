@@ -13,6 +13,7 @@ export default function Matches() {
   }, []));
   return (
     <FlatList
+      contentInsetAdjustmentBehavior="automatic"
       data={rows ?? []}
       keyExtractor={(m) => m.match_id}
       ListEmptyComponent={rows ? <Text style={s.empty}>No matches yet. Like someone you’ll cross paths with.</Text> : undefined}
