@@ -1,11 +1,22 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 
-/** Founding invites and the one-time world-cities import. */
+/** Founding invites, unblocking a mistakenly blocked email, and the one-time world-cities import. */
 export default function SetupTools({ onMessage }: { onMessage: (m: string) => void }) {
   const [code, setCode] = useState('');
   const [cityMsg, setCityMsg] = useState('');
+  const [email, setEmail] = useState('');
+  const [why, setWhy] = useState('');
+  const [bans, setBans] = useState<{ total: number; older_than_a_year: number; keys_in_use: { version: number; key_present: boolean }[] } | null>(null);
+  useEffect(() => { createClient().rpc('admin_banned_summary').then(({ data }) => setBans(data ?? null)); }, []);
+  const unblock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const { data, error } = await createClient().rpc('admin_unblock_email', { email: email.trim(), note: why.trim() });
+    onMessage(error ? (error.message.includes('short reason') ? 'Add a short reason (5+ characters).' : 'Could not unblock. Try again.')
+      : data ? 'Unblocked. They can sign up again. Logged in the decision log.' : 'That email is not blocked.');
+    if (!error) { setEmail(''); setWhy(''); }
+  };
   const invite = async (e: React.FormEvent) => {
     e.preventDefault();
     const { error } = await createClient().rpc('admin_create_invite', { invite_code: code.trim(), uses: 1 });
@@ -25,6 +36,16 @@ export default function SetupTools({ onMessage }: { onMessage: (m: string) => vo
       <form onSubmit={invite} className="row">
         <label className="field" htmlFor="code"><span>New single-use code</span><input id="code" minLength={6} maxLength={40} required value={code} onChange={(e) => setCode(e.target.value)} /></label>
         <button className="btn small" style={{ marginBottom: 14 }}>Create</button>
+      </form>
+
+      <h2>Unblock an email</h2>
+      {bans && <p className="meta">{bans.total} blocked {bans.total === 1 ? 'email' : 'emails'}{bans.older_than_a_year > 0 && <>, {bans.older_than_a_year} older than a year (review them)</>}.
+        {bans.keys_in_use.some((k) => !k.key_present) && <b style={{ color: 'var(--warn)' }}> A blocking key is missing: blocks made with it no longer work. Restore it from your backup.</b>}</p>}
+      <p className="meta">When you remove someone for safety or abuse you can block their email from rejoining. Use this after an appeal or if a block was a mistake. The email is not stored.</p>
+      <form onSubmit={unblock}>
+        <label className="field" htmlFor="unblock-email"><span>Email</span><input id="unblock-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+        <label className="field" htmlFor="unblock-why"><span>Reason (goes in the decision log)</span><input id="unblock-why" minLength={5} required value={why} onChange={(e) => setWhy(e.target.value)} /></label>
+        <button className="btn small" style={{ marginBottom: 14 }}>Unblock</button>
       </form>
 
       <h2>World cities</h2>

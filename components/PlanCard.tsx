@@ -1,14 +1,30 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { sendToFriend } from '@/lib/share';
 import ActionButton from './ActionButton';
 import { DONE_FOR_MS } from '@/lib/actionState';
 import { type Plan, when, what, shareText, uberLink, mapsLink } from '@/lib/plans';
+import { googleCalLink } from '@/lib/calendar';
+import { checkinDue, localToday } from '@/lib/checkin';
 
-/** A plan inside the chat: accept / decline, then Share My Date, a ride and directions. */
-export default function PlanCard({ plan, me, name, onChange }: { plan: Plan; me: string | null; name: string; onChange: () => void }) {
+// iPhone, iPad and Mac open a calendar file in Apple Calendar; everything else opens Google Calendar.
+const isApple = () => typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+const calendarHref = (p: Plan, name: string) => (isApple() ? `/api/plans/${p.id}/calendar` : googleCalLink(p, name));
+
+/** A plan inside the chat: accept / decline, then Share My Date, add to calendar, a ride and directions. */
+export default function PlanCard({ plan, me, name, answer, onChange }: { plan: Plan; me: string | null; name: string; answer?: boolean; onChange: () => void }) {
   const [msg, setMsg] = useState('');
+  const [met, setMet] = useState<boolean | undefined>(answer);
+  useEffect(() => setMet(answer), [answer]);  // answers load just after the plans
+  const due = plan.status === 'accepted' && checkinDue(plan.plan_date, plan.city?.timezone);
+  const past = plan.plan_date < localToday(plan.city?.timezone);
+  async function checkin(didMeet: boolean) {
+    const { error } = await createClient().rpc('answer_meet_checkin', { target_plan: plan.id, did_meet: didMeet });
+    if (error) { setMsg('That did not save. Try again.'); return false; }
+    setTimeout(() => setMet(didMeet), DONE_FOR_MS);
+    return true;
+  }
   const mine = plan.proposer_id === me;
   async function respond(status: 'accepted' | 'declined' | 'cancelled') {
     setMsg('');
@@ -37,14 +53,31 @@ export default function PlanCard({ plan, me, name, onChange }: { plan: Plan; me:
           <ActionButton className="btn small ghost" onAction={() => respond('declined')} done="Sent">Can&apos;t make it</ActionButton>
         </div>
       )}
-      {plan.status === 'accepted' && (
+      {plan.status === 'accepted' && !past && (
         <div className="plan-actions">
           <button className="btn small" onClick={share}>Share My Date</button>
+          <a className="btn small ghost" href={calendarHref(plan, name)} target="_blank" rel="noopener noreferrer">Add to calendar</a>
           <a className="btn small ghost" href={uberLink(plan)} target="_blank" rel="noopener noreferrer">Get a ride</a>
           <a className="btn small ghost" href={mapsLink(plan)} target="_blank" rel="noopener noreferrer">Directions</a>
         </div>
       )}
-      {(plan.status === 'accepted' || (plan.status === 'proposed' && mine)) && (
+      {due && met === undefined && (
+        <div className="plan-checkin">
+          <b>Did you meet {name}?</b>
+          <small>Only you see your answer. It helps us see if Off Day works.</small>
+          <div className="plan-actions">
+            <ActionButton className="btn small" onAction={() => checkin(true)} done="Thanks">Yes, we met</ActionButton>
+            <ActionButton className="btn small ghost" onAction={() => checkin(false)} done="Thanks">Not this time</ActionButton>
+          </div>
+        </div>
+      )}
+      {due && met !== undefined && (
+        <div className="plan-checkin done">
+          {met ? 'Glad you met.' : 'Thanks for telling us.'}{' '}
+          <button className="linkish" onClick={() => setMet(undefined)}>Change</button>
+        </div>
+      )}
+      {(plan.status === 'accepted' || (plan.status === 'proposed' && mine)) && !due && (
         <ActionButton className="plan-cancel" onAction={() => respond('cancelled')}>Cancel plan</ActionButton>
       )}
       {msg && <div className="meta" role="status">{msg}</div>}

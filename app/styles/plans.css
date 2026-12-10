@@ -22,3 +22,8 @@
 .composer-wrap { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: min(480px, 100%); background: #fff; padding: 10px 14px 22px; box-shadow: 0 -8px 24px rgba(27,27,31,.06); z-index: 6; }
 .composer-wrap .composer { position: static; transform: none; width: auto; padding: 0; box-shadow: none; }
 @media (min-width: 960px) { .app-main .composer-wrap { left: calc(248px + (100% - 248px) / 2); width: min(640px, calc(100% - 296px)); border-radius: 20px 20px 0 0; } }
+.plan-checkin { margin-top: 12px; padding: 12px; border-radius: 14px; background: #eef3ff; display: flex; flex-direction: column; gap: 4px; }
+.plan-checkin small { color: var(--mute); }
+.plan-checkin .plan-actions { margin-top: 6px; }
+.plan-checkin.done { flex-direction: row; align-items: center; gap: 6px; font-size: 14px; color: var(--mute); background: transparent; padding: 4px 0 0; }
+.plan-checkin .linkish { border: 0; background: none; padding: 0 4px; min-height: 32px; font: inherit; font-weight: 700; color: var(--blue-ink); text-decoration: underline; }

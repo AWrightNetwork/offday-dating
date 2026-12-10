@@ -42,7 +42,7 @@ export default function Day() {
     sb.from('likes').select('likee_id').then(({ data }) => setLiked(new Set((data ?? []).map((l) => l.likee_id as string))));
     Promise.all([
       sb.rpc('my_matches'),
-      sb.from('plans').select('*, city:cities(name, region, country)').eq('plan_date', date).in('status', ['proposed', 'accepted']),
+      sb.from('plans').select('*, city:cities(name, region, country, timezone)').eq('plan_date', date).in('status', ['proposed', 'accepted']),
     ]).then(([{ data: ms }, { data: ps }]) => {
       const names = new Map(((ms ?? []) as MatchRow[]).map((m) => [m.match_id, m.first_name]));
       setPlans(((ps ?? []) as Plan[]).filter((p) => names.has(p.match_id)).map((p) => ({ ...p, name: names.get(p.match_id)! }))

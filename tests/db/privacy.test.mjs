@@ -17,12 +17,17 @@ async function test(name, fn) {
 await db.exec(`
   create role anon nologin; create role authenticated nologin; create role service_role nologin;
   create schema auth;
-  create table auth.users (id uuid primary key);
+  create table auth.users (id uuid primary key, email text);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
   grant usage on schema public to anon, authenticated;
+  -- Supabase Vault stand-in (holds the banned-email key)
+  create schema vault;
+  create table vault.decrypted_secrets (name text primary key, decrypted_secret text);
+  create function vault.create_secret(secret text, name text, description text default null) returns uuid language sql as
+    $$ insert into vault.decrypted_secrets values (name, secret); select gen_random_uuid() $$;
 `);
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261130000100_core_schema.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/seed.sql', import.meta.url), 'utf8'));
@@ -397,6 +402,8 @@ await db.exec(readFileSync(new URL('../../supabase/migrations/20261130000900_cro
 // Safety tools build on Crossroads' notification kinds, so they load right after it.
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000900_safety_admin.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261201001100_one_visibility_rule.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261202000100_meet_checkins.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261202000200_banned_emails.sql', import.meta.url), 'utf8'));
 const P = '00000000-0000-4000-8000-00000000c0f1', Q = '00000000-0000-4000-8000-00000000c0f2',
       R = '00000000-0000-4000-8000-00000000c0f3', S = '00000000-0000-4000-8000-00000000c0f4';
 await db.query('insert into auth.users (id) values ($1), ($2), ($3), ($4)', [P, Q, R, S]);
@@ -592,6 +599,245 @@ await test('No role name says "crew", and the three renamed roles keep their ids
   for (const n of ['Film and TV production', 'Festival production', 'Pilots and flight attendants']) assert.ok(rows.some((r) => r.name === n), n);
 });
 
+
+// ---------------------------------------------------------------- "Did you meet?" check-in
+const X = '00000000-0000-4000-8000-00000000c4e1', Y = '00000000-0000-4000-8000-00000000c4e2';
+await db.query('insert into auth.users (id) values ($1), ($2)', [X, Y]);
+await mk(X, 'Xan'); await mk(Y, 'Yara');
+await db.query("update public.profiles set status = 'approved' where id in ($1, $2)", [X, Y]);
+await as(X, 'insert into public.stops (user_id, stop_date, city_id) values ($1, $2, $3)', [X, day(16), DEN]);
+await as(Y, 'insert into public.stops (user_id, stop_date, city_id) values ($1, $2, $3)', [Y, day(16), DEN]);
+await as(X, 'select public.like_member($1)', [Y]);
+const xy = (await as(Y, 'select public.like_member($1) m', [X]))[0].m;
+const mkPlan = async (status, offsetDays) => (await db.query(
+  `insert into public.plans (match_id, proposer_id, plan_date, city_id, slot, kind, place, status)
+   values ($1, $2, (now() at time zone 'America/Denver')::date + $4::int, $3, 'evening', 'drinks', 'Some Bar', $5) returning id`,
+  [xy, X, DEN, offsetDays, status])).rows[0].id;
+const pastPlan = await mkPlan('accepted', -1), futurePlan = await mkPlan('accepted', 3), openPlan = await mkPlan('proposed', -1);
+const silentPlan = await mkPlan('accepted', -5);  // nobody answers this one (and it's past the 3-day catch-up)
+const checkins = (u) => as(u, "select match_id from public.notifications where kind = 'checkin' and read_at is null");
+
+await test('Check-in: the day after an accepted plan, both people are asked once', async () => {
+  assert.equal((await db.query('select public.queue_meet_checkins(true) n')).rows[0].n, 2);
+  assert.equal((await db.query('select public.queue_meet_checkins(true) n')).rows[0].n, 0, 'not asked twice');
+  assert.equal((await checkins(X)).length, 1); assert.equal((await checkins(Y)).length, 1);
+  await fails(as(X, 'select public.queue_meet_checkins()'), /permission denied/);
+});
+await test('Check-in: only the two people can answer, only for accepted plans that have happened', async () => {
+  await fails(as(U.amy, 'select public.answer_meet_checkin($1, true)', [pastPlan]), /not allowed/);
+  await fails(as(X, 'select public.answer_meet_checkin($1, true)', [futurePlan]), /not yet/);
+  await fails(as(X, 'select public.answer_meet_checkin($1, true)', [openPlan]), /only accepted/);
+  await fails(as(X, "insert into public.meet_checkins (plan_id, user_id, plan_date, city_id, met) values ($1, $2, current_date, $3, true)", [pastPlan, X, DEN]), /permission denied/);
+});
+await test('Check-in: an answer is private, can be changed, and clears the question', async () => {
+  await as(X, 'select public.answer_meet_checkin($1, false)', [pastPlan]);
+  await as(X, 'select public.answer_meet_checkin($1, true)', [pastPlan]);
+  assert.deepEqual((await as(X, 'select met from public.meet_checkins')).map((r) => r.met), [true]);
+  assert.equal((await as(Y, 'select * from public.meet_checkins')).length, 0, 'the other person cannot see it');
+  assert.equal((await checkins(X)).length, 0, 'question marked answered');
+  assert.equal((await checkins(Y)).length, 1, 'still open for the other person');
+});
+await test('Pilot numbers: admins see totals only; members are refused', async () => {
+  await fails(as(X, 'select public.admin_pilot_stats()'), /admins only/);
+  let st = (await as(U.admin, 'select public.admin_pilot_stats() s'))[0].s;
+  assert.equal(st.accepted_plans, 2, 'only accepted plans whose date has passed');
+  assert.equal(st.one_answer_yes, 1); assert.equal(st.both_yes, 0);
+  assert.equal(st.no_answers, 1, 'unanswered plan counted as no answer');
+  assert.equal(st.both_no + st.one_answer_no + st.one_yes_one_no, 0, 'unanswered is never counted as did not meet');
+  await as(Y, 'select public.answer_meet_checkin($1, false)', [pastPlan]);
+  st = (await as(U.admin, 'select public.admin_pilot_stats() s'))[0].s;
+  assert.equal(st.one_yes_one_no, 1, 'answers are independent'); assert.equal(st.one_answer_yes, 0);
+  await as(Y, 'select public.answer_meet_checkin($1, true)', [pastPlan]);
+  st = (await as(U.admin, 'select public.admin_pilot_stats() s'))[0].s;
+  assert.equal(st.both_yes, 1); assert.equal(st.one_yes_one_no, 0);
+  assert.equal(st.days, 30); assert.equal((await as(U.admin, 'select public.admin_pilot_stats(365) s'))[0].s.days, 30, 'capped at 30 days');
+  void silentPlan;
+  assert.ok(!JSON.stringify(st).includes(X) && !JSON.stringify(st).includes('Xan'), 'no ids or names');
+});
+
+// ---------------------------------------------------------------- check-in review (Dec 9)
+{
+  const MUM = (await db.query("insert into public.cities (name, region, country, timezone, ascii_name, population) values ('Mumbai', null, 'IN', 'Asia/Kolkata', 'Mumbai', 12000000) returning id")).rows[0].id;
+  const LAG = await city('Lagos');
+  const plan = async (match, by, date, cityId, status = 'accepted') => (await db.query(
+    `insert into public.plans (match_id, proposer_id, plan_date, city_id, slot, kind, place, status)
+     values ($1, $2, $3::date, $4, 'evening', 'drinks', 'Some Bar', $5) returning id`, [match, by, date, cityId, status])).rows[0].id;
+  const asked = async (u, p) => (await db.query("select count(*)::int n from public.notifications where kind = 'checkin' and user_id = $1 and about_plan = $2", [u, p])).rows[0].n;
+  const run = async (at) => (await db.query('select public.queue_meet_checkins(false, $1::timestamptz) n', [at])).rows[0].n;
+
+  await test('Check-in: two accepted plans in one match on the same date each get their own question, and answering one leaves the other', async () => {
+    const a = await plan(xy, X, '2027-02-01', DEN), b = await plan(xy, Y, '2027-02-01', DEN);
+    await run('2027-02-02 18:07+00');  // 11:07 in Denver
+    for (const u of [X, Y]) { assert.equal(await asked(u, a), 1); assert.equal(await asked(u, b), 1); }
+    await db.query("update public.plans set plan_date = (now() at time zone 'America/Denver')::date - 1 where id in ($1, $2)", [a, b]);
+    await as(X, 'select public.answer_meet_checkin($1, true)', [a]);
+    const open = (await db.query("select about_plan from public.notifications where kind = 'checkin' and user_id = $1 and read_at is null and about_plan in ($2, $3)", [X, a, b])).rows.map((r) => r.about_plan);
+    assert.deepEqual(open, [b], 'only the answered plan is cleared');
+    await as(Y, 'select public.mark_match_read($1)', [xy]);
+    assert.equal((await db.query("select count(*)::int n from public.notifications where kind = 'checkin' and user_id = $1 and read_at is null and about_plan in ($2, $3)", [Y, a, b])).rows[0].n, 2,
+      'opening the chat leaves check-in questions until they are answered');
+    await db.query('delete from public.plans where id in ($1, $2)', [a, b]);
+  });
+  await test('Check-in: the hourly job is idempotent; running it again, or inserting a duplicate, never makes a second question', async () => {
+    const p = await plan(xy, X, '2027-02-10', DEN);
+    for (let i = 0; i < 3; i++) await run('2027-02-11 18:07+00');
+    await db.query('select public.queue_meet_checkins(true, $1::timestamptz)', ['2027-02-11 23:07+00']);
+    assert.equal(await asked(X, p), 1); assert.equal(await asked(Y, p), 1);
+    await fails(db.query("insert into public.notifications (user_id, kind, match_id, about_plan) values ($1, 'checkin', $2, $3)", [X, xy, p]), /duplicate key/);
+    await db.query('delete from public.plans where id = $1', [p]);
+  });
+  await test('Check-in: 10am local in each city, through daylight-saving changes and half-hour time zones, with catch-up for 3 days', async () => {
+    const den = await plan(xy, X, '2027-03-13', DEN), lag = await plan(xy, X, '2027-03-13', LAG), mum = await plan(xy, X, '2027-03-13', MUM);
+    // US clocks spring forward on Mar 14, 2027: Denver is UTC-6 from 2am that day.
+    await run('2027-03-14 15:07+00');  // Denver 09:07 MDT, Lagos 16:07, Mumbai 20:37
+    assert.equal(await asked(X, den), 0, 'Denver: not before 10am, even on the change day');
+    assert.equal(await asked(X, lag), 1); assert.equal(await asked(X, mum), 1);
+    await run('2027-03-14 16:07+00');  // Denver 10:07 MDT
+    assert.equal(await asked(X, den), 1, 'Denver: asked at 10am local after the change');
+    const fall = await plan(xy, X, '2027-11-06', DEN);  // clocks fall back Nov 7: Denver is UTC-7
+    await run('2027-11-07 16:07+00'); assert.equal(await asked(X, fall), 0, '09:07 MST');
+    await run('2027-11-08 05:07+00'); assert.equal(await asked(X, fall), 1, 'a missed 10am run is caught up the same evening (22:07 MST)');
+    const ind = await plan(xy, X, '2027-05-01', MUM);
+    await run('2027-05-02 04:07+00'); assert.equal(await asked(X, ind), 0, 'Mumbai 09:37');
+    await run('2027-05-02 05:07+00'); assert.equal(await asked(X, ind), 1, 'Mumbai 10:37');
+    const late = await plan(xy, X, '2027-05-01', MUM);
+    await run('2027-05-03 01:07+00'); assert.equal(await asked(X, late), 1, 'missed runs: a plan two days old is caught up, even before 10am');
+    const old = await plan(xy, X, '2027-04-27', MUM);
+    await run('2027-05-03 05:07+00'); assert.equal(await asked(X, old), 0, 'more than 3 days old: left to the plan card');
+    await db.query('delete from public.plans where id = any($1::uuid[])', [[den, lag, mum, fall, ind, late, old]]);
+  });
+  await test('Check-in: nobody is asked across a block, after an unmatch, or while not approved or on a safety hold', async () => {
+    const ids = ['00000000-0000-4000-8000-0000000007a1', '00000000-0000-4000-8000-0000000007a2', '00000000-0000-4000-8000-0000000007a3',
+                 '00000000-0000-4000-8000-0000000007a4', '00000000-0000-4000-8000-0000000007a5', '00000000-0000-4000-8000-0000000007a6'];
+    for (const [i, id] of ids.entries()) { await db.query('insert into auth.users (id) values ($1)', [id]); await mk(id, 'Chk' + i); }
+    await db.query("update public.profiles set status = 'approved' where id = any($1::uuid[])", [ids]);
+    const pair = async (a, b) => (await db.query('insert into public.matches (user_a, user_b) values (least($1::uuid, $2::uuid), greatest($1::uuid, $2::uuid)) returning id', [a, b])).rows[0].id;
+    const mBlock = await pair(ids[0], ids[1]), mEnded = await pair(ids[2], ids[3]), mHold = await pair(ids[4], ids[5]);
+    await db.query('insert into public.blocks (blocker_id, blocked_id) values ($1, $2)', [ids[0], ids[1]]);
+    await db.query('update public.matches set ended_at = now() where id = $1', [mEnded]);
+    await db.query('update public.profiles set safety_hold_at = now() where id = $1', [ids[4]]);
+    const pb = await plan(mBlock, ids[0], '2027-06-01', DEN), pe = await plan(mEnded, ids[2], '2027-06-01', DEN), ph = await plan(mHold, ids[4], '2027-06-01', DEN);
+    await run('2027-06-02 18:07+00');
+    for (const [p, a, b] of [[pb, ids[0], ids[1]], [pe, ids[2], ids[3]]]) { assert.equal(await asked(a, p) + await asked(b, p), 0); }
+    assert.equal(await asked(ids[4], ph), 0, 'held member not asked'); assert.equal(await asked(ids[5], ph), 1, 'the other person still is');
+    await db.query('update public.profiles set safety_hold_at = null where id = $1', [ids[4]]);  // leave no held member for the sweep
+    // A suspended member can't answer; a block afterwards doesn't stop an answer about a meeting that happened.
+    await db.query("update public.plans set plan_date = (now() at time zone 'America/Denver')::date - 1 where id in ($1, $2)", [pb, ph]);
+    await db.query("update public.profiles set status = 'suspended' where id = $1", [ids[5]]);
+    await fails(as(ids[5], 'select public.answer_meet_checkin($1, true)', [ph]), /not allowed/);
+    await db.query("update public.profiles set status = 'approved' where id = $1", [ids[5]]);
+    await as(ids[0], 'select public.answer_meet_checkin($1, true)', [pb]);
+  });
+  await test('Check-in: the nightly purge leaves check-ins alone; a purged plan takes its questions with it and its answers stay as counts', async () => {
+    const p = await plan(xy, X, '2027-07-01', DEN);
+    await run('2027-07-02 18:07+00');
+    await db.query("insert into public.meet_checkins (plan_id, user_id, plan_date, city_id, met) values ($1, $2, '2027-07-01', $3, true)", [p, X, DEN]);
+    await db.query('select public.purge_old_data()');
+    assert.equal(await asked(X, p), 1, 'fresh check-in kept by the purge');
+    await db.query('delete from public.plans where id = $1', [p]);
+    assert.equal(await asked(X, p), 0, 'question deleted with the plan');
+    assert.equal((await db.query("select count(*)::int n from public.meet_checkins where plan_id is null and user_id = $1 and plan_date = '2027-07-01'", [X])).rows[0].n, 1, 'answer kept, unlinked');
+  });
+}
+
+// ---------------------------------------------------------------- banned emails (revised Dec 9)
+const Z = '00000000-0000-4000-8000-00000000b4e1', Z2 = '00000000-0000-4000-8000-00000000b4e2', Z3 = '00000000-0000-4000-8000-00000000b4e3';
+await db.query("insert into auth.users (id, email) values ($1, 'Zed.Test+tour@gmail.com'), ($2, 'zedtest@googlemail.com'), ($3, 'zed.other@gmail.com')", [Z, Z2, Z3]);
+await mk(Z, 'Zed');
+const norm = async (e) => (await db.query('select public.normalize_email($1) n', [e])).rows[0].n;
+const fp = async (e) => (await db.query('select public.email_fingerprint($1, 1) f', [e])).rows[0].f;
+await test('Email normalization: Gmail dots and +tags, googlemail, case and spaces', async () => {
+  assert.equal(await norm('Zed.Test+tour@gmail.com'), 'zedtest@gmail.com', 'Gmail dot and plus aliases');
+  assert.equal(await norm('z.e.d.t.e.s.t@googlemail.com'), 'zedtest@gmail.com', 'googlemail is gmail');
+  assert.equal(await norm('  ZEDTEST@GMAIL.COM  '), 'zedtest@gmail.com', 'case and surrounding spaces');
+  assert.equal(await fp('Zed.Test+tour@gmail.com'), await fp('zedtest@googlemail.com'));
+});
+await test('Email normalization: other providers are never stripped; different addresses stay different', async () => {
+  assert.equal(await norm('jo+work@outlook.com'), 'jo+work@outlook.com', 'plus kept outside Gmail');
+  assert.equal(await norm('jo.smith@company.com'), 'jo.smith@company.com', 'dots kept outside Gmail');
+  assert.notEqual(await fp('jo+work@outlook.com'), await fp('jo@outlook.com'));
+  assert.notEqual(await fp('jo.smith@company.com'), await fp('josmith@company.com'));
+  assert.notEqual(await fp('zedtest@gmail.com'), await fp('zedtest@yahoo.com'), 'same name, different provider');
+  assert.notEqual(await fp('zedtest@gmail.com'), await fp('zedtest2@gmail.com'));
+  assert.notEqual(await fp('zed.test@gmail.com.evil.com'), await fp('zedtest@gmail.com'), 'look-alike domains are not Gmail');
+  assert.equal(await norm('not an email'), null); assert.equal(await norm('+@gmail.com'), null);
+});
+await test('Email normalization: no false collisions across a spread of real-looking addresses', async () => {
+  const list = ['ann@gmail.com', 'ann1@gmail.com', 'an.n2@gmail.com', 'ann@outlook.com', 'ann+1@outlook.com', 'ann@icloud.com', 'a.nn@icloud.com',
+    'ann@me.com', 'ann@offdaydating.com', 'ann.lee@gmail.com', 'annlee@outlook.com', 'ann_lee@gmail.com', 'ann-lee@gmail.com', 'ann@gmail.co'];
+  const prints = await Promise.all(list.map(fp));
+  assert.equal(new Set(prints).size, list.length, 'every address keeps its own fingerprint');
+});
+await test('Removing a member does not block their email unless an admin chooses to, with a reason', async () => {
+  const before = (await db.query('select count(*)::int n from public.banned_emails')).rows[0].n;
+  await fails(as(U.admin, "select public.admin_remove_member($1, 'Harassment, confirmed', true)", [Z]), /choose why/);
+  await as(U.admin, "select public.admin_remove_member($1, 'Harassment, confirmed', true, 'abuse')", [Z]);
+  assert.equal((await db.query('select count(*)::int n from public.banned_emails')).rows[0].n, before + 1);
+  assert.equal((await db.query("select reason from public.banned_emails order by banned_at desc limit 1")).rows[0].reason, 'abuse');
+  assert.equal((await db.query("select count(*)::int n from public.banned_emails where fingerprint like '%@%'")).rows[0].n, 0, 'no plain emails stored');
+  await fails(mk(Z2, 'Zed again'), /account_unavailable/);
+  await mk(Z3, 'Zoe');  // a different address still works
+  // An ordinary removal (no tick) blocks nothing.
+  const O = '00000000-0000-4000-8000-00000000b4e9';
+  await db.query("insert into auth.users (id, email) values ($1, 'ordinary.leaver@outlook.com')", [O]); await mk(O, 'Ola');
+  await as(U.admin, "select public.admin_remove_member($1, 'Asked to leave the pilot')", [O]);
+  assert.equal((await db.query('select public.is_email_banned($1) b', ['ordinary.leaver@outlook.com'])).rows[0].b, false);
+});
+await test('A missing ban key never stops a removal: the member is removed and the admin is told the email was not blocked', async () => {
+  const K = '00000000-0000-4000-8000-00000000b4eb';
+  await db.query("insert into auth.users (id, email) values ($1, 'keyless.case@outlook.com')", [K]); await mk(K, 'Kit');
+  const saved = (await db.query("select decrypted_secret from vault.decrypted_secrets where name = 'offday_ban_key'")).rows[0].decrypted_secret;
+  await db.query("delete from vault.decrypted_secrets where name = 'offday_ban_key'");
+  try {
+    const r = (await as(U.admin, "select public.admin_remove_member($1, 'Threats, confirmed', true, 'safety') r", [K]))[0].r;
+    assert.equal(r, 'removed_key_missing');
+    assert.equal((await db.query('select status from public.profiles where id = $1', [K])).rows[0].status, 'suspended', 'removed anyway');
+    const last = (await db.query("select action, note from public.admin_audit where member_id = $1 order by id desc limit 1", [K])).rows[0];
+    assert.equal(last.action, 'email_not_blocked'); assert.match(last.note, /key is missing/);
+  } finally {
+    await db.query("insert into vault.decrypted_secrets values ('offday_ban_key', $1)", [saved]);
+  }
+  assert.equal((await as(U.admin, "select public.admin_remove_member($1, 'Asked to leave the pilot') r", [K]))[0].r, 'removed', 'plain removal');
+});
+await test('Email normalization trims tabs and newlines as well as spaces', async () => {
+  assert.equal(await norm('\tZed.Test@gmail.com\n'), 'zedtest@gmail.com');
+});
+await test('Banned emails use HMAC-SHA256 with a secret key (RFC 4231 test vector), not a plain hash', async () => {
+  const h = (await db.query("select encode(public.hmac_sha256(convert_to('Jefe', 'UTF8'), convert_to('what do ya want for nothing?', 'UTF8')), 'hex') h")).rows[0].h;
+  assert.equal(h, '5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843');
+  const plain = (await db.query("select encode(sha256(convert_to('zedtest@gmail.com', 'UTF8')), 'hex') h")).rows[0].h;
+  assert.equal((await db.query('select count(*)::int n from public.banned_emails where fingerprint = $1', [plain])).rows[0].n, 0);
+  await fails(as(X, 'select public.ban_key(1)'), /permission denied/);
+  await fails(as(X, "select public.email_fingerprint('a@b.com', 1)"), /permission denied/);
+});
+await test('Blocking and unblocking are in the decision log; unblocking needs an admin and a reason', async () => {
+  const acts = (await db.query("select action from public.admin_audit where member_id = $1 order by id", [Z])).rows.map((r) => r.action);
+  assert.deepEqual(acts.slice(-2), ['remove', 'email_blocked']);
+  await fails(as(X, "select public.admin_unblock_email('zedtest@gmail.com', 'mistake here')"), /admins only/);
+  await fails(as(U.admin, "select public.admin_unblock_email('zedtest@gmail.com', 'x')"), /short reason/);
+});
+await test('Key rotation: a new key is used for new blocks, and every old block still holds', async () => {
+  await db.query("insert into vault.decrypted_secrets values ('offday_ban_key_v2', 'a-different-random-secret-for-key-two')");
+  const W = '00000000-0000-4000-8000-00000000b4ea';
+  await db.query("insert into auth.users (id, email) values ($1, 'scam.ring@outlook.com')", [W]); await mk(W, 'Wes');
+  await as(U.admin, "select public.admin_remove_member($1, 'Scam reports, confirmed', true, 'scam')", [W]);
+  assert.equal((await db.query("select key_version from public.banned_emails where reason = 'scam'")).rows[0].key_version, 2);
+  assert.equal((await db.query("select public.is_email_banned('zedtest@gmail.com') b")).rows[0].b, true, 'key 1 block still holds');
+  assert.equal((await db.query("select public.is_email_banned('scam.ring@outlook.com') b")).rows[0].b, true, 'key 2 block holds');
+  const sum = (await as(U.admin, 'select public.admin_banned_summary() s'))[0].s;
+  assert.equal(sum.current_key, 2); assert.ok(sum.keys_in_use.every((k) => k.key_present), 'every key in use is present');
+  assert.ok(!JSON.stringify(sum).match(/[0-9a-f]{64}/), 'no fingerprints in the summary');
+});
+await test('Banned list survives the account being deleted; a mistaken block is reversed by an admin', async () => {
+  await db.query('delete from auth.users where id = $1', [Z]);
+  const Z4 = '00000000-0000-4000-8000-00000000b4e4';
+  await db.query("insert into auth.users (id, email) values ($1, 'ZED.TEST@gmail.com')", [Z4]);
+  await fails(mk(Z4, 'Zed'), /account_unavailable/);
+  assert.equal((await as(U.admin, "select public.admin_unblock_email('Zed.Test@GMAIL.com', 'Wrong person, reviewed') ok"))[0].ok, true);
+  assert.equal((await db.query("select count(*)::int n from public.admin_audit where action = 'email_unblocked'")).rows[0].n, 1);
+  await mk(Z4, 'Zed');  // a false positive can join after unblocking
+});
+
 // ---------------------------------------------------------------- attacker sweep
 // Runs last, over everything the tests above created. For each table, the rows a member should see are
 // written out here independently of the policies; any extra row a member can read, or any write that
@@ -600,13 +846,13 @@ const OWN = {
   admins: 'false', // non-admins only below
   blocks: 'blocker_id = $1', cities: 'true', role_categories: 'true',
   likes: 'liker_id = $1', match_mutes: 'user_id = $1', notifications: 'user_id = $1', passes: 'user_id = $1',
-  photos: 'user_id = $1', profiles: 'id = $1', push_subscriptions: 'user_id = $1', reports: 'reporter_id = $1', stops: 'user_id = $1',
+  photos: 'user_id = $1', meet_checkins: 'user_id = $1', profiles: 'id = $1', push_subscriptions: 'user_id = $1', reports: 'reporter_id = $1', stops: 'user_id = $1',
   matches: '$1 in (user_a, user_b)',
   messages: 'exists (select 1 from public.matches m where m.id = match_id and $1 in (m.user_a, m.user_b))',
   plans: `exists (select 1 from public.matches m where m.id = match_id and $1 in (m.user_a, m.user_b) and m.ended_at is null
           and not exists (select 1 from public.blocks b where (b.blocker_id, b.blocked_id) in ((m.user_a, m.user_b), (m.user_b, m.user_a))))`,
 };
-const CLOSED = ['invites', 'invite_redemptions', 'blocked_terms', 'admin_audit']; // nobody but the server
+const CLOSED = ['invites', 'invite_redemptions', 'blocked_terms', 'admin_audit', 'banned_emails']; // nobody but the server
 const tables = (await db.query("select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and relkind = 'r' order by 1")).rows.map((r) => r.relname);
 const members = (await db.query('select p.id from public.profiles p where not exists (select 1 from public.admins a where a.user_id = p.id)')).rows.map((r) => r.id);
 // Give every member something in each personal table, so the sweep has other people's rows to try.
@@ -640,7 +886,7 @@ await test('Attacker sweep: members cannot change or delete anyone else\'s rows,
   const set = { blocks: 'created_at = now()', likes: 'created_at = now()', match_mutes: 'created_at = now()', notifications: 'read_at = now()',
     passes: 'created_at = now()', photos: 'position = 5', profiles: "first_name = 'X'", push_subscriptions: "p256dh = 'x'", reports: "status = 'open'",
     stops: "day_type = 'off'", matches: 'ended_at = now()', messages: "body = 'x'", plans: "status = 'cancelled'",
-    admins: 'user_id = user_id', invites: "note = 'x'", invite_redemptions: 'user_id = user_id', blocked_terms: "kind = 'slur'", admin_audit: "note = 'x'" };
+    admins: 'user_id = user_id', invites: "note = 'x'", invite_redemptions: 'user_id = user_id', blocked_terms: "kind = 'slur'", admin_audit: "note = 'x'", meet_checkins: 'met = true', banned_emails: "reason = 'x'" };
   const notMine = (t) => (t in OWN && OWN[t] !== 'false' ? `not (${OWN[t]})` : 'true');
   let tried = 0;
   for (const m of members.slice(0, 5)) {
@@ -830,7 +1076,7 @@ await test('Day notes: private to their owner and limited to 500 characters', as
 await test('Attacker sweep: only the listed functions are callable, and none by signed-out visitors', async () => {
   const MEMBER = ['admin_create_invite', 'admin_member_queue', 'admin_resolve_report', 'admin_set_member', 'block_member', 'can_send_in',
     'can_view_photo_owner', 'crossroads', 'discover_feed', 'ended_matches', 'get_profile_card', 'guess_cities', 'is_admin', 'like_member',
-    'mark_crossroads_read', 'mark_match_read', 'my_blocks', 'my_matches', 'my_route_count', 'admin_hold', 'admin_remove_member', 'admin_report_queue', 'admin_audit_log', 'pass_member', 'propose_plan', 'redeem_invite', 'register_push', 'respond_plan',
+    'mark_crossroads_read', 'mark_match_read', 'my_blocks', 'my_matches', 'my_route_count', 'admin_hold', 'admin_remove_member', 'admin_report_queue', 'admin_audit_log', 'admin_pilot_stats', 'admin_unblock_email', 'admin_banned_summary', 'answer_meet_checkin', 'pass_member', 'propose_plan', 'redeem_invite', 'register_push', 'respond_plan',
     'search_cities', 'unblock_member', 'unmatch'];
   const callable = async (role) => (await db.query(`select distinct p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prorettype <> 'trigger'::regtype and has_function_privilege($1, p.oid, 'execute') order by 1`, [role])).rows.map((r) => r.proname);
@@ -844,6 +1090,19 @@ await test('Attacker sweep: admin functions refuse non-admins', async () => {
   await fails(as(m, "select public.admin_resolve_report(gen_random_uuid(), 'dismissed', 'x')"), /admins only/);
   await fails(as(m, "select public.admin_set_member($1, 'approved')", [members[1]]), /admins only/);
   await fails(as(m, "select public.admin_create_invite('ATTACK1')"), /admins only/);
+});
+
+await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside a transaction, then undone)', async () => {
+  const sql = readFileSync(new URL('../../supabase/rollback/20261202_pilot_tools_rollback.sql', import.meta.url), 'utf8')
+    .replace(/^begin;$/m, '').replace(/^commit;$/m, '');
+  await db.exec('begin');
+  try {
+    await db.exec(sql);
+    const left = (await db.query("select count(*)::int n from pg_class where relname in ('meet_checkins', 'banned_emails')")).rows[0].n;
+    assert.equal(left, 0, 'tables removed');
+    assert.equal((await db.query("select count(*)::int n from pg_trigger where tgname = 'profiles_refuse_banned'")).rows[0].n, 0);
+  } finally { await db.exec('rollback'); }
+  assert.equal((await db.query("select count(*)::int n from pg_class where relname = 'meet_checkins'")).rows[0].n, 1, 'undone after the test');
 });
 
 // ---------------------------------------------------------------- report

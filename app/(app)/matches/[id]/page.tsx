@@ -52,9 +52,16 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
   const meRef = useRef<string | null>(null);
   const chan = useRef<ReturnType<ReturnType<typeof createClient>['channel']> | null>(null);
   const [ended, setEnded] = useState<{ first_name: string; other_id: string; ended_at: string } | null>(null);
-  const loadPlans = useCallback(() => {
-    createClient().from('plans').select('*, city:cities(name, region, country)').eq('match_id', id).order('created_at')
-      .then(({ data }) => setPlans((data ?? []) as unknown as Plan[]));
+  const [answers, setAnswers] = useState<Record<string, boolean>>({});  // your own "Did you meet?" answers
+  const loadPlans = useCallback(async () => {
+    const sb = createClient();
+    const { data } = await sb.from('plans').select('*, city:cities(name, region, country, timezone)').eq('match_id', id).order('created_at');
+    const list = (data ?? []) as unknown as Plan[];
+    setPlans(list);
+    const accepted = list.filter((p) => p.status === 'accepted').map((p) => p.id);
+    if (!accepted.length) return;
+    const { data: mine } = await sb.from('meet_checkins').select('plan_id, met').in('plan_id', accepted);
+    setAnswers(Object.fromEntries((mine ?? []).map((a) => [a.plan_id as string, a.met as boolean])));
   }, [id]);
   const bottom = useRef<HTMLDivElement>(null);
   const urls = usePhotoUrls([other?.photo_path]);
@@ -208,7 +215,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
             </div>
           ) };
         }),
-          ...plans.map((pl) => ({ at: pl.created_at, el: <PlanCard key={'p' + pl.id} plan={pl} me={me} name={other.first_name} onChange={loadPlans} /> }))]
+          ...plans.map((pl) => ({ at: pl.created_at, el: <PlanCard key={'p' + pl.id} plan={pl} me={me} name={other.first_name} answer={answers[pl.id]} onChange={loadPlans} /> }))]
           .sort((a, b) => a.at.localeCompare(b.at)).map((x) => x.el)}
         {outbox.map((o) => (
           <div key={o.key} className="bwrap">
