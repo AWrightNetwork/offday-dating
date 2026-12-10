@@ -18,10 +18,10 @@ function RootLayout() {
           // Crossroads menu and first card until you pulled down).
           headerTransparent: false, headerStyle: { backgroundColor: '#ffffff' }, contentStyle: { backgroundColor: '#f4f5f9' },
           animation: 'fade', animationDuration: reduced ? T_REDUCED_FADE : T_QUICK }}>
-          <Stack.Screen name="index" options={{ title: 'Crossroads' }} />
-          <Stack.Screen name="discover" options={{ title: 'Discover' }} />
-          <Stack.Screen name="matches" options={{ title: 'Matches' }} />
-          <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+          <Stack.Screen name="index" options={{ title: 'Crossroads', headerShown: false }} />
+          <Stack.Screen name="discover" options={{ title: 'Discover', headerShown: false }} />
+          <Stack.Screen name="matches" options={{ title: 'Matches', headerShown: false }} />
+          <Stack.Screen name="settings" options={{ title: 'Settings', headerShown: false }} />
           <Stack.Screen name="chat/[id]" options={{ title: 'Chat' }} />
           <Stack.Screen name="sign-in" options={{ title: 'Off Day', headerBackVisible: false }} />
         </Stack>

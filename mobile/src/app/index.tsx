@@ -2,14 +2,30 @@
 // the website uses, so both show identical results.
 import React, { useCallback, useRef, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { Link, Redirect, useFocusEffect } from 'expo-router';
+import { Redirect, router, useFocusEffect } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSession } from '../lib/session';
 import Press from '../components/Press';
 import RouteStrip from '../components/RouteStrip';
 import Skeleton from '../components/Skeleton';
 import { reducedMotion } from '../lib/motion';
 import { supabase } from '../lib/supabase';
-import { cityRuns, runDates, type CityRun, type RunStop } from '../../../lib/cityRuns';
+import { cityRuns, heroLine, runDates, type CityRun, type RunStop } from '../../../lib/cityRuns';
+import { overlapTag, daysUntil, inDays } from '../../../lib/overlap';
+import { DAY_LABEL } from '../../../lib/format';
+import { limitMessage } from '../../../lib/errors';
+import Avatar from '../components/Avatar';
+import TabBar from '../components/TabBar';
+import MatchScreen from '../components/MatchScreen';
+import { IconChat, IconHeart } from '../components/Icons';
+import { usePhotoUrls } from '../lib/photos';
+import { play } from '../lib/feedback';
+import { C } from '../lib/motionTokens';
+
+type Filter = 'all' | 'off' | 'matches';
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const dayName = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return WD[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]; };
 
 export default function Crossroads() {
   const { session, loading } = useSession();
@@ -17,7 +33,16 @@ export default function Crossroads() {
   const [status, setStatus] = useState<string | null>(null);
   const [access, setAccess] = useState<boolean | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const list = useRef<FlatList<CityRun>>(null);
+  const list = useRef<FlatList<{ r: CityRun; head: string | null }>>(null);
+  const insets = useSafeAreaInsets();
+  const [filter, setFilter] = useState<Filter>('all');
+  const [privacyOn, setPrivacyOn] = useState(false);
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [liked, setLiked] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [match, setMatch] = useState<{ id: string; name: string; city?: string; date?: string } | null>(null);
+  const urls = usePhotoUrls((runs ?? []).flatMap((r) => r.people.map((p) => p.photo)));
 
   const load = useCallback(async () => {
     if (!session) return;
@@ -25,10 +50,14 @@ export default function Crossroads() {
     const ok = await supabase.rpc('has_app_access');
     setAccess(ok.data === true);
     if (ok.data !== true) return;
-    const me = await supabase.from('profiles').select('status').eq('id', session.user.id).maybeSingle();
+    const me = await supabase.from('profiles').select('status, hide_from_own_tour, hide_from_company, reveal_city_on_day').eq('id', session.user.id).maybeSingle();
     setStatus(me.data?.status ?? 'none');
-    const { data } = await supabase.rpc('crossroads');
+    setPrivacyOn(!!me.data && !!(me.data.hide_from_own_tour || me.data.hide_from_company || me.data.reveal_city_on_day));
+    const { data, error: e } = await supabase.rpc('crossroads');
+    if (e) { setError('Could not load Crossroads. Pull down to try again.'); setRuns((r) => r ?? []); return; }
     setRuns(cityRuns((data ?? []) as RunStop[]));
+    supabase.from('likes').select('likee_id').then(({ data: l }) => setLiked(new Set((l ?? []).map((x) => x.likee_id as string))));
+    supabase.rpc('mark_crossroads_read');   // opening Crossroads clears its alert
   }, [session]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -39,26 +68,123 @@ export default function Crossroads() {
   if (status === 'none') return <Note title="Finish setting up" body="Create your profile at app.offdaydating.com for now. Profile setup in the app is next." />;
   if (status === 'pending') return <Note title="You’re on the list" body="We review every profile. Add every city and date you’ll be in so you’re ready the moment you’re approved." />;
 
+  const all = runs ?? [];
+  const shown = all.map((r) => ({ ...r, people: r.people.filter((p) => filter === 'all' || (filter === 'off' ? p.tier < 2 : !!p.match_id)) }))
+    .filter((r) => r.people.length > 0);
+  const next = all.find((r) => r.people.length > 0);
+  const empty = all.filter((r) => r.people.length === 0).length;
+  let lastMonth = '';
+  const rows = shown.map((r) => { const [y, m] = r.start.split('-').map(Number); const month = `${MONTHS[m - 1]} ${y}`; const head = month !== lastMonth ? (lastMonth = month) : null; return { r, head }; });
+
+  async function like(personId: string, name: string, city: string, date?: string) {
+    setBusy(personId); setError(null);
+    const { data, error: e } = await supabase.rpc('like_member', { target: personId });
+    setBusy(null);
+    if (e) { setError(limitMessage(e) ?? 'That like did not save. Try again.'); return; }
+    setLiked((x) => new Set(x).add(personId));
+    if (data) {
+      setMatch({ id: data as string, name, city, date });
+      setRuns((list) => (list ?? []).map((r) => ({ ...r, people: r.people.map((p) => (p.id === personId ? { ...p, match_id: data as string } : p)) })));
+    }
+  }
+
   return (
-    <FlatList
-      contentInsetAdjustmentBehavior="automatic"
-      ref={list}
-      onScrollToIndexFailed={(i) => list.current?.scrollToOffset({ offset: i.averageItemLength * i.index, animated: !reducedMotion() })}
-      data={runs ?? []}
-      keyExtractor={(r) => r.key}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
-      ListHeaderComponent={<><View style={s.head}><Link href="/discover" asChild><Press accessibilityRole="link" style={s.tap}><Text style={s.link}>Discover</Text></Press></Link><Link href="/matches" asChild><Press accessibilityRole="link" style={s.tap}><Text style={s.link}>Matches</Text></Press></Link><Link href="/settings" asChild><Press accessibilityRole="link" style={s.tap}><Text style={s.link}>Settings</Text></Press></Link>
-        <Press onPress={() => supabase.auth.signOut()} accessibilityRole="button" style={s.tap}><Text style={s.link}>Sign out</Text></Press></View>
-        {runs && runs.length > 0 && <RouteStrip runs={runs} onJump={(_k, i) => list.current?.scrollToIndex({ index: i, animated: !reducedMotion(), viewOffset: 8 })} />}</>}
-      ListEmptyComponent={runs ? <Note title="No crossroads yet" body="Add your upcoming cities and dates to see who’ll be there on the same days." /> : <Skeleton kind="runs" />}
-      renderItem={({ item }) => (
-        <View style={s.card}>
-          <Text style={s.city}>{item.city_name}{item.is_home ? ' · home' : ''}</Text>
-          <Text style={s.dates}>{runDates(item)}</Text>
-          <Text style={s.people}>{item.people.length === 0 ? 'Nobody else yet' : item.people.map((p) => p.first_name).join(', ')}</Text>
-        </View>
-      )}
-    />
+    <View style={{ flex: 1, backgroundColor: C.page }}>
+      <FlatList
+        ref={list}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 120 }}
+        onScrollToIndexFailed={(i) => list.current?.scrollToOffset({ offset: i.averageItemLength * i.index, animated: !reducedMotion() })}
+        data={rows}
+        keyExtractor={(x) => x.r.key}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
+        ListHeaderComponent={<>
+          <View style={s.xrHead}>
+            <View style={{ flex: 1 }}><Text style={s.h1} accessibilityRole="header">Crossroads</Text>
+              {privacyOn && <Text style={s.privacy}>Your privacy settings are active</Text>}</View>
+          </View>
+          {error && <Text style={s.warn} accessibilityRole="alert">{error}</Text>}
+          {runs && runs.length > 0 && <RouteStrip runs={runs} onJump={(key) => { const i = rows.findIndex((x) => x.r.key === key); if (i >= 0) list.current?.scrollToIndex({ index: i, animated: !reducedMotion(), viewOffset: 8 }); }} />}
+          {runs && runs.length > 0 && (next ? (
+            <View style={s.hero}>
+              <Text style={s.heroK}>YOUR NEXT CROSSROADS · {inDays(daysUntil(next.start)).toUpperCase()}</Text>
+              <Text style={s.heroCity}>{next.city_name}, {runDates(next)}</Text>
+              <View style={s.faces}>
+                {next.people.slice(0, 4).map((p, i) => <Avatar key={p.id} name={p.first_name} url={p.photo ? urls[p.photo] : undefined} size={56} ink={C.blueInk} style={[s.face, i > 0 && { marginLeft: -12 }]} />)}
+                {next.people.length > 4 && <Text style={s.plus}>+{next.people.length - 4}</Text>}
+              </View>
+              <Text style={s.heroLine}>{heroLine(next)}</Text>
+              <Press onPress={() => { const i = rows.findIndex((x) => x.r.key === next.key); if (i >= 0) list.current?.scrollToIndex({ index: i, animated: !reducedMotion(), viewOffset: 8 }); }}
+                accessibilityRole="button" style={s.cta}>
+                <Text style={s.ctaT}>{next.people.some((p) => p.their_day === 'off') ? 'See who’s off with you' : 'See who’s there'}</Text></Press>
+            </View>
+          ) : (
+            <View style={[s.hero, s.quiet]}><Text style={[s.heroK, { color: C.blueInk }]}>NO CROSSROADS YET</Text>
+              <Text style={{ color: C.blueInk, marginTop: 4 }}>You have {all.length} {all.length === 1 ? 'stop' : 'stops'} ahead. We’ll let you know when someone lands on one.</Text></View>
+          ))}
+          {runs && runs.length > 0 && <View style={s.seg} accessibilityRole="radiogroup" accessibilityLabel="Show">
+            {([['all', 'Everyone'], ['off', 'Off days'], ['matches', 'Matches']] as [Filter, string][]).map(([k, label]) => (
+              <Press key={k} onPress={() => setFilter(k)} accessibilityRole="radio" accessibilityState={{ checked: filter === k }} style={[s.segB, filter === k && s.segOn]}>
+                <Text style={s.segT}>{label}</Text></Press>))}
+          </View>}
+          {runs && runs.length > 0 && shown.length === 0 && next && <Text style={s.meta}>{filter === 'off' ? 'No off-day overlaps yet.' : 'None of your matches cross your route yet.'}</Text>}
+        </>}
+        ListEmptyComponent={runs === null ? <Skeleton kind="runs" /> : runs.length === 0 ? (
+          <View style={s.empty}><Text style={s.emptyB}>Add your schedule</Text>
+            <Text style={s.meta}>Add a tour routing, call sheet or itinerary at app.offdaydating.com, and you’ll see who lands in the same city on the same day.</Text></View>) : undefined}
+        renderItem={({ item: { r, head } }) => {
+          const many = r.people.length > 4 && !open[r.key];
+          const kinds = r.days.map((d) => (d.my_day === 'off' ? 'off' : d.my_day === 'show' ? 'working' : 'traveling')).filter((v, i, a) => a.indexOf(v) === i);
+          return (
+            <View>
+              {head && <Text style={s.month}>{head}</Text>}
+              <View style={s.stop}>
+                <View style={s.place}>
+                  <Text style={s.city}>{r.city_name}</Text>
+                  <Text style={s.small}>{r.country === 'US' || r.country === 'CA' ? r.region ?? r.country : r.country} · {runDates(r)}</Text>
+                  <Text style={[s.daytag, r.days.some((d) => d.my_day === 'off') && s.daytagOff]}>You: {kinds.length > 1 ? kinds.join(', then ') : DAY_LABEL[r.days[0].my_day]}</Text>
+                  {r.is_home && <Text style={s.daytag}>Home</Text>}
+                </View>
+                {(many ? r.people.slice(0, 4) : r.people).map((x, i) => {
+                  const t = overlapTag(x.my_day as never, x.their_day as never);
+                  const extra = [x.crossings > 1 ? `You cross ${x.crossings} times` : null, x.is_local ? 'Lives here' : null].filter(Boolean).join(' · ');
+                  return (
+                    <View key={x.id + x.date} style={[s.person, i > 0 && s.personLine]}>
+                      <Press style={s.who} accessibilityRole="button" onPress={() => { if (x.match_id) router.push({ pathname: '/chat/[id]', params: { id: x.match_id, name: x.first_name } }); }}
+                        accessibilityLabel={`${x.first_name}${x.match_id ? ', matched' : ''}, ${t.text}`}>
+                        <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+                          <Avatar name={x.first_name} url={x.photo ? urls[x.photo] : undefined} size={46} style={x.match_id ? s.ring : undefined} />
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Text style={s.name}>{x.first_name}</Text>{x.match_id && <Text style={s.matched}>Matched</Text>}</View>
+                            <Text style={s.small} numberOfLines={1}>{x.role_title || 'On Off Day'}</Text>
+                            {extra ? <Text style={s.extra}>{extra}</Text> : null}
+                            <Text style={[s.tag, t.on && s.tagOn]}>{r.days.length > 1 ? `${dayName(x.date)}: ` : ''}{t.text}</Text>
+                          </View>
+                        </View>
+                      </Press>
+                      {x.match_id ? (
+                        <Press style={[s.act, s.actSoft]} accessibilityRole="button" accessibilityLabel={`Message ${x.first_name}`}
+                          onPress={() => router.push({ pathname: '/chat/[id]', params: { id: x.match_id!, name: x.first_name } })}><IconChat color={C.blue} /></Press>
+                      ) : liked.has(x.id) ? (
+                        <View style={[s.act, s.actSoft]} accessibilityLabel={`You liked ${x.first_name}`}><IconHeart color={C.blue} /></View>
+                      ) : (
+                        <Press style={[s.act, s.actLike]} disabled={busy === x.id} accessibilityRole="button" accessibilityLabel={`Like ${x.first_name}`}
+                          onPress={() => { play('like'); like(x.id, x.first_name, r.city_name, x.date); }}><IconHeart /></Press>
+                      )}
+                    </View>
+                  );
+                })}
+                {many && <Press onPress={() => setOpen({ ...open, [r.key]: true })} accessibilityRole="button"><Text style={s.more}>Show {r.people.length - 4} more</Text></Press>}
+              </View>
+            </View>
+          );
+        }}
+        ListFooterComponent={empty > 0 && filter === 'all' && runs && runs.length > 0 ? <Text style={[s.meta, { marginTop: 18 }]}>{empty} more {empty === 1 ? 'stop has' : 'stops have'} nobody yet. They fill in as more people add their schedules.</Text> : undefined}
+      />
+      <TabBar />
+      {match && <MatchScreen name={match.name} city={match.city} date={match.date}
+        onPlan={() => { const m = match; setMatch(null); router.push({ pathname: '/chat/[id]', params: { id: m.id, name: m.name } }); }} onClose={() => setMatch(null)} />}
+    </View>
   );
 }
 
@@ -67,12 +193,45 @@ function Note({ title, body, action }: { title: string; body: string; action?: R
 }
 
 const s = StyleSheet.create({
-  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16 },
-  tap: { justifyContent: 'center' },
-  link: { color: '#1f35b8', fontWeight: '600', fontSize: 16 },
-  card: { marginHorizontal: 16, marginBottom: 12, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: '#e6e8f0', gap: 4, backgroundColor: '#ffffff' },
-  city: { fontSize: 19, fontWeight: '700' },
-  dates: { fontSize: 15, color: '#5f6170' },
-  people: { fontSize: 15 },
-  note: { padding: 24, gap: 8 },
+  xrHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 8 },
+  h1: { fontSize: 30, fontWeight: '800', letterSpacing: -0.6, color: C.ink },
+  privacy: { fontSize: 13, color: C.mute, marginTop: 2 },
+  warn: { color: C.warn, backgroundColor: C.warnBg, padding: 12, borderRadius: 14, marginBottom: 10 },
+  hero: { backgroundColor: C.blue, borderRadius: 24, padding: 18, paddingBottom: 16, marginBottom: 12, shadowColor: C.blue, shadowOpacity: 0.28, shadowRadius: 28, shadowOffset: { width: 0, height: 12 }, elevation: 6 },
+  quiet: { backgroundColor: C.tint, shadowOpacity: 0, elevation: 0 },
+  heroK: { fontSize: 11, fontWeight: '800', letterSpacing: 0.9, color: 'rgba(255,255,255,.8)' },
+  heroCity: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5, lineHeight: 32, marginTop: 4, color: '#fff' },
+  faces: { flexDirection: 'row', alignItems: 'center', marginTop: 14, marginBottom: 10 },
+  face: { borderWidth: 3, borderColor: C.blue, backgroundColor: '#dfe5ff' },
+  plus: { marginLeft: 8, fontWeight: '800', color: '#fff' },
+  heroLine: { fontWeight: '700', fontSize: 14, color: '#fff', marginBottom: 12 },
+  cta: { alignSelf: 'flex-start', backgroundColor: '#fff', borderRadius: 14, paddingHorizontal: 18, justifyContent: 'center' },
+  ctaT: { color: C.blue, fontWeight: '700', fontSize: 15 },
+  seg: { flexDirection: 'row', backgroundColor: '#eceef4', borderRadius: 999, padding: 4, marginBottom: 14 },
+  segB: { flex: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  segOn: { backgroundColor: '#fff', shadowColor: '#1b1b1f', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  segT: { fontWeight: '700', fontSize: 14, color: C.ink },
+  month: { fontSize: 13, fontWeight: '800', color: C.mute, letterSpacing: 0.3, marginTop: 18, marginBottom: 8, marginHorizontal: 4 },
+  stop: { backgroundColor: '#fff', borderRadius: 22, padding: 14, marginBottom: 10, shadowColor: '#1b1b1f', shadowOpacity: 0.07, shadowRadius: 26, shadowOffset: { width: 0, height: 10 }, elevation: 3 },
+  place: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 6, rowGap: 4, marginBottom: 4 },
+  city: { fontSize: 19, fontWeight: '800', letterSpacing: -0.2, color: C.ink },
+  small: { color: C.mute, fontWeight: '600', fontSize: 13 },
+  daytag: { fontSize: 11, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: '#eceef4', overflow: 'hidden', color: C.ink },
+  daytagOff: { backgroundColor: C.blue, color: '#fff' },
+  person: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  personLine: { borderTopWidth: 1, borderTopColor: '#eceef4' },
+  who: { flex: 1, paddingVertical: 10 },
+  name: { fontSize: 15, fontWeight: '700', color: C.ink },
+  matched: { fontSize: 11, fontWeight: '700', color: C.good, backgroundColor: C.goodBg, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2, overflow: 'hidden' },
+  extra: { color: C.blueInk, fontWeight: '700', fontSize: 12 },
+  tag: { alignSelf: 'flex-start', marginTop: 4, fontSize: 11, fontWeight: '700', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4, backgroundColor: C.tint, color: C.blueInk, overflow: 'hidden' },
+  tagOn: { backgroundColor: C.blue, color: '#fff' },
+  ring: { borderWidth: 2.5, borderColor: C.blue },
+  act: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  actLike: { backgroundColor: C.blue }, actSoft: { backgroundColor: C.tint },
+  more: { color: C.blueInk, fontWeight: '700', fontSize: 14, paddingTop: 6 },
+  meta: { textAlign: 'center', color: C.mute, margin: 16 },
+  empty: { alignItems: 'center', padding: 40, gap: 6 }, emptyB: { fontSize: 18, fontWeight: '800', color: C.ink },
+  note: { padding: 24, gap: 8 }, link: { color: C.blueInk, fontSize: 16, fontWeight: '600' }, tap: { justifyContent: 'center' },
+  dates: { fontSize: 15, color: C.mute },
 });

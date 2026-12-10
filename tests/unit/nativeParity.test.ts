@@ -77,3 +77,14 @@ console.log('nativeParity (step 5): all checks passed');
   assert.match(src('app/settings.tsx'), /Follows your phone’s silent switch/);
 }
 console.log('nativeParity (step 6): all checks passed');
+
+// Screen matching: native uses the web's tab names and the same Crossroads helpers and wording.
+{
+  const webTabs = readFileSync(new URL('../../components/TabBar.tsx', import.meta.url), 'utf8');
+  for (const label of ['Crossroads', 'Discover', 'Messages', 'Me']) { assert.match(webTabs, new RegExp(`label: '${label}'`)); assert.match(src('components/TabBar.tsx'), new RegExp(`label: '${label}'`)); }
+  const xr = src('app/index.tsx');
+  for (const shared of ['heroLine', 'overlapTag', 'daysUntil', 'inDays', 'DAY_LABEL', 'limitMessage']) assert.match(xr, new RegExp(shared), `Crossroads uses the web's ${shared}`);
+  for (const words of ['YOUR NEXT CROSSROADS', 'See who’s off with you', 'Everyone', 'Off days', 'Your privacy settings are active', 'NO CROSSROADS YET']) assert.ok(xr.includes(words), `Crossroads says "${words}" like the web`);
+  assert.match(src('app/matches.tsx'), /Same city · /);
+}
+console.log('nativeParity (screens): all checks passed');

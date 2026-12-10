@@ -11,6 +11,8 @@ import SwipeDeck, { type Card } from '../components/SwipeDeck';
 import Press from '../components/Press';
 import MatchScreen from '../components/MatchScreen';
 import Skeleton from '../components/Skeleton';
+import TabBar from '../components/TabBar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, T_MOVE, T_REDUCED_FADE } from '../lib/motionTokens';
 import { easeEnter, reducedMotion } from '../lib/motion';
 
@@ -23,6 +25,7 @@ export default function Discover() {
   const [undo, setUndo] = useState<Card | null>(null);   // the last pass, free to take back for 5 seconds
   const undoTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const toast = useRef(new Animated.Value(0)).current;
+  const insets = useSafeAreaInsets();
 
   const load = useCallback(async () => {
     const { data, error: e } = await supabase.rpc('discover_feed', { max_results: 20 });
@@ -70,7 +73,8 @@ export default function Discover() {
 
   const offRoute = !!cards?.length && (cards[0].shared ?? []).length === 0;
   return (
-    <View style={s.wrap}>
+    <View style={[s.wrap, { paddingTop: insets.top + 8, paddingBottom: Math.max(insets.bottom, 12) + 88 }]}>
+      <Text style={s.srOnly} accessibilityRole="header">Discover</Text>
       {error && <Text style={s.error} accessibilityRole="alert">{error}</Text>}
       {offRoute && <View style={s.divider} accessibilityRole="text">
         <Text style={s.dividerB}>That’s everyone on your route for now.</Text>
@@ -92,19 +96,21 @@ export default function Discover() {
       )}
       {match && <MatchScreen name={match.name} city={match.city} date={match.date}
         onPlan={() => { const id = match.id; setMatch(null); router.push({ pathname: '/chat/[id]', params: { id, name: match.name } }); }} onClose={() => setMatch(null)} />}
+      <TabBar />
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  wrap: { flex: 1, padding: 16, gap: 12, backgroundColor: C.bg },
+  wrap: { flex: 1, paddingHorizontal: 16, gap: 12, backgroundColor: C.page },
+  srOnly: { position: 'absolute', width: 1, height: 1, opacity: 0 },
   error: { color: C.warn, backgroundColor: C.warnBg, padding: 12, borderRadius: 12 },
   divider: { backgroundColor: C.tint, borderRadius: 14, padding: 12, gap: 2 },
   dividerB: { fontWeight: '700', color: C.blueInk }, dividerT: { color: C.blueInk, fontSize: 14 },
   end: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 24 },
   endB: { fontSize: 20, fontWeight: '800', color: C.ink, textAlign: 'center' },
   endT: { fontSize: 15, color: C.mute, textAlign: 'center', lineHeight: 21 },
-  toast: { position: 'absolute', top: 12, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#1c1f33',
+  toast: { position: 'absolute', top: 56, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#1c1f33',
     paddingLeft: 18, paddingRight: 6, paddingVertical: 6, borderRadius: 999, shadowColor: '#141623', shadowOpacity: 0.25, shadowRadius: 12, elevation: 8 },
   toastT: { color: '#fff', fontSize: 15 },
   undoBtn: { height: 44, paddingHorizontal: 18, borderRadius: 999, backgroundColor: '#fff', justifyContent: 'center' },
