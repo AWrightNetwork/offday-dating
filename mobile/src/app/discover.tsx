@@ -3,13 +3,14 @@
 // the steady swipe deck, a free 5-second Undo after a pass, and a warm end of the deck instead of an empty screen.
 // Photos come from the private bucket as short-lived signed links, only where the database allows it.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, StyleSheet, Text, View } from 'react-native';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { supabase } from '../lib/supabase';
 import { UNDO_FOR_MS } from '../../../lib/swipe';
 import SwipeDeck, { type Card } from '../components/SwipeDeck';
 import Press from '../components/Press';
 import MatchScreen from '../components/MatchScreen';
+import Skeleton from '../components/Skeleton';
 import { C, T_MOVE, T_REDUCED_FADE } from '../lib/motionTokens';
 import { easeEnter, reducedMotion } from '../lib/motion';
 
@@ -74,7 +75,7 @@ export default function Discover() {
       {offRoute && <View style={s.divider} accessibilityRole="text">
         <Text style={s.dividerB}>That’s everyone on your route for now.</Text>
         <Text style={s.dividerT}>These people travel for work too, but don’t share a city and date with you yet.</Text></View>}
-      {cards === null ? <ActivityIndicator style={{ marginTop: 48 }} />
+      {cards === null ? <Skeleton kind="card" />
         : cards.length ? <SwipeDeck cards={cards} photos={photos} busy={busy} onDecide={decide} />
         : <View style={s.end}>
             <Text style={s.endB}>You’ve seen everyone for now</Text>

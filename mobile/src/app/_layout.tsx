@@ -2,14 +2,18 @@ import { Stack } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SessionProvider } from '../lib/session';
 import { startMonitoring, wrap } from '../lib/monitoring';
+import { useReducedMotion } from '../lib/motion';
+import { T_QUICK, T_REDUCED_FADE } from '../lib/motionTokens';
 
 startMonitoring();
 
 function RootLayout() {
+  const reduced = useReducedMotion();
+  // Soft transitions (approved 1 Dec 2026): screens cross-fade in 160 ms; 120 ms under reduced motion.
   return (
     <SafeAreaProvider>
       <SessionProvider>
-        <Stack screenOptions={{ headerTitleStyle: { fontWeight: '600' } }}>
+        <Stack screenOptions={{ headerTitleStyle: { fontWeight: '600' }, animation: 'fade', animationDuration: reduced ? T_REDUCED_FADE : T_QUICK }}>
           <Stack.Screen name="index" options={{ title: 'Crossroads' }} />
           <Stack.Screen name="discover" options={{ title: 'Discover' }} />
           <Stack.Screen name="matches" options={{ title: 'Matches' }} />

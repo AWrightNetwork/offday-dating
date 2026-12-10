@@ -39,3 +39,12 @@ console.log('nativeParity: all checks passed');
   assert.match(src('components/RouteStrip.tsx'), /duration: 300/, 'route ring travels in 300 ms');
 }
 console.log('nativeParity (step 3): all checks passed');
+
+// Step 4: content-shaped placeholders instead of full-screen spinners; screens cross-fade at the Quick token.
+{
+  for (const f of ['app/index.tsx', 'app/discover.tsx', 'app/matches.tsx']) assert.doesNotMatch(src(f), /ActivityIndicator/, `${f}: placeholders, not a spinner`);
+  assert.match(src('components/Skeleton.tsx'), /duration: 1300/, 'shine sweeps every 1.3 s, as on the web');
+  assert.match(src('components/Skeleton.tsx'), /if \(reduced\) return/, 'shine stops under reduced motion');
+  assert.match(src('app/_layout.tsx'), /animation: 'fade', animationDuration: reduced \? T_REDUCED_FADE : T_QUICK/, 'screens cross-fade 160 ms / 120 ms');
+}
+console.log('nativeParity (step 4): all checks passed');
