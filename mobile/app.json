@@ -9,8 +9,11 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.offdaydating.app",
+      "appleTeamId": "6JPSF6SB8M",
       "supportsTablet": false,
-      "associatedDomains": ["applinks:app.offdaydating.com"],
+      "associatedDomains": [
+        "applinks:app.offdaydating.com"
+      ],
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSPhotoLibraryUsageDescription": "Choose photos for your Off Day profile.",
@@ -36,18 +39,38 @@
           "action": "VIEW",
           "autoVerify": true,
           "data": [
-            { "scheme": "https", "host": "app.offdaydating.com", "pathPrefix": "/matches" },
-            { "scheme": "https", "host": "app.offdaydating.com", "pathPrefix": "/crossroads" },
-            { "scheme": "https", "host": "app.offdaydating.com", "pathPrefix": "/auth" }
+            {
+              "scheme": "https",
+              "host": "app.offdaydating.com",
+              "pathPrefix": "/matches"
+            },
+            {
+              "scheme": "https",
+              "host": "app.offdaydating.com",
+              "pathPrefix": "/crossroads"
+            },
+            {
+              "scheme": "https",
+              "host": "app.offdaydating.com",
+              "pathPrefix": "/auth"
+            }
           ],
-          "category": ["BROWSABLE", "DEFAULT"]
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
         }
       ]
     },
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      ["expo-notifications", { "color": "#1F2A44" }]
+      [
+        "expo-notifications",
+        {
+          "color": "#1F2A44"
+        }
+      ]
     ]
   }
 }
