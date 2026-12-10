@@ -405,6 +405,8 @@ await db.exec(readFileSync(new URL('../../supabase/migrations/20261201001100_one
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261202000100_meet_checkins.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261202000200_banned_emails.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261209000100_pilot_invites_dashboard.sql', import.meta.url), 'utf8'));
+// Performance migration loads before every test, so the whole suite proves it changes no access.
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261210000200_rls_perf.sql', import.meta.url), 'utf8'));
 const P = '00000000-0000-4000-8000-00000000c0f1', Q = '00000000-0000-4000-8000-00000000c0f2',
       R = '00000000-0000-4000-8000-00000000c0f3', S = '00000000-0000-4000-8000-00000000c0f4';
 await db.query('insert into auth.users (id) values ($1), ($2), ($3), ($4)', [P, Q, R, S]);
@@ -1224,6 +1226,21 @@ await test('Rollback script for the Dec 9 pilot invites update runs cleanly (tri
   } finally { await db.exec('rollback'); }
   assert.equal((await db.query("select count(*)::int n from pg_class where relname = 'pilot_settings'")).rows[0].n, 1, 'undone after the test');
   await db.query("delete from public.invites where code in ('legacy-multi', 'od-revk-0001')");
+});
+
+await test('Performance update: privacy rules read the member once per query, every foreign key is indexed, rollback runs cleanly', async () => {
+  const slow = (await db.query(`select count(*)::int n from pg_policies where schemaname = 'public'
+    and (coalesce(qual,'') || coalesce(with_check,'')) ~ 'auth\\.uid\\(\\)' and (coalesce(qual,'') || coalesce(with_check,'')) !~* 'select auth\\.uid\\(\\)'`)).rows[0].n;
+  assert.equal(slow, 0, 'no rule re-checks the member on every row');
+  const unindexed = (await db.query(`select count(*)::int n from pg_constraint c where c.contype = 'f' and c.connamespace = 'public'::regnamespace
+    and not exists (select 1 from pg_index i where i.indrelid = c.conrelid and (i.indkey::int2[])[0] = c.conkey[1])`)).rows[0].n;
+  assert.equal(unindexed, 0, 'every foreign key has an index');
+  const sql = readFileSync(new URL('../../supabase/rollback/20261210_rls_perf_rollback.sql', import.meta.url), 'utf8');
+  await db.exec('begin');
+  try {
+    await db.exec(sql);
+    assert.equal((await db.query("select count(*)::int n from pg_indexes where indexname like '%_fk_idx'")).rows[0].n, 0, 'rollback drops the new indexes');
+  } finally { await db.exec('rollback'); }
 });
 
 // ---------------------------------------------------------------- report
