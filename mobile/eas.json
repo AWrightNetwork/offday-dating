@@ -8,7 +8,9 @@
       "env": {
         "EXPO_PUBLIC_SITE_URL": "https://app.offdaydating.com",
         "EXPO_PUBLIC_SUPABASE_URL": "https://mbfzhkphtkcvljdzebop.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_BytOjWOUv6t9eJ2ArR3YKQ_D1aaj-7R"
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_BytOjWOUv6t9eJ2ArR3YKQ_D1aaj-7R",
+        "EXPO_PUBLIC_SENTRY_DSN": "https://594794bff3e31b3d4907e6712060164e@o4512578994896896.ingest.us.sentry.io/4512579014557696",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       },
       "android": {
         "buildType": "apk"
@@ -19,7 +21,9 @@
       "env": {
         "EXPO_PUBLIC_SITE_URL": "https://app.offdaydating.com",
         "EXPO_PUBLIC_SUPABASE_URL": "https://mbfzhkphtkcvljdzebop.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_BytOjWOUv6t9eJ2ArR3YKQ_D1aaj-7R"
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_BytOjWOUv6t9eJ2ArR3YKQ_D1aaj-7R",
+        "EXPO_PUBLIC_SENTRY_DSN": "https://594794bff3e31b3d4907e6712060164e@o4512578994896896.ingest.us.sentry.io/4512579014557696",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       }
     }
   },

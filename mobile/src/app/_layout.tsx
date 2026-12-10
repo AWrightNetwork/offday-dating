@@ -1,8 +1,11 @@
 import { Stack } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SessionProvider } from '../lib/session';
+import { startMonitoring, wrap } from '../lib/monitoring';
 
-export default function RootLayout() {
+startMonitoring();
+
+function RootLayout() {
   return (
     <SafeAreaProvider>
       <SessionProvider>
@@ -17,3 +20,5 @@ export default function RootLayout() {
     </SafeAreaProvider>
   );
 }
+
+export default wrap(RootLayout);

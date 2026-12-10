@@ -68,9 +68,10 @@
       [
         "expo-notifications",
         {
-          "color": "#1F2A44"
+          "color": "#2944E6"
         }
-      ]
+      ],
+      "@sentry/react-native/expo"
     ],
     "owner": "awrightworld",
     "extra": {
