@@ -1,0 +1,53 @@
+{
+  "expo": {
+    "name": "Off Day",
+    "slug": "offday",
+    "scheme": "offday",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.offdaydating.app",
+      "supportsTablet": false,
+      "associatedDomains": ["applinks:app.offdaydating.com"],
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryUsageDescription": "Choose photos for your Off Day profile.",
+        "NSCalendarsWriteOnlyAccessUsageDescription": "Add a plan you've made to your calendar."
+      }
+    },
+    "android": {
+      "package": "com.offdaydating.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "blockedPermissions": [
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            { "scheme": "https", "host": "app.offdaydating.com", "pathPrefix": "/matches" },
+            { "scheme": "https", "host": "app.offdaydating.com", "pathPrefix": "/crossroads" },
+            { "scheme": "https", "host": "app.offdaydating.com", "pathPrefix": "/auth" }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      ["expo-notifications", { "color": "#1F2A44" }]
+    ]
+  }
+}

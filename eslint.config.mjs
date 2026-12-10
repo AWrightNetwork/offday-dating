@@ -5,7 +5,7 @@ import { FlatCompat } from '@eslint/eslintrc';
 const compat = new FlatCompat({ baseDirectory: dirname(fileURLToPath(import.meta.url)) });
 
 const config = [
-  { ignores: ['.next/**', 'node_modules/**', 'public/**', 'data/**', 'next-env.d.ts'] },
+  { ignores: ['.next/**', 'node_modules/**', 'public/**', 'data/**', 'next-env.d.ts', 'mobile/**'] },
   ...compat.extends('next/core-web-vitals', 'next/typescript'),
   {
     // Member photos come from private storage as short-lived signed links. Next's image optimizer would

@@ -79,5 +79,33 @@ export async function POST(req: Request) {
       if (code === 404 || code === 410) await db.from('push_subscriptions').delete().eq('id', s.id); // device unsubscribed
     }
   }));
+  sent += await sendToPhones(db, n.user_id, { title, body, url, tag, badge: count ?? 0 });
   return NextResponse.json({ ok: true, sent });
+}
+
+type Admin = ReturnType<typeof createAdminClient>;
+type PushMessage = { title: string; body: string; url: string; tag: string; badge: number };
+
+// iOS and Android apps: Expo push tokens (Apple APNs / Google FCM underneath). Same words as web push, same
+// lock-screen privacy. If the device_push_tokens table doesn't exist yet (database not updated), nothing is sent
+// and web push is unaffected.
+async function sendToPhones(db: Admin, userId: string, m: PushMessage): Promise<number> {
+  const { data: phones, error } = await db.from('device_push_tokens').select('id, token').eq('user_id', userId);
+  if (error || !phones?.length) return 0;
+  const res = await fetch('https://exp.host/--/api/v2/push/send', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify(phones.map((p) => ({
+      to: p.token, title: m.title, body: m.body, sound: 'default', badge: m.badge,
+      data: { url: m.url }, collapseId: m.tag, threadId: m.tag, priority: 'high', ttl: 60 * 60 * 24,
+    }))),
+  }).catch(() => null);
+  if (!res?.ok) return 0;
+  const { data: tickets } = (await res.json().catch(() => ({ data: [] }))) as { data?: { status: string; details?: { error?: string } }[] };
+  let sent = 0;
+  await Promise.all((tickets ?? []).map(async (t, i) => {
+    if (t.status === 'ok') sent++;
+    else if (t.details?.error === 'DeviceNotRegistered') await db.from('device_push_tokens').delete().eq('id', phones[i].id);
+  }));
+  return sent;
 }

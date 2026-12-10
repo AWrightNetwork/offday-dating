@@ -405,6 +405,24 @@ await db.exec(readFileSync(new URL('../../supabase/migrations/20261201001100_one
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261202000100_meet_checkins.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261202000200_banned_emails.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261209000100_pilot_invites_dashboard.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261210000100_device_push_tokens.sql', import.meta.url), 'utf8'));
+await test('Phone push tokens (iOS/Android) are private, registered through a checked function, and move with the phone', async () => {
+  const tok = 'ExponentPushToken[amyPhone0123456789]';
+  await as(U.amy, 'select public.register_device_push($1, $2)', [tok, 'ios']);
+  assert.equal((await as(U.amy, 'select * from public.device_push_tokens')).length, 1);
+  assert.equal((await as(U.cal, 'select * from public.device_push_tokens')).length, 0, 'others cannot see it');
+  await fails(as(U.cal, "insert into public.device_push_tokens (user_id, token, platform) values ($1, 'ExponentPushToken[forged01234567]', 'ios')", [U.amy]), /permission denied/);
+  await fails(as(null, 'select public.register_device_push($1, $2)', [tok, 'ios']), /permission denied/);
+  await fails(as(U.amy, "select public.register_device_push('not-a-token', 'ios')"), /check constraint/);
+  await fails(as(U.amy, 'select public.register_device_push($1, $2)', ['ExponentPushToken[amyPhone9999999999]', 'windows']), /check constraint/);
+  await as(U.amy, 'select public.register_device_push($1, $2)', [tok, 'ios']);  // refresh: still one row
+  assert.equal((await as(U.amy, 'select * from public.device_push_tokens')).length, 1);
+  await as(U.cal, 'select public.register_device_push($1, $2)', [tok, 'ios']);  // phone moves to another account
+  assert.equal((await as(U.amy, 'select * from public.device_push_tokens')).length, 0);
+  assert.equal((await as(U.cal, 'select * from public.device_push_tokens')).length, 1);
+  await as(U.cal, 'delete from public.device_push_tokens');
+  assert.equal((await as(U.cal, 'select * from public.device_push_tokens')).length, 0, 'members can remove their own phone');
+});
 const P = '00000000-0000-4000-8000-00000000c0f1', Q = '00000000-0000-4000-8000-00000000c0f2',
       R = '00000000-0000-4000-8000-00000000c0f3', S = '00000000-0000-4000-8000-00000000c0f4';
 await db.query('insert into auth.users (id) values ($1), ($2), ($3), ($4)', [P, Q, R, S]);
@@ -847,7 +865,7 @@ const OWN = {
   admins: 'false', // non-admins only below
   blocks: 'blocker_id = $1', cities: 'true', role_categories: 'true',
   likes: 'liker_id = $1', match_mutes: 'user_id = $1', notifications: 'user_id = $1', passes: 'user_id = $1',
-  photos: 'user_id = $1', meet_checkins: 'user_id = $1', profiles: 'id = $1', push_subscriptions: 'user_id = $1', reports: 'reporter_id = $1', stops: 'user_id = $1',
+  photos: 'user_id = $1', meet_checkins: 'user_id = $1', profiles: 'id = $1', push_subscriptions: 'user_id = $1', device_push_tokens: 'user_id = $1', reports: 'reporter_id = $1', stops: 'user_id = $1',
   matches: '$1 in (user_a, user_b)',
   messages: 'exists (select 1 from public.matches m where m.id = match_id and $1 in (m.user_a, m.user_b))',
   plans: `exists (select 1 from public.matches m where m.id = match_id and $1 in (m.user_a, m.user_b) and m.ended_at is null
@@ -859,6 +877,7 @@ const members = (await db.query('select p.id from public.profiles p where not ex
 // Give every member something in each personal table, so the sweep has other people's rows to try.
 await db.query("insert into public.photos (user_id, storage_path, position) select id, id || '/sweep.jpg', 5 from public.profiles on conflict do nothing");
 await db.query("insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) select id, 'https://push.example/sweep-' || id, 'k', 'a' from public.profiles on conflict do nothing");
+await db.query("insert into public.device_push_tokens (user_id, token, platform) select id, 'ExponentPushToken[sweep' || replace(id::text, '-', '') || ']', 'android' from public.profiles on conflict do nothing");
 
 await test('Attacker sweep: every table is listed, so a new one cannot slip by untested', async () => {
   const unknown = tables.filter((t) => !(t in OWN) && !CLOSED.includes(t));
@@ -885,7 +904,7 @@ await test('Attacker sweep: members cannot change or delete anyone else\'s rows,
   // WHERE is the real attack: row-level security filters targeted ones through the read rules, but not this.
   // Constant values on purpose: "set x = x" reads x, which the read rules filter; a real attacker writes a value.
   const set = { blocks: 'created_at = now()', likes: 'created_at = now()', match_mutes: 'created_at = now()', notifications: 'read_at = now()',
-    passes: 'created_at = now()', photos: 'position = 5', profiles: "first_name = 'X'", push_subscriptions: "p256dh = 'x'", reports: "status = 'open'",
+    passes: 'created_at = now()', photos: 'position = 5', profiles: "first_name = 'X'", push_subscriptions: "p256dh = 'x'", device_push_tokens: "platform = 'ios'", reports: "status = 'open'",
     stops: "day_type = 'off'", matches: 'ended_at = now()', messages: "body = 'x'", plans: "status = 'cancelled'",
     admins: 'user_id = user_id', invites: "note = 'x'", invite_redemptions: 'user_id = user_id', blocked_terms: "kind = 'slur'", admin_audit: "note = 'x'", meet_checkins: 'met = true', banned_emails: "reason = 'x'", pilot_settings: 'invites_paused = true' };
   const notMine = (t) => (t in OWN && OWN[t] !== 'false' ? `not (${OWN[t]})` : 'true');
@@ -922,6 +941,7 @@ await test('Attacker sweep: members cannot write rows in someone else\'s name', 
     ['messages', P + "insert into public.messages (match_id, sender_id, body) select m.id, p.b, 'x' from p, public.matches m limit 1"],
     ['likes', P + 'insert into public.likes (liker_id, likee_id) select b, a from p'],
     ['push_subscriptions', P + "insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) select b, 'https://x/forged', 'k', 'a' from p"],
+    ['device_push_tokens', P + "insert into public.device_push_tokens (user_id, token, platform) select b, 'ExponentPushToken[forged0123456789]', 'ios' from p"],
   ];
   for (const [, sql] of forged) {
     await fails(as(me, sql.replace('$3', String(CHI)), [me, them]), /permission denied|row-level security/);
@@ -1077,7 +1097,7 @@ await test('Day notes: private to their owner and limited to 500 characters', as
 await test('Attacker sweep: only the listed functions are callable, and none by signed-out visitors', async () => {
   const MEMBER = ['admin_create_invite', 'admin_member_queue', 'admin_resolve_report', 'admin_set_member', 'block_member', 'can_send_in',
     'can_view_photo_owner', 'crossroads', 'discover_feed', 'ended_matches', 'get_profile_card', 'guess_cities', 'is_admin', 'like_member',
-    'mark_crossroads_read', 'mark_match_read', 'my_blocks', 'my_matches', 'my_route_count', 'admin_hold', 'admin_remove_member', 'admin_report_queue', 'admin_audit_log', 'admin_pilot_stats', 'admin_unblock_email', 'admin_banned_summary', 'admin_create_pilot_invite', 'admin_revoke_invite', 'admin_set_invites_paused', 'admin_set_invite_allowance', 'admin_pilot_invites', 'admin_pilot_settings', 'admin_set_test_account', 'admin_pilot_members', 'admin_pilot_dashboard', 'answer_meet_checkin', 'pass_member', 'propose_plan', 'redeem_invite', 'register_push', 'respond_plan',
+    'mark_crossroads_read', 'mark_match_read', 'my_blocks', 'my_matches', 'my_route_count', 'admin_hold', 'admin_remove_member', 'admin_report_queue', 'admin_audit_log', 'admin_pilot_stats', 'admin_unblock_email', 'admin_banned_summary', 'admin_create_pilot_invite', 'admin_revoke_invite', 'admin_set_invites_paused', 'admin_set_invite_allowance', 'admin_pilot_invites', 'admin_pilot_settings', 'admin_set_test_account', 'admin_pilot_members', 'admin_pilot_dashboard', 'answer_meet_checkin', 'pass_member', 'propose_plan', 'redeem_invite', 'register_push', 'register_device_push', 'respond_plan',
     'search_cities', 'unblock_member', 'unmatch'];
   const callable = async (role) => (await db.query(`select distinct p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prorettype <> 'trigger'::regtype and has_function_privilege($1, p.oid, 'execute') order by 1`, [role])).rows.map((r) => r.proname);
@@ -1224,6 +1244,18 @@ await test('Rollback script for the Dec 9 pilot invites update runs cleanly (tri
   } finally { await db.exec('rollback'); }
   assert.equal((await db.query("select count(*)::int n from pg_class where relname = 'pilot_settings'")).rows[0].n, 1, 'undone after the test');
   await db.query("delete from public.invites where code in ('legacy-multi', 'od-revk-0001')");
+});
+
+await test('Rollback script for phone push tokens runs cleanly (tried inside a transaction, then undone)', async () => {
+  const sql = readFileSync(new URL('../../supabase/rollback/20261210_device_push_tokens_rollback.sql', import.meta.url), 'utf8')
+    .replace(/^begin;$/m, '').replace(/^commit;$/m, '');
+  await db.exec('begin');
+  try {
+    await db.exec(sql);
+    assert.equal((await db.query("select count(*)::int n from pg_class where relname = 'device_push_tokens'")).rows[0].n, 0);
+    assert.equal((await db.query("select count(*)::int n from public.push_subscriptions")).rows[0].n > 0, true, 'web push untouched');
+  } finally { await db.exec('rollback'); }
+  assert.equal((await db.query("select count(*)::int n from pg_class where relname = 'device_push_tokens'")).rows[0].n, 1, 'undone after the test');
 });
 
 // ---------------------------------------------------------------- report
