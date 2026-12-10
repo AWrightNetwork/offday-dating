@@ -6,7 +6,13 @@ import { join } from 'node:path';
 
 const root = new URL('../../mobile/src/', import.meta.url).pathname;
 const files: string[] = [];
-(function walk(d: string) { for (const f of readdirSync(d)) { const p = join(d, f); statSync(p).isDirectory() ? walk(p) : /\.tsx?$/.test(f) && files.push(p); } })(root);
+(function walk(d: string) {
+  for (const f of readdirSync(d)) {
+    const p = join(d, f);
+    if (statSync(p).isDirectory()) walk(p);
+    else if (/\.tsx?$/.test(f)) files.push(p);
+  }
+})(root);
 const src = (rel: string) => readFileSync(join(root, rel), 'utf8');
 const all = files.map((f) => [f.slice(root.length), readFileSync(f, 'utf8')] as const);
 
