@@ -99,7 +99,10 @@ export default function Onboarding() {
   }
   async function finish() {
     try { localStorage.removeItem(KEY); } catch {}
-    const { data } = await createClient().from('profiles').select('status').eq('id', uid!).maybeSingle();
+    const sb = createClient();
+    // Send the finished profile to the team. If something is missing, the waiting screen says what.
+    await sb.rpc('submit_for_review');
+    const { data } = await sb.from('profiles').select('status').eq('id', uid!).maybeSingle();
     router.replace(data?.status === 'approved' ? '/crossroads' : '/pending'); router.refresh();
   }
 
