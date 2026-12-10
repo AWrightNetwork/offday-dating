@@ -16,3 +16,13 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
+  native:
+    # The iPhone/Android app: clean install as the build server does it, then types. Web-vs-native consistency tests
+    # (tests/unit/native*.test.ts) already run in `npm run check` above.
+    runs-on: ubuntu-latest
+    if: hashFiles('mobile/package.json') != ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: cd mobile && npm ci && npx tsc --noEmit
