@@ -72,6 +72,16 @@
         }
       ]
     ],
-    "owner": "awrightworld"
+    "owner": "awrightworld",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "24400dad-44b8-4ccd-ba73-23c2cb2a78ba"
+      }
+    }
   }
 }
