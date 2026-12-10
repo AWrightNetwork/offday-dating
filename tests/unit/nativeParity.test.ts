@@ -48,3 +48,16 @@ console.log('nativeParity (step 3): all checks passed');
   assert.match(src('app/_layout.tsx'), /animation: 'fade', animationDuration: reduced \? T_REDUCED_FADE : T_QUICK/, 'screens cross-fade 160 ms / 120 ms');
 }
 console.log('nativeParity (step 4): all checks passed');
+
+// Step 5: messages show at once and confirm; typing and arrival timings match the web; shared error wording.
+{
+  const chat = src('app/chat/[id].tsx');
+  assert.match(chat, /Sending…/); assert.match(chat, /Not sent\./); assert.match(chat, /Retry/); assert.match(chat, />Sent</);
+  assert.match(chat, /TYPING_SEND_EVERY = 2000/); assert.match(chat, /TYPING_SHOW_FOR = 3500/);
+  assert.match(chat, /channel\('chat-' \+ id\)/, 'same live channel as the website, so typing works between web and app');
+  assert.match(chat, /from '\.\.\/\.\.\/\.\.\/\.\.\/lib\/errors'/, 'shared error wording');
+  assert.match(src('app/matches.tsx'), /duration: 400/, 'unread dot pops in 400 ms');
+}
+// One palette: only the brand's greys (app/styles/base.css), not leftover framework greys.
+for (const [f, t] of all) assert.doesNotMatch(t, /#(667085|475467|eaecf0|e4e7ec|c9ccd4)\b/i, `${f}: off-palette grey`);
+console.log('nativeParity (step 5): all checks passed');

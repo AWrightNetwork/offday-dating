@@ -59,9 +59,9 @@ const s = StyleSheet.create({
   h1: { fontSize: 28, fontWeight: '700' },
   form: { gap: 10 },
   label: { fontSize: 15, fontWeight: '600' },
-  input: { borderWidth: 1, borderColor: '#c9ccd4', borderRadius: 10, padding: 14, fontSize: 17 },
+  input: { borderWidth: 1, borderColor: '#e6e8f0', borderRadius: 10, padding: 14, fontSize: 17 },
   center: { alignItems: 'center', justifyContent: 'center' },
   link: { color: '#1f35b8', textAlign: 'center', padding: 8 },
   error: { color: '#b42318' },
-  meta: { color: '#667085', fontSize: 13 },
+  meta: { color: '#5f6170', fontSize: 13 },
 });

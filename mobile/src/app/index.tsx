@@ -69,9 +69,9 @@ const s = StyleSheet.create({
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16 },
   tap: { justifyContent: 'center' },
   link: { color: '#1f35b8', fontWeight: '600', fontSize: 16 },
-  card: { marginHorizontal: 16, marginBottom: 12, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: '#e4e7ec', gap: 4 },
+  card: { marginHorizontal: 16, marginBottom: 12, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: '#e6e8f0', gap: 4 },
   city: { fontSize: 19, fontWeight: '700' },
-  dates: { fontSize: 15, color: '#475467' },
+  dates: { fontSize: 15, color: '#5f6170' },
   people: { fontSize: 15 },
   note: { padding: 24, gap: 8 },
 });

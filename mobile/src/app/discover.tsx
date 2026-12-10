@@ -91,7 +91,7 @@ export default function Discover() {
         </Animated.View>
       )}
       {match && <MatchScreen name={match.name} city={match.city} date={match.date}
-        onPlan={() => { const id = match.id; setMatch(null); router.push(`/chat/${id}`); }} onClose={() => setMatch(null)} />}
+        onPlan={() => { const id = match.id; setMatch(null); router.push({ pathname: '/chat/[id]', params: { id, name: match.name } }); }} onClose={() => setMatch(null)} />}
     </View>
   );
 }
