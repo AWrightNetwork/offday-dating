@@ -21,6 +21,7 @@ function RootLayout() {
           <Stack.Screen name="index" options={{ title: 'Crossroads', headerShown: false }} />
           <Stack.Screen name="discover" options={{ title: 'Discover', headerShown: false }} />
           <Stack.Screen name="matches" options={{ title: 'Matches', headerShown: false }} />
+          <Stack.Screen name="people/[id]" options={{ title: 'Profile', headerShown: false }} />
           <Stack.Screen name="settings" options={{ title: 'Settings', headerShown: false }} />
           <Stack.Screen name="chat/[id]" options={{ title: 'Chat' }} />
           <Stack.Screen name="sign-in" options={{ title: 'Off Day', headerBackVisible: false }} />

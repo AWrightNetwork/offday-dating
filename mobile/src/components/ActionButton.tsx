@@ -10,7 +10,7 @@ import { C, SHAKE_MS, SHAKE_PX } from '../lib/motionTokens';
 import { easeMove } from '../lib/motion';
 
 type Props = { onAction: () => Promise<boolean | void>; label: string; done?: string; disabled?: boolean;
-  variant?: 'primary' | 'ghost'; style?: StyleProp<ViewStyle>; accessibilityLabel?: string };
+  variant?: 'primary' | 'ghost' | 'danger'; style?: StyleProp<ViewStyle>; accessibilityLabel?: string };
 
 export default function ActionButton({ onAction, label, done, disabled, variant = 'primary', style, accessibilityLabel }: Props) {
   const [phase, setPhase] = useState<Phase>('idle');
@@ -39,11 +39,11 @@ export default function ActionButton({ onAction, label, done, disabled, variant 
   }
 
   const busy = isBusy(phase);
-  const ghost = variant === 'ghost';
-  const fg = ghost ? C.blueInk : '#fff';
+  const ghost = variant === 'ghost', danger = variant === 'danger';
+  const fg = ghost ? C.blueInk : danger ? C.warn : '#fff';
   return (
     <Press onPress={press} disabled={disabled} busy={busy} shake={shake} accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label} style={[s.btn, ghost && s.ghost, disabled && s.off, style]}>
+      accessibilityLabel={accessibilityLabel ?? label} style={[s.btn, ghost && s.ghost, danger && s.danger, disabled && s.off, style]}>
       {phase === 'slow' ? <ActivityIndicator color={fg} accessibilityLabel="Saving" />
         : phase === 'done' && done !== undefined ? <View style={s.row}><Text style={[s.text, { color: fg }]}>✓ </Text><Text style={[s.text, { color: fg }]}>{done}</Text></View>
         : <Text style={[s.text, { color: fg }]}>{label}</Text>}
@@ -54,6 +54,7 @@ export default function ActionButton({ onAction, label, done, disabled, variant 
 const s = StyleSheet.create({
   btn: { height: 54, borderRadius: 14, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   ghost: { backgroundColor: C.tint },
+  danger: { backgroundColor: C.warnBg },
   off: { opacity: 0.5 },
   row: { flexDirection: 'row', alignItems: 'center' },
   text: { fontSize: 17, fontWeight: '600' },

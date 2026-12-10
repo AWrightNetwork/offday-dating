@@ -94,3 +94,20 @@ console.log('nativeParity (step 6): all checks passed');
   assert.match(src('app/matches.tsx'), /Same city · /);
 }
 console.log('nativeParity (screens): all checks passed');
+
+// Profiles and the safety menu: same reasons, wording, disclosure and database functions as the web.
+{
+  const webMenu = readFileSync(new URL('../../components/ActionMenu.tsx', import.meta.url), 'utf8');
+  const nMenu = src('components/ActionMenu.tsx');
+  const reasons = (t: string) => t.match(/const REASONS = (\[[^\]]+\])/)![1];
+  assert.equal(reasons(nMenu), reasons(webMenu), 'report reasons identical to the web');
+  for (const words of ['Reports go only to the Off Day team.', 'isn’t told who reported them', 'Reports about safety are looked at first.', 'call 911 or your local emergency number', 'Nobody is reported.'])
+    assert.ok(nMenu.includes(words), `safety wording: ${words}`);
+  for (const fn of ["rpc('block_member'", "rpc('unmatch'", "from('match_mutes')", 'report_reason', 'report_details']) assert.ok(nMenu.includes(fn), `same database call: ${fn}`);
+  const person = src('app/people/[id].tsx');
+  assert.match(person, /NO_BACKGROUND_CHECKS/, 'profile shows the no-background-checks disclosure');
+  assert.match(person, /rpc\('get_profile_card'/);
+  const pv = src('components/ProfileView.tsx');
+  for (const words of ['WHERE YOU CROSS PATHS', 'YOU CROSS PATHS', 'Not on your route yet', 'My perfect off day', 'Work checked']) assert.ok(pv.includes(words), `profile says "${words}"`);
+}
+console.log('nativeParity (profiles and safety): all checks passed');

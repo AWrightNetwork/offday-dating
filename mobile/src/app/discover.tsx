@@ -80,7 +80,7 @@ export default function Discover() {
         <Text style={s.dividerB}>That’s everyone on your route for now.</Text>
         <Text style={s.dividerT}>These people travel for work too, but don’t share a city and date with you yet.</Text></View>}
       {cards === null ? <Skeleton kind="card" />
-        : cards.length ? <SwipeDeck cards={cards} photos={photos} busy={busy} onDecide={decide} />
+        : cards.length ? <SwipeDeck cards={cards} photos={photos} busy={busy} onDecide={decide} onOpen={(c) => router.push({ pathname: '/people/[id]', params: { id: c.id } })} />
         : <View style={s.end}>
             <Text style={s.endB}>You’ve seen everyone for now</Text>
             <Text style={s.endT}>Add more dates to your route to meet people in more cities. New members show up here as soon as they’re approved.</Text>

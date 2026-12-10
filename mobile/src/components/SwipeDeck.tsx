@@ -2,7 +2,8 @@
 // card width or on a deliberate flick, gentle resistance past 40%, tilt = dx / 40, LIKE / PASS stamps fade in.
 // Under reduced motion the card still follows the finger (that is the gesture itself) but leaves with a 120 ms fade.
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Image, PanResponder, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Image, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { follow, verdict, tilt } from '../../../lib/swipe';
 import { cardOverlap, roleLine, type SharedDay } from '../../../lib/overlap';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -22,8 +23,8 @@ export function overlapLabel(c: Card) {
   return o ? `${o.lead}${o.more ? ` · +${o.more} more` : ''}` : null;
 }
 
-export default function SwipeDeck({ cards, photos, busy, onDecide }: {
-  cards: Card[]; photos: Record<string, string>; busy: boolean; onDecide: (card: Card, like: boolean) => Promise<boolean>;
+export default function SwipeDeck({ cards, photos, busy, onDecide, onOpen }: {
+  cards: Card[]; photos: Record<string, string>; busy: boolean; onDecide: (card: Card, like: boolean) => Promise<boolean>; onOpen?: (card: Card) => void;
 }) {
   const { width: screenW } = useWindowDimensions();
   const top = cards[0], next = cards[1];
@@ -82,9 +83,10 @@ export default function SwipeDeck({ cards, photos, busy, onDecide }: {
         <Animated.View key={top.id} {...pan.panHandlers}
           style={[s.card, { backgroundColor: TONES[top.first_name.length % TONES.length], opacity: fade,
             transform: calm ? [{ translateX: x }] : [{ translateX: x }, { rotate }] }]}
-          accessible accessibilityLabel={`${top.first_name}, ${top.age}. Swipe right to like, left to pass.`}
-          accessibilityActions={[{ name: 'like', label: `Like ${top.first_name}` }, { name: 'pass', label: `Pass on ${top.first_name}` }]}
-          onAccessibilityAction={(e) => commit(e.nativeEvent.actionName === 'like')}>
+          accessible accessibilityLabel={`${top.first_name}, ${top.age}. Swipe right to like, left to pass, or tap to open.`}
+          accessibilityActions={[{ name: 'activate', label: 'Open profile' }, { name: 'like', label: `Like ${top.first_name}` }, { name: 'pass', label: `Pass on ${top.first_name}` }]}
+          onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'activate' ? onOpen?.(top) : commit(e.nativeEvent.actionName === 'like'))}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => onOpen?.(top)} accessible={false} />
           {topPhoto ? <Image source={{ uri: topPhoto }} style={s.img} accessibilityIgnoresInvertColors />
             : <Text style={s.ini}>{top.first_name.charAt(0).toUpperCase()}</Text>}
           {top.verified && <Text style={s.badge}>Work checked</Text>}
@@ -101,6 +103,8 @@ export default function SwipeDeck({ cards, photos, busy, onDecide }: {
       <View style={s.actions}>
         <Press style={s.round} accessibilityRole="button" accessibilityLabel={`Pass on ${top.first_name}`} disabled={busy || leaving} busy={busy || leaving} onPress={() => commit(false)}>
           <Text style={s.x}>✕</Text></Press>
+        <Press style={[s.round, s.infoBtn]} accessibilityRole="button" accessibilityLabel={`Open ${top.first_name}'s profile`} onPress={() => onOpen?.(top)}>
+          <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={C.ink} strokeWidth={2.4} strokeLinecap="round"><Circle cx={12} cy={12} r={9.5} /><Path d="M12 11v6M12 7.5v.01" /></Svg></Press>
         <Press style={[s.round, s.like]} accessibilityRole="button" accessibilityLabel={`Like ${top.first_name}`} disabled={busy || leaving} busy={busy || leaving} onPress={() => commit(true)}>
           <Animated.Text style={[s.heart, { transform: [{ scale: heart }] }]}>♥</Animated.Text></Press>
       </View>
@@ -129,6 +133,7 @@ const s = StyleSheet.create({
   actions: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 28, marginTop: 18 },
   round: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: C.line },
   like: { backgroundColor: C.blue, borderColor: C.blue },
+  infoBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#eceef4', borderColor: '#eceef4' },
   x: { fontSize: 24, fontWeight: '700', color: C.ink },
   heart: { fontSize: 28, color: '#fff' },
 });

@@ -150,7 +150,7 @@ export default function Crossroads() {
                   const extra = [x.crossings > 1 ? `You cross ${x.crossings} times` : null, x.is_local ? 'Lives here' : null].filter(Boolean).join(' · ');
                   return (
                     <View key={x.id + x.date} style={[s.person, i > 0 && s.personLine]}>
-                      <Press style={s.who} accessibilityRole="button" onPress={() => { if (x.match_id) router.push({ pathname: '/chat/[id]', params: { id: x.match_id, name: x.first_name } }); }}
+                      <Press style={s.who} accessibilityRole="button" onPress={() => (x.match_id ? router.push({ pathname: '/chat/[id]', params: { id: x.match_id, name: x.first_name } }) : router.push({ pathname: '/people/[id]', params: { id: x.id } }))}
                         accessibilityLabel={`${x.first_name}${x.match_id ? ', matched' : ''}, ${t.text}`}>
                         <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
                           <Avatar name={x.first_name} url={x.photo ? urls[x.photo] : undefined} size={46} style={x.match_id ? s.ring : undefined} />
