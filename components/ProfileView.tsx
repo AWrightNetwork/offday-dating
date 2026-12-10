@@ -18,7 +18,7 @@ export default function ProfileView({ card }: { card: Card }) {
   const Photo = ({ i, tall }: { i: number; tall?: boolean }) => (
     <div className={tall ? 'pv-photo hero' : 'pv-photo'} style={{ background: tone }}>
       {photos[i] ? <img src={photos[i]} alt={`Photo ${i + 1} of ${card.first_name}`} /> : <span>{card.first_name.charAt(0)}</span>}
-      {i === 0 && card.verified && <span className="badge">Verified</span>}
+      {i === 0 && card.verified && <span className="badge">Work checked</span>}
     </div>
   );
   return (

@@ -73,7 +73,7 @@ export async function POST(req: Request) {
     title = 'How was your off day?'; body = 'Did your plan happen? One tap to let us know.'; url = `/matches/${n.match_id}`;
   }
   if (n.kind === 'approved') { title = 'You’re in'; body = 'Welcome to Off Day. Add your schedule to see who’s in your next city.'; url = '/me'; }
-  if (n.kind === 'verified') { title = 'You’re verified'; body = 'Your profile now shows the Verified badge.'; url = '/me'; }
+  if (n.kind === 'verified') { title = 'Work check complete'; body = 'Your profile now shows that the Off Day team checked your work.'; url = '/me'; }
 
   const { count } = await db.from('notifications').select('*', { count: 'exact', head: true }).eq('user_id', n.user_id).is('read_at', null);
   // Check-ins get their own tag so one plan's question doesn't replace another's (or a message) on the lock screen.

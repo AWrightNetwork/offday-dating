@@ -415,6 +415,10 @@ await db.exec(`insert into public.app_access (email, note) select lower(btrim(em
     $$ begin if new.email not like '%@outsider.test' then insert into public.app_access (email, note) values (lower(btrim(new.email)), 'test team') on conflict do nothing; end if; return new; end $$;
   create trigger team_access after insert on auth.users for each row execute function auth.team_access();`);
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261210000400_security_alerts.sql', import.meta.url), 'utf8'));
+// Membership lifecycle. Test setup may set statuses directly (as migrations may); the lifecycle tests switch this off.
+await db.exec("set offday.allow_any_status = 'on'");
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261210000500_membership_states.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261210000510_membership_lifecycle.sql', import.meta.url), 'utf8'));
 const P = '00000000-0000-4000-8000-00000000c0f1', Q = '00000000-0000-4000-8000-00000000c0f2',
       R = '00000000-0000-4000-8000-00000000c0f3', S = '00000000-0000-4000-8000-00000000c0f4';
 await db.query('insert into auth.users (id) values ($1), ($2), ($3), ($4)', [P, Q, R, S]);
@@ -802,7 +806,7 @@ await test('A missing ban key never stops a removal: the member is removed and t
   try {
     const r = (await as(U.admin, "select public.admin_remove_member($1, 'Threats, confirmed', true, 'safety') r", [K]))[0].r;
     assert.equal(r, 'removed_key_missing');
-    assert.equal((await db.query('select status from public.profiles where id = $1', [K])).rows[0].status, 'suspended', 'removed anyway');
+    assert.equal((await db.query('select status from public.profiles where id = $1', [K])).rows[0].status, 'removed', 'removed anyway');
     const last = (await db.query("select action, note from public.admin_audit where member_id = $1 order by id desc limit 1", [K])).rows[0];
     assert.equal(last.action, 'email_not_blocked'); assert.match(last.note, /key is missing/);
   } finally {
@@ -863,7 +867,7 @@ const OWN = {
   plans: `exists (select 1 from public.matches m where m.id = match_id and $1 in (m.user_a, m.user_b) and m.ended_at is null
           and not exists (select 1 from public.blocks b where (b.blocker_id, b.blocked_id) in ((m.user_a, m.user_b), (m.user_b, m.user_a))))`,
 };
-const CLOSED = ['invites', 'invite_redemptions', 'blocked_terms', 'admin_audit', 'banned_emails', 'app_access', 'security_events']; // nobody but the server
+const CLOSED = ['invites', 'invite_redemptions', 'blocked_terms', 'admin_audit', 'banned_emails', 'app_access', 'security_events', 'member_checks']; // nobody but the server
 const tables = (await db.query("select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and relkind = 'r' order by 1")).rows.map((r) => r.relname);
 const members = (await db.query('select p.id from public.profiles p where not exists (select 1 from public.admins a where a.user_id = p.id)')).rows.map((r) => r.id);
 // Give every member something in each personal table, so the sweep has other people's rows to try.
@@ -880,10 +884,12 @@ await test(`Attacker sweep: signed-out visitors can read no table`, async () => 
 await test(`Attacker sweep: ${members.length} members x ${tables.length} tables, each sees exactly their own rows`, async () => {
   assert.ok(members.length >= 10, 'enough members to be meaningful');
   for (const m of members) {
+    // A removed member has no access any more: they must see nothing at all.
+    const hasAccess = (await as(m, 'select public.has_app_access() a'))[0].a;
     for (const t of tables) {
       if (CLOSED.includes(t)) { await fails(as(m, `select 1 from public.${t} limit 1`), /permission denied/); continue; }
       const seen = (await as(m, `select to_jsonb(x)::text j from public.${t} x`)).map((r) => r.j).sort();
-      const allowed = (await db.query(`select to_jsonb(x)::text j from public.${t} x where ${OWN[t]}`, OWN[t].includes('$1') ? [m] : [])).rows.map((r) => r.j).sort();
+      const allowed = !hasAccess ? [] : (await db.query(`select to_jsonb(x)::text j from public.${t} x where ${OWN[t]}`, OWN[t].includes('$1') ? [m] : [])).rows.map((r) => r.j).sort();
       const extra = seen.filter((j) => !allowed.includes(j));
       assert.deepEqual(extra, [], `${m} can read someone else's ${t}`);
       assert.equal(seen.length, allowed.length, `${m} cannot read all of their own ${t}`);
@@ -897,7 +903,7 @@ await test('Attacker sweep: members cannot change or delete anyone else\'s rows,
   const set = { blocks: 'created_at = now()', likes: 'created_at = now()', match_mutes: 'created_at = now()', notifications: 'read_at = now()',
     passes: 'created_at = now()', photos: 'position = 5', profiles: "first_name = 'X'", push_subscriptions: "p256dh = 'x'", reports: "status = 'open'",
     stops: "day_type = 'off'", matches: 'ended_at = now()', messages: "body = 'x'", plans: "status = 'cancelled'",
-    admins: 'user_id = user_id', invites: "note = 'x'", invite_redemptions: 'user_id = user_id', blocked_terms: "kind = 'slur'", admin_audit: "note = 'x'", meet_checkins: 'met = true', banned_emails: "reason = 'x'", app_access: "note = 'x'", security_events: "detail = 'x'" };
+    admins: 'user_id = user_id', invites: "note = 'x'", invite_redemptions: 'user_id = user_id', blocked_terms: "kind = 'slur'", admin_audit: "note = 'x'", meet_checkins: 'met = true', banned_emails: "reason = 'x'", app_access: "note = 'x'", security_events: "detail = 'x'", member_checks: "note = 'x'" };
   const notMine = (t) => (t in OWN && OWN[t] !== 'false' ? `not (${OWN[t]})` : 'true');
   let tried = 0;
   for (const m of members.slice(0, 5)) {
@@ -1067,9 +1073,10 @@ await test('Route count: a number only, hidden below 3, and it respects every vi
     await fails(as(U.admin, "select public.admin_remove_member($1, '')", [H4]), /short reason/);
     await as(U.admin, "select public.admin_remove_member($1, 'Two credible assault reports')", [H4]);
     const p = await prof(H4);
-    assert.equal(p.status, 'suspended'); assert.ok(p.removed_at); assert.equal(p.safety_hold_at, null);
+    // Lifecycle v2: removal has its own final status, and a safety hold stays on record.
+    assert.equal(p.status, 'removed'); assert.ok(p.removed_at);
     assert.ok((await db.query('select ended_at from public.matches where id = $1', [m45])).rows[0].ended_at, 'chats ended');
-    await fails(as(U.admin, "select public.admin_set_member($1, 'approved')", [H4]), /cannot be reinstated/);
+    await fails(as(U.admin, "select public.admin_set_member($1, 'approved')", [H4]), /cannot be reinstated|only profiles in review|grant access first/);
     assert.ok(!(await as(U.admin, 'select id from public.admin_member_queue()')).some((x) => x.id === H4), 'off the member list');
     const log = await as(U.admin, 'select * from public.admin_audit_log(500)');
     assert.ok(log.some((x) => x.action === 'remove' && x.member_name === 'Safe4' && x.actor_name === 'Aubrey'));
@@ -1088,7 +1095,7 @@ await test('Attacker sweep: only the listed functions are callable, and none by 
   const MEMBER = ['admin_create_invite', 'admin_member_queue', 'admin_resolve_report', 'admin_set_member', 'block_member', 'can_send_in',
     'can_view_photo_owner', 'crossroads', 'discover_feed', 'ended_matches', 'get_profile_card', 'guess_cities', 'is_admin', 'like_member',
     'mark_crossroads_read', 'mark_match_read', 'my_blocks', 'my_matches', 'my_route_count', 'admin_hold', 'admin_remove_member', 'admin_report_queue', 'admin_audit_log', 'admin_pilot_stats', 'admin_unblock_email', 'admin_banned_summary', 'answer_meet_checkin', 'pass_member', 'propose_plan', 'redeem_invite', 'register_push', 'respond_plan',
-    'search_cities', 'unblock_member', 'unmatch', 'has_app_access', 'admin_grant_access', 'admin_revoke_access', 'admin_access_list', 'admin_security_events'];
+    'search_cities', 'unblock_member', 'unmatch', 'has_app_access', 'admin_grant_access', 'admin_revoke_access', 'admin_access_list', 'admin_security_events', 'submit_for_review', 'admin_approve', 'admin_reject', 'admin_request_changes', 'admin_suspend', 'admin_reinstate', 'admin_set_reapply_block', 'admin_set_check', 'admin_member_checks'];
   const callable = async (role) => (await db.query(`select distinct p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prorettype <> 'trigger'::regtype and has_function_privilege($1, p.oid, 'execute') order by 1`, [role])).rows.map((r) => r.proname);
   const auth = await callable('authenticated');
@@ -1273,6 +1280,122 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
     try {
       await db.exec(sql);
       assert.equal((await db.query("select count(*)::int n from pg_trigger where tgname in ('security_new_account', 'security_admin_audit')")).rows[0].n, 0);
+    } finally { await db.exec('rollback'); }
+  });
+}
+
+// ---------------------------------------------------------------- membership lifecycle (agreed model v2)
+{
+  const M = '00000000-0000-4000-8000-00000000b001', R = '00000000-0000-4000-8000-00000000b002', X = '00000000-0000-4000-8000-00000000b003';
+  const st = async (id) => (await db.query('select status::text s from public.profiles where id = $1', [id])).rows[0].s;
+  const strict = async (fn) => { await db.exec("set offday.allow_any_status = ''"); try { await fn(); } finally { await db.exec("set offday.allow_any_status = 'on'"); } };
+  await db.query("insert into auth.users (id, email) values ($1, 'maya@team.test'), ($2, 'rio@team.test'), ($3, 'no.access@outsider.test')", [M, R, X]);
+  for (const [id, n] of [[M, 'Maya'], [R, 'Rio'], [X, 'Xan']]) {
+    await db.query("insert into public.profiles (id, first_name, birth_date, mode, terms_version) values ($1, $2, '1993-03-03', 'date', '2026-11-30')", [id, n]);
+  }
+
+  await test('Lifecycle: new profiles start in profile setup; a member cannot submit without a photo, then can', async () => {
+    assert.equal(await st(M), 'profile_setup');
+    await strict(async () => {
+      await fails(as(M, 'select public.submit_for_review()'), /add at least one photo/);
+      await db.query("insert into public.photos (user_id, storage_path, position) values ($1::uuid, $1::text || '/1.jpg', 0)", [M]);
+      assert.equal((await as(M, 'select public.submit_for_review() r'))[0].r, 'in_review');
+    });
+    assert.equal(await st(M), 'in_review');
+  });
+  await test('Lifecycle: a member cannot change their own status directly, and a direct jump is refused by the database', async () => {
+    await strict(async () => {
+      await fails(as(M, "update public.profiles set status = 'approved' where id = $1", [M]), /permission denied|can only change/);
+      await fails(db.query("update public.profiles set status = 'suspended' where id = $1", [M]), /not allowed: in_review to suspended/);
+    });
+    assert.equal(await st(M), 'in_review');
+  });
+  await test('Lifecycle: approval needs an admin, a reason, a profile in review AND access; it notifies the member', async () => {
+    await strict(async () => {
+      await fails(as(U.amy, "select public.admin_approve($1, 'looks good to me')", [M]), /admins only/);
+      await fails(as(U.admin, "select public.admin_approve($1, 'ok')", [M]), /short reason/);
+      await db.query("insert into public.photos (user_id, storage_path, position) values ($1::uuid, $1::text || '/1.jpg', 0)", [X]);
+      await db.query("update public.profiles set status = 'in_review' where id = $1", [X]);
+      await fails(as(U.admin, "select public.admin_approve($1, 'profile complete')", [X]), /not on the access list/);
+      await as(U.admin, "select public.admin_approve($1, 'profile complete, credits seen')", [M]);
+    });
+    assert.equal(await st(M), 'approved');
+    assert.equal((await db.query("select count(*)::int n from public.notifications where user_id = $1 and kind = 'approved'", [M])).rows[0].n, 1);
+    assert.equal((await db.query("select action from public.admin_audit where member_id = $1 order by at desc limit 1", [M])).rows[0].action, 'approve');
+  });
+  await test('Lifecycle: suspend and reinstate never touch a safety hold', async () => {
+    await db.query('update public.profiles set safety_hold_at = now() where id = $1', [M]);
+    await strict(async () => {
+      await as(U.admin, "select public.admin_suspend($1, 'checking a report')", [M]);
+      assert.equal(await st(M), 'suspended');
+      await fails(as(U.admin, "select public.admin_suspend($1, 'again please')", [M]), /only approved members/);
+      await as(U.admin, "select public.admin_reinstate($1, 'report closed, no action')", [M]);
+    });
+    assert.equal(await st(M), 'approved');
+    assert.ok((await db.query('select safety_hold_at from public.profiles where id = $1', [M])).rows[0].safety_hold_at, 'hold still on after reinstate');
+  });
+  await test('Lifecycle: the old Approve button no longer lifts a safety hold and cannot set a Verified badge', async () => {
+    await strict(async () => {
+      await as(U.admin, "select public.admin_suspend($1, 'second check')", [M]);
+      await as(U.admin, "select public.admin_set_member($1, 'approved', null, 'back again')", [M]);
+      await fails(as(U.admin, "select public.admin_set_member($1, null, 'verified', 'trust me')", [M]), /record a check/);
+    });
+    assert.equal(await st(M), 'approved');
+    assert.ok((await db.query('select safety_hold_at from public.profiles where id = $1', [M])).rows[0].safety_hold_at, 'hold still on');
+    await db.query('update public.profiles set safety_hold_at = null where id = $1', [M]);
+  });
+  await test('Lifecycle: decline sets a 90-day reapply date; reapplying early is refused; a block needs a reason and stops reapplying', async () => {
+    await db.query("insert into public.photos (user_id, storage_path, position) values ($1::uuid, $1::text || '/1.jpg', 0)", [R]);
+    await strict(async () => {
+      await as(R, 'select public.submit_for_review()');
+      await as(U.admin, "select public.admin_reject($1, 'photos do not show the applicant')", [R]);
+      assert.equal(await st(R), 'rejected');
+      const days = (await db.query("select round(extract(epoch from reapply_after - rejected_at) / 86400)::int d from public.profiles where id = $1", [R])).rows[0].d;
+      assert.equal(days, 90);
+      await fails(as(R, 'select public.submit_for_review()'), /you can reapply from/);
+      await db.query("update public.profiles set reapply_after = now() - interval '1 day' where id = $1", [R]);
+      await fails(as(U.admin, "select public.admin_set_reapply_block($1, true, 'no')", [R]), /short reason/);
+      await as(U.admin, "select public.admin_set_reapply_block($1, true, 'threatening messages to staff')", [R]);
+      await fails(as(R, 'select public.submit_for_review()'), /not available/);
+      await as(U.admin, "select public.admin_set_reapply_block($1, false, 'appeal accepted after review')", [R]);
+      assert.equal((await as(R, 'select public.submit_for_review() r'))[0].r, 'in_review');
+    });
+  });
+  await test('Lifecycle: removal is final, revokes access and keeps any hold; nothing can bring a removed member back', async () => {
+    await db.query('update public.profiles set safety_hold_at = now() where id = $1', [M]);
+    await strict(async () => {
+      await as(U.admin, "select public.admin_remove_member($1, 'repeated harassment')", [M]);
+      assert.equal(await st(M), 'removed');
+      await fails(as(U.admin, "select public.admin_reinstate($1, 'changed my mind')", [M]), /only suspended/);
+      await fails(db.query("update public.profiles set status = 'approved' where id = $1", [M]), /not allowed: removed to approved/);
+    });
+    assert.ok((await db.query("select revoked_at from public.app_access where email = 'maya@team.test'")).rows[0].revoked_at, 'access revoked');
+    assert.ok((await db.query('select safety_hold_at from public.profiles where id = $1', [M])).rows[0].safety_hold_at, 'hold kept on record');
+    await fails(as(M, 'select * from public.crossroads()'), /private testing/);
+  });
+  await test('Checks: a work check needs evidence; identity cannot be passed by hand; the badge shows only while passed; members cannot read checks', async () => {
+    await strict(async () => {
+      await fails(as(U.admin, "select public.admin_set_check($1, 'professional', 'passed', null, 'seems legit')", [R]), /say what was seen/);
+      await fails(as(U.admin, "select public.admin_set_check($1, 'identity', 'passed', 'id_provider', 'looked at the ID')", [R]), /only by the ID provider/);
+      await as(U.admin, "select public.admin_set_check($1, 'professional', 'passed', 'laminate', 'tour laminate seen on a video call')", [R]);
+    });
+    assert.equal((await db.query('select verification::text v from public.profiles where id = $1', [R])).rows[0].v, 'verified');
+    assert.equal((await db.query("select count(*)::int n from public.notifications where user_id = $1 and kind = 'verified'", [R])).rows[0].n, 1);
+    await as(U.admin, "select public.admin_set_check($1, 'professional', 'removed', null, 'laminate turned out to be borrowed')", [R]);
+    assert.equal((await db.query('select verification::text v from public.profiles where id = $1', [R])).rows[0].v, 'unverified', 'badge gone at once');
+    await fails(as(R, 'select * from public.member_checks'), /permission denied/);
+    await fails(as(R, 'select * from public.admin_member_checks($1)', [R]), /admins only/);
+    const rows = await as(U.admin, 'select * from public.admin_member_checks($1)', [R]);
+    assert.equal(rows[0].status, 'removed');
+    assert.match(rows[0].note, /borrowed/);
+  });
+  await test('Lifecycle: rollback script restores the old functions (in a transaction, then undone)', async () => {
+    const sql = readFileSync(new URL('../../supabase/rollback/20261210_membership_lifecycle_rollback.sql', import.meta.url), 'utf8');
+    await db.exec('begin');
+    try {
+      await db.exec(sql);
+      assert.equal((await db.query("select count(*)::int n from pg_trigger where tgname = 'guard_member_status'")).rows[0].n, 0);
+      assert.equal((await db.query("select count(*)::int n from pg_proc where proname = 'admin_approve'")).rows[0].n, 0);
     } finally { await db.exec('rollback'); }
   });
 }
