@@ -131,6 +131,7 @@ export default function Chat() {
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.page }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
       <Stack.Screen options={{ title: name || 'Chat' }} />
       <FlatList
+      contentInsetAdjustmentBehavior="automatic"
         ref={list}
         data={rows}
         keyExtractor={(r) => r.k}

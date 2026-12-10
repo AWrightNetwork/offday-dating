@@ -20,6 +20,7 @@ export default function Matches() {
   }, []));
   return (
     <FlatList
+      contentInsetAdjustmentBehavior="automatic"
       data={rows ?? []}
       keyExtractor={(m) => m.match_id}
       ListHeaderComponent={error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : undefined}
