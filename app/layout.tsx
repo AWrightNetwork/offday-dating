@@ -20,7 +20,7 @@ import { MOTION_BOOT } from '@/lib/motion';
 import type { Metadata, Viewport } from 'next';
 import Splash from '@/components/Splash';
 
-const DESC = 'Same city. Same off day. Dating and friends for people who travel for work: touring, film and TV, events, sports, aviation and more.';
+const DESC = 'Same city. Same off day. Dating for people who travel for work: touring, film and TV, events, sports, aviation and more.';
 export const metadata: Metadata = {
   metadataBase: new URL('https://app.offdaydating.com'),
   title: 'Off Day Dating — Your next city could change everything',
