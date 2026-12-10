@@ -1,7 +1,7 @@
 // Matches: the same `my_matches` database function as the website. Chat screen is next.
 import { useCallback, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { Link, useFocusEffect } from 'expo-router';
 import { supabase } from '../lib/supabase';
 
 type Match = { match_id: string; first_name: string; last_body: string | null; unread: boolean; next_shared: string | null };
@@ -17,10 +17,12 @@ export default function Matches() {
       keyExtractor={(m) => m.match_id}
       ListEmptyComponent={rows ? <Text style={s.empty}>No matches yet. Like someone you’ll cross paths with.</Text> : undefined}
       renderItem={({ item }) => (
-        <View style={s.row}>
-          <Text style={[s.name, item.unread && s.unread]}>{item.first_name}</Text>
-          <Text style={s.last} numberOfLines={1}>{item.last_body ?? 'Say hello and plan the off day'}</Text>
-        </View>
+        <Link href={{ pathname: '/chat/[id]', params: { id: item.match_id } }} style={s.row}>
+          <View>
+            <Text style={[s.name, item.unread && s.unread]}>{item.first_name}</Text>
+            <Text style={s.last} numberOfLines={1}>{item.last_body ?? 'Say hello and plan the off day'}</Text>
+          </View>
+        </Link>
       )}
     />
   );

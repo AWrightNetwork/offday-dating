@@ -10,6 +10,7 @@ export default function RootLayout() {
           <Stack.Screen name="index" options={{ title: 'Crossroads' }} />
           <Stack.Screen name="discover" options={{ title: 'Discover' }} />
           <Stack.Screen name="matches" options={{ title: 'Matches' }} />
+          <Stack.Screen name="chat/[id]" options={{ title: 'Chat' }} />
           <Stack.Screen name="sign-in" options={{ title: 'Off Day', headerBackVisible: false }} />
         </Stack>
       </SessionProvider>
