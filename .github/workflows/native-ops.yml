@@ -1,0 +1,35 @@
+name: Native ops (status and internal TestFlight submit)
+# Runs only on the native-ops branch. Reads build status from Expo and, when ops/request.json asks, submits an
+# existing iOS build to App Store Connect (TestFlight, internal testers only). Never builds, never touches Android stores.
+on:
+  push:
+    branches: [native-ops]
+permissions:
+  contents: write
+jobs:
+  ops:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: mobile } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: expo/expo-github-action@v8
+        with: { eas-version: latest, token: '${{ secrets.EXPO_TOKEN }}' }
+      - run: npm ci
+      - name: Build status
+        run: |
+          eas build:list --limit 8 --json --non-interactive > builds.json
+          node -e 'for (const b of require("./builds.json")) console.log([b.platform, b.status, b.appVersion+" ("+(b.appBuildVersion??"-")+")", b.buildProfile, b.gitCommitHash?.slice(0,7), b.id, b.artifacts?.buildUrl ?? ""].join(" | "))' | tee status.txt
+      - name: Submit iOS build to TestFlight (if requested)
+        id: submit
+        continue-on-error: true
+        run: |
+          id=$(node -e 'try{const r=require("../ops/request.json");process.stdout.write(r.submit_ios_build_id||"")}catch{}')
+          if [ -n "$id" ]; then eas submit --platform ios --profile production --id "$id" --non-interactive --no-wait 2>&1 | tee submit.log; exit ${PIPESTATUS[0]}; else echo "no submit requested" > submit.log; fi
+      - name: Post result
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          body="Builds:"$'\n```\n'"$(cat status.txt 2>/dev/null)"$'\n```\n'"Submit: ${{ steps.submit.outcome }}"$'\n```\n'"$(tail -n 25 submit.log 2>/dev/null)"$'\n```'
+          gh api repos/${{ github.repository }}/commits/${{ github.sha }}/comments -f body="$body"
