@@ -32,7 +32,7 @@ export default function Crossroads() {
       data={runs ?? []}
       keyExtractor={(r) => r.key}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
-      ListHeaderComponent={<View style={s.head}><Link href="/matches" style={s.link}>Matches</Link>
+      ListHeaderComponent={<View style={s.head}><Link href="/discover" style={s.link}>Discover</Link><Link href="/matches" style={s.link}>Matches</Link>
         <Pressable onPress={() => supabase.auth.signOut()}><Text style={s.link}>Sign out</Text></Pressable></View>}
       ListEmptyComponent={runs ? <Note title="No crossroads yet" body="Add your upcoming cities and dates to see who’ll be there on the same days." /> : <ActivityIndicator style={{ marginTop: 48 }} />}
       renderItem={({ item }) => (

@@ -8,6 +8,7 @@ export default function RootLayout() {
       <SessionProvider>
         <Stack screenOptions={{ headerTitleStyle: { fontWeight: '600' } }}>
           <Stack.Screen name="index" options={{ title: 'Crossroads' }} />
+          <Stack.Screen name="discover" options={{ title: 'Discover' }} />
           <Stack.Screen name="matches" options={{ title: 'Matches' }} />
           <Stack.Screen name="sign-in" options={{ title: 'Off Day', headerBackVisible: false }} />
         </Stack>
