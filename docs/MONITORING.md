@@ -26,6 +26,9 @@ The project keys (DSNs) are public by design: apps send errors with them, and th
 - **Travel:** no itineraries, cities-and-dates lists or request bodies; query strings are removed from every URL.
 - **No session replay, no performance tracing, no logs, no view hierarchy.**
 
+On the phone, the native (iOS/Android) layer's own automatic breadcrumbs (network requests, taps, system and app
+events) are all switched off, because they would skip the scrubbing below; failed network requests are not captured.
+
 All scrubbing is in `lib/sentryPrivacy.ts` (shared by web and app) and tested in `tests/unit/sentryPrivacy.test.ts`.
 
 ## Account settings to keep (in Sentry)

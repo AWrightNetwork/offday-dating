@@ -18,6 +18,17 @@ export function startMonitoring() {
     attachViewHierarchy: false,
     enableUserInteractionTracing: false,
     enableAutoSessionTracking: true,   // crash-free session counts only (no identity), for the release gates
+    // Native (iOS/Android) code records its own breadcrumbs, which skip beforeBreadcrumb. Turn all of them off so a
+    // native crash can never carry a network address, tap, or system event; only scrubbed JS navigation remains.
+    enableNetworkBreadcrumbs: false,
+    enableNetworkEventBreadcrumbs: false,
+    enableAutoBreadcrumbTracking: false,
+    enableUserInteractionBreadcrumbs: false,
+    enableSystemEventBreadcrumbs: false,
+    enableAppComponentBreadcrumbs: false,
+    enableActivityLifecycleBreadcrumbs: false,
+    enableAppLifecycleBreadcrumbs: false,
+    enableCaptureFailedRequests: false,
     beforeSend: (e) => scrubEvent(e as never),
     beforeBreadcrumb: (b) => scrubBreadcrumb(b as never),
   });
