@@ -1,5 +1,5 @@
-// Same Supabase email sign-in as the website, but the member types the 6-digit code from the email, so a
-// link opening in the wrong browser can't break sign-in. Needs the sign-in email to show the code.
+// Same Supabase email sign-in as the website, but the member types the code from the email (8 digits today;
+// 6 to 10 accepted in case the project setting changes), so a link opening in the wrong browser can't break sign-in.
 import { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
@@ -18,9 +18,11 @@ export default function SignIn() {
     setBusy(false);
     if (e) setError('We couldn’t send the code. Check the email and try again.'); else setSent(true);
   }
+  const digits = code.replace(/\D/g, '');
+  const codeOk = digits.length >= 6 && digits.length <= 10;
   async function verify() {
     setBusy(true); setError(null);
-    const { error: e } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' });
+    const { error: e } = await supabase.auth.verifyOtp({ email: email.trim(), token: digits, type: 'email' });
     setBusy(false);
     if (e) setError('That code didn’t work. Codes expire after an hour; send a new one if needed.'); else router.replace('/');
   }
@@ -40,9 +42,9 @@ export default function SignIn() {
       ) : (
         <View style={s.form}>
           <Text style={s.label}>Enter the code we sent to {email.trim()}</Text>
-          <TextInput style={s.input} value={code} onChangeText={setCode} keyboardType="number-pad"
-            textContentType="oneTimeCode" autoComplete="one-time-code" maxLength={10} placeholder="123456" />
-          <Pressable style={[s.btn, code.trim().length < 6 && s.off]} disabled={busy || code.trim().length < 6} onPress={verify}>
+          <TextInput style={s.input} value={code} onChangeText={(t) => setCode(t.replace(/\D/g, ''))} keyboardType="number-pad"
+            textContentType="oneTimeCode" autoComplete="one-time-code" maxLength={10} placeholder="8-digit code" accessibilityLabel="Sign-in code from your email" />
+          <Pressable style={[s.btn, !codeOk && s.off]} disabled={busy || !codeOk} onPress={verify}>
             {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>Sign in</Text>}
           </Pressable>
           <Pressable onPress={() => { setSent(false); setCode(''); }}><Text style={s.link}>Use a different email</Text></Pressable>

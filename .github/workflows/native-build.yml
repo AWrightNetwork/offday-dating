@@ -26,6 +26,10 @@ jobs:
             git config user.name "offday-build"; git config user.email "build@offdaydating.invalid"
             git add app.json && git commit -m "Mobile: link Expo project [skip ci]" && git push
           fi
+      - name: Android internal build (installable file, not on Play)
+        id: android
+        continue-on-error: true
+        run: eas build --platform android --profile preview --non-interactive --no-wait 2>&1 | tee android.log; exit ${PIPESTATUS[0]}
       - name: iOS build for TestFlight (internal)
         id: ios
         continue-on-error: true
@@ -35,5 +39,5 @@ jobs:
         if: always()
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          body="iOS build step: ${{ steps.ios.outcome }}"$'\n\n```\n'"$(tail -n 60 ios.log 2>/dev/null)"$'\n```'
+          body="Android build step: ${{ steps.android.outcome }} | iOS build step: ${{ steps.ios.outcome }}"$'\n\nAndroid:\n```\n'"$(tail -n 30 android.log 2>/dev/null)"$'\n```\niOS:\n```\n'"$(tail -n 40 ios.log 2>/dev/null)"$'\n```'
           gh api repos/${{ github.repository }}/commits/${{ github.sha }}/comments -f body="$body"

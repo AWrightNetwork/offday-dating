@@ -1,6 +1,6 @@
 // Crossroads home: the same `crossroads` database function and the same city-run grouping (../../../lib/cityRuns.ts)
 // the website uses, so both show identical results.
-import { useCallback, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { Link, Redirect, useFocusEffect } from 'expo-router';
 import { useSession } from '../lib/session';
@@ -11,10 +11,15 @@ export default function Crossroads() {
   const { session, loading } = useSession();
   const [runs, setRuns] = useState<CityRun[] | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+  const [access, setAccess] = useState<boolean | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     if (!session) return;
+    // Private testing: the database refuses everyone not on the access list. Ask first so the screen says why.
+    const ok = await supabase.rpc('has_app_access');
+    setAccess(ok.data === true);
+    if (ok.data !== true) return;
     const me = await supabase.from('profiles').select('status').eq('id', session.user.id).maybeSingle();
     setStatus(me.data?.status ?? 'none');
     const { data } = await supabase.rpc('crossroads');
@@ -24,6 +29,8 @@ export default function Crossroads() {
 
   if (loading) return <ActivityIndicator style={{ marginTop: 48 }} />;
   if (!session) return <Redirect href="/sign-in" />;
+  if (access === false) return <Note title="You’re on the waitlist" body="Off Day is in private testing. We’ll email you when your city opens." action={<Pressable onPress={() => supabase.auth.signOut()}><Text style={s.link}>Sign out</Text></Pressable>} />;
+  if (access === null) return <ActivityIndicator style={{ marginTop: 48 }} />;
   if (status === 'none') return <Note title="Finish setting up" body="Create your profile at app.offdaydating.com for now. Profile setup in the app is next." />;
   if (status === 'pending') return <Note title="You’re on the list" body="We review every profile. Add every city and date you’ll be in so you’re ready the moment you’re approved." />;
 
@@ -46,8 +53,8 @@ export default function Crossroads() {
   );
 }
 
-function Note({ title, body }: { title: string; body: string }) {
-  return <View style={s.note}><Text style={s.city}>{title}</Text><Text style={s.dates}>{body}</Text></View>;
+function Note({ title, body, action }: { title: string; body: string; action?: React.ReactNode }) {
+  return <View style={s.note}><Text style={s.city}>{title}</Text><Text style={s.dates}>{body}</Text>{action}</View>;
 }
 
 const s = StyleSheet.create({
