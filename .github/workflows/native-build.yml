@@ -1,0 +1,33 @@
+name: Native builds (private testing)
+# Runs only on the mobile-app branch. Builds are internal: installable by invited team devices only.
+on:
+  push:
+    branches: [mobile-app]
+    paths: ['mobile/**', '.github/workflows/native-build.yml']
+permissions:
+  contents: write
+concurrency: { group: native-build, cancel-in-progress: false }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: mobile } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: expo/expo-github-action@v8
+        with: { eas-version: latest, token: '${{ secrets.EXPO_TOKEN }}' }
+      - run: npm ci
+      - run: npx tsc --noEmit
+      # First run only: create the Off Day project under the awrightworld account and save its id.
+      - name: Link Expo project
+        run: |
+          if ! grep -q '"projectId"' app.json; then
+            eas init --non-interactive --force
+            git config user.name "offday-build"; git config user.email "build@offdaydating.invalid"
+            git add app.json && git commit -m "Mobile: link Expo project [skip ci]" && git push
+          fi
+      # Android test build (installable file). iOS follows once the App Store Connect key is in Expo.
+      - run: eas build --platform android --profile preview --non-interactive --no-wait --json > build.json && cat build.json
+      - if: always()
+        run: echo "### Native build" >> $GITHUB_STEP_SUMMARY && cat build.json >> $GITHUB_STEP_SUMMARY || true

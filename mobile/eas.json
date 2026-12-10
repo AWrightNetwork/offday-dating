@@ -1,13 +1,26 @@
 {
-  "cli": { "appVersionSource": "remote" },
+  "cli": {
+    "appVersionSource": "remote"
+  },
   "build": {
     "preview": {
       "distribution": "internal",
-      "env": { "EXPO_PUBLIC_SITE_URL": "https://app.offdaydating.com" }
+      "env": {
+        "EXPO_PUBLIC_SITE_URL": "https://app.offdaydating.com",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://mbfzhkphtkcvljdzebop.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_BytOjWOUv6t9eJ2ArR3YKQ_D1aaj-7R"
+      },
+      "android": {
+        "buildType": "apk"
+      }
     },
     "production": {
       "autoIncrement": true,
-      "env": { "EXPO_PUBLIC_SITE_URL": "https://app.offdaydating.com" }
+      "env": {
+        "EXPO_PUBLIC_SITE_URL": "https://app.offdaydating.com",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://mbfzhkphtkcvljdzebop.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_BytOjWOUv6t9eJ2ArR3YKQ_D1aaj-7R"
+      }
     }
   },
   "submit": {
