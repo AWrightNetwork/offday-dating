@@ -419,6 +419,8 @@ await db.exec(readFileSync(new URL('../../supabase/migrations/20261210000400_sec
 await db.exec("set offday.allow_any_status = 'on'");
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261210000500_membership_states.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261210000510_membership_lifecycle.sql', import.meta.url), 'utf8'));
+// Performance migration loads after the gate and lifecycle, so the whole suite proves it changes no access.
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261211000100_rls_perf.sql', import.meta.url), 'utf8'));
 const P = '00000000-0000-4000-8000-00000000c0f1', Q = '00000000-0000-4000-8000-00000000c0f2',
       R = '00000000-0000-4000-8000-00000000c0f3', S = '00000000-0000-4000-8000-00000000c0f4';
 await db.query('insert into auth.users (id) values ($1), ($2), ($3), ($4)', [P, Q, R, S]);
@@ -1399,6 +1401,21 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
     } finally { await db.exec('rollback'); }
   });
 }
+
+await test('Performance update: privacy rules read the member once per query, every foreign key is indexed, rollback runs cleanly', async () => {
+  const slow = (await db.query(`select count(*)::int n from pg_policies where schemaname = 'public'
+    and (coalesce(qual,'') || coalesce(with_check,'')) ~ 'auth\\.uid\\(\\)' and (coalesce(qual,'') || coalesce(with_check,'')) !~* 'select auth\\.uid\\(\\)'`)).rows[0].n;
+  assert.equal(slow, 0, 'no rule re-checks the member on every row');
+  const unindexed = (await db.query(`select count(*)::int n from pg_constraint c where c.contype = 'f' and c.connamespace = 'public'::regnamespace
+    and not exists (select 1 from pg_index i where i.indrelid = c.conrelid and (i.indkey::int2[])[0] = c.conkey[1])`)).rows[0].n;
+  assert.equal(unindexed, 0, 'every foreign key has an index');
+  const sql = readFileSync(new URL('../../supabase/rollback/20261211_rls_perf_rollback.sql', import.meta.url), 'utf8');
+  await db.exec('begin');
+  try {
+    await db.exec(sql);
+    assert.equal((await db.query("select count(*)::int n from pg_indexes where indexname like '%_fk_idx'")).rows[0].n, 0, 'rollback drops the new indexes');
+  } finally { await db.exec('rollback'); }
+});
 
 // ---------------------------------------------------------------- report
 const pass = results.filter((r) => r.ok).length;
