@@ -1,5 +1,5 @@
 name: Native builds (private testing)
-# Runs only on the mobile-app branch. Builds are internal: installable by invited team devices only.
+# Runs only on the mobile-app branch. Android: internal installable file. iOS: TestFlight (internal testers only).
 on:
   push:
     branches: [mobile-app]
@@ -19,7 +19,6 @@ jobs:
         with: { eas-version: latest, token: '${{ secrets.EXPO_TOKEN }}' }
       - run: npm ci
       - run: npx tsc --noEmit
-      # First run only: create the Off Day project under the awrightworld account and save its id.
       - name: Link Expo project
         run: |
           if ! grep -q '"projectId"' app.json; then
@@ -27,7 +26,14 @@ jobs:
             git config user.name "offday-build"; git config user.email "build@offdaydating.invalid"
             git add app.json && git commit -m "Mobile: link Expo project [skip ci]" && git push
           fi
-      # Android test build (installable file). iOS follows once the App Store Connect key is in Expo.
-      - run: eas build --platform android --profile preview --non-interactive --no-wait --json > build.json && cat build.json
-      - if: always()
-        run: echo "### Native build" >> $GITHUB_STEP_SUMMARY && cat build.json >> $GITHUB_STEP_SUMMARY || true
+      - name: iOS build for TestFlight (internal)
+        id: ios
+        continue-on-error: true
+        run: eas build --platform ios --profile production --non-interactive --no-wait --auto-submit 2>&1 | tee ios.log; exit ${PIPESTATUS[0]}
+      # Report the result on the commit so it can be read without the Actions pages.
+      - name: Post result
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          body="iOS build step: ${{ steps.ios.outcome }}"$'\n\n```\n'"$(tail -n 60 ios.log 2>/dev/null)"$'\n```'
+          gh api repos/${{ github.repository }}/commits/${{ github.sha }}/comments -f body="$body"
