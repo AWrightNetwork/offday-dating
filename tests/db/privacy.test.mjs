@@ -414,6 +414,7 @@ await db.exec(`insert into public.app_access (email, note) select lower(btrim(em
   create function auth.team_access() returns trigger language plpgsql security definer as
     $$ begin if new.email not like '%@outsider.test' then insert into public.app_access (email, note) values (lower(btrim(new.email)), 'test team') on conflict do nothing; end if; return new; end $$;
   create trigger team_access after insert on auth.users for each row execute function auth.team_access();`);
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261210000400_security_alerts.sql', import.meta.url), 'utf8'));
 const P = '00000000-0000-4000-8000-00000000c0f1', Q = '00000000-0000-4000-8000-00000000c0f2',
       R = '00000000-0000-4000-8000-00000000c0f3', S = '00000000-0000-4000-8000-00000000c0f4';
 await db.query('insert into auth.users (id) values ($1), ($2), ($3), ($4)', [P, Q, R, S]);
@@ -862,7 +863,7 @@ const OWN = {
   plans: `exists (select 1 from public.matches m where m.id = match_id and $1 in (m.user_a, m.user_b) and m.ended_at is null
           and not exists (select 1 from public.blocks b where (b.blocker_id, b.blocked_id) in ((m.user_a, m.user_b), (m.user_b, m.user_a))))`,
 };
-const CLOSED = ['invites', 'invite_redemptions', 'blocked_terms', 'admin_audit', 'banned_emails', 'app_access']; // nobody but the server
+const CLOSED = ['invites', 'invite_redemptions', 'blocked_terms', 'admin_audit', 'banned_emails', 'app_access', 'security_events']; // nobody but the server
 const tables = (await db.query("select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and relkind = 'r' order by 1")).rows.map((r) => r.relname);
 const members = (await db.query('select p.id from public.profiles p where not exists (select 1 from public.admins a where a.user_id = p.id)')).rows.map((r) => r.id);
 // Give every member something in each personal table, so the sweep has other people's rows to try.
@@ -896,7 +897,7 @@ await test('Attacker sweep: members cannot change or delete anyone else\'s rows,
   const set = { blocks: 'created_at = now()', likes: 'created_at = now()', match_mutes: 'created_at = now()', notifications: 'read_at = now()',
     passes: 'created_at = now()', photos: 'position = 5', profiles: "first_name = 'X'", push_subscriptions: "p256dh = 'x'", reports: "status = 'open'",
     stops: "day_type = 'off'", matches: 'ended_at = now()', messages: "body = 'x'", plans: "status = 'cancelled'",
-    admins: 'user_id = user_id', invites: "note = 'x'", invite_redemptions: 'user_id = user_id', blocked_terms: "kind = 'slur'", admin_audit: "note = 'x'", meet_checkins: 'met = true', banned_emails: "reason = 'x'", app_access: "note = 'x'" };
+    admins: 'user_id = user_id', invites: "note = 'x'", invite_redemptions: 'user_id = user_id', blocked_terms: "kind = 'slur'", admin_audit: "note = 'x'", meet_checkins: 'met = true', banned_emails: "reason = 'x'", app_access: "note = 'x'", security_events: "detail = 'x'" };
   const notMine = (t) => (t in OWN && OWN[t] !== 'false' ? `not (${OWN[t]})` : 'true');
   let tried = 0;
   for (const m of members.slice(0, 5)) {
@@ -1087,7 +1088,7 @@ await test('Attacker sweep: only the listed functions are callable, and none by 
   const MEMBER = ['admin_create_invite', 'admin_member_queue', 'admin_resolve_report', 'admin_set_member', 'block_member', 'can_send_in',
     'can_view_photo_owner', 'crossroads', 'discover_feed', 'ended_matches', 'get_profile_card', 'guess_cities', 'is_admin', 'like_member',
     'mark_crossroads_read', 'mark_match_read', 'my_blocks', 'my_matches', 'my_route_count', 'admin_hold', 'admin_remove_member', 'admin_report_queue', 'admin_audit_log', 'admin_pilot_stats', 'admin_unblock_email', 'admin_banned_summary', 'answer_meet_checkin', 'pass_member', 'propose_plan', 'redeem_invite', 'register_push', 'respond_plan',
-    'search_cities', 'unblock_member', 'unmatch', 'has_app_access', 'admin_grant_access', 'admin_revoke_access', 'admin_access_list'];
+    'search_cities', 'unblock_member', 'unmatch', 'has_app_access', 'admin_grant_access', 'admin_revoke_access', 'admin_access_list', 'admin_security_events'];
   const callable = async (role) => (await db.query(`select distinct p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prorettype <> 'trigger'::regtype and has_function_privilege($1, p.oid, 'execute') order by 1`, [role])).rows.map((r) => r.proname);
   const auth = await callable('authenticated');
@@ -1107,6 +1108,8 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
     .replace(/^begin;$/m, '').replace(/^commit;$/m, '');
   await db.exec('begin');
   try {
+    // Rollbacks run newest first: undo the later security-alerts update before this one.
+    await db.exec(readFileSync(new URL('../../supabase/rollback/20261210_security_alerts_rollback.sql', import.meta.url), 'utf8'));
     await db.exec(sql);
     const left = (await db.query("select count(*)::int n from pg_class where relname in ('meet_checkins', 'banned_emails')")).rows[0].n;
     assert.equal(left, 0, 'tables removed');
@@ -1211,6 +1214,66 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
       assert.equal((await db.query("select count(*)::int n from public.app_access")).rows[0].n > 0, true, 'access list kept');
     } finally { await db.exec('rollback'); }
     await fails(as(OUT, 'select * from public.crossroads()'), /private testing/);
+  });
+}
+
+// ---------------------------------------------------------------- security alerts (9 Dec 2026)
+{
+  const alertsFor = async (a) => (await db.query("select count(*)::int n from public.notifications where kind = 'admin_alert' and alert = $1", [a])).rows[0].n;
+  await test('Security alerts: a new account on the access list is recorded and alerts the admins', async () => {
+    const before = await alertsFor('new_account');
+    const id = '00000000-0000-4000-8000-00000000a1e1';
+    // As in production: access is granted first, then the person signs in.
+    await db.query("insert into public.app_access (email, note) values ('new.tester@team.test', 'granted before sign-in')");
+    await db.query("insert into auth.users (id, email) values ($1, 'new.tester@team.test')", [id]);
+    const ev = (await db.query("select kind, detail from public.security_events where user_id = $1", [id])).rows;
+    assert.deepEqual(ev.map((e) => e.kind), ['new_account']);
+    assert.equal(await alertsFor('new_account'), before + 1, 'one alert per admin (1 admin in tests)');
+  });
+  await test('Security alerts: a new account NOT on the access list is flagged as such', async () => {
+    const id = '00000000-0000-4000-8000-00000000a1e2';
+    await db.query("insert into auth.users (id, email) values ($1, 'stranger@outsider.test')", [id]);
+    const ev = (await db.query("select kind, detail from public.security_events where user_id = $1", [id])).rows[0];
+    assert.equal(ev.kind, 'new_account_unlisted');
+    assert.match(ev.detail, /NOT on access list/);
+    assert.ok(await alertsFor('new_account_unlisted') >= 1);
+  });
+  await test('Security alerts: granting or revoking access and removing a member raise alerts; quiet for 30 minutes after one', async () => {
+    await db.query("delete from public.notifications where kind = 'admin_alert' and alert = 'access_change'");
+    await as(U.admin, "select public.admin_grant_access('someone.new@team.test', 'alert test grant')");
+    await as(U.admin, "select public.admin_revoke_access('someone.new@team.test', 'alert test revoke')");
+    const kinds = (await db.query("select kind from public.security_events where kind like 'access_%' order by id desc limit 2")).rows.map((r) => r.kind);
+    assert.deepEqual(kinds.sort(), ['access_granted', 'access_revoked']);
+    assert.equal(await alertsFor('access_change'), 1, 'second change within 30 minutes is recorded but not pushed again');
+  });
+  await test('Security alerts: 5 failed sign-ins for one address within 15 minutes raise one alert; the address is never stored', async () => {
+    await db.query("delete from public.security_events where kind like 'signin_failure%'");
+    await db.query("delete from public.notifications where kind = 'admin_alert' and alert = 'signin_failures'");
+    for (let i = 0; i < 4; i++) await db.query("select public.record_signin_failure('Target.Person@gmail.com', 'wrong_code')");
+    assert.equal(await alertsFor('signin_failures'), 0, 'no alert at 4');
+    await db.query("select public.record_signin_failure('target.person@gmail.com', 'wrong_code')");
+    assert.equal(await alertsFor('signin_failures'), 1, 'alert at 5');
+    await db.query("select public.record_signin_failure('target.person@gmail.com', 'wrong_code')");
+    assert.equal(await alertsFor('signin_failures'), 1, 'no repeat within 30 minutes');
+    const leaked = (await db.query("select count(*)::int n from public.security_events where coalesce(email_fp,'') ilike '%gmail%' or coalesce(detail,'') ilike '%gmail%'")).rows[0].n;
+    assert.equal(leaked, 0, 'no email address stored anywhere in events');
+  });
+  await test('Security alerts: members cannot read events, record failures or see the admin view; admins see no fingerprints', async () => {
+    await fails(as(U.amy, 'select 1 from public.security_events'), /permission denied/);
+    await fails(as(U.amy, "select public.record_signin_failure('x@y.z', 'wrong_code')"), /permission denied/);
+    await fails(as(null, "select public.record_signin_failure('x@y.z', 'wrong_code')"), /permission denied/);
+    await fails(as(U.amy, 'select * from public.admin_security_events(10)'), /admins only/);
+    const rows = await as(U.admin, 'select * from public.admin_security_events(10)');
+    assert.ok(rows.length > 0);
+    assert.deepEqual(Object.keys(rows[0]).sort(), ['at', 'detail', 'kind', 'user_id']);
+  });
+  await test('Security alerts: rollback script runs cleanly (in a transaction, then undone)', async () => {
+    const sql = readFileSync(new URL('../../supabase/rollback/20261210_security_alerts_rollback.sql', import.meta.url), 'utf8');
+    await db.exec('begin');
+    try {
+      await db.exec(sql);
+      assert.equal((await db.query("select count(*)::int n from pg_trigger where tgname in ('security_new_account', 'security_admin_audit')")).rows[0].n, 0);
+    } finally { await db.exec('rollback'); }
   });
 }
 
