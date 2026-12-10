@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Press from './Press';
 import { C, T_MOVE, T_REDUCED_FADE } from '../lib/motionTokens';
 import { easeMove, reducedMotion } from '../lib/motion';
+import { play } from '../lib/feedback';
 
 export type Card = {
   id: string; first_name: string; age: number; role_title: string | null; role_category: string | null;
@@ -40,6 +41,7 @@ export default function SwipeDeck({ cards, photos, busy, onDecide }: {
     const card = st.current.top;
     if (!card || st.current.leaving || st.current.busy) return;
     setLeaving(true); st.current.leaving = true;
+    if (like) play('like');
     if (like && !reducedMotion()) Animated.sequence([
       Animated.timing(heart, { toValue: 1.25, duration: 120, easing: easeMove, useNativeDriver: true }),
       Animated.timing(heart, { toValue: 1, duration: 120, easing: easeMove, useNativeDriver: true })]).start();

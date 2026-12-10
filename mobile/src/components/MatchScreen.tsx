@@ -1,7 +1,7 @@
 // Native twin of components/MatchScreen.tsx: "Your paths cross". Two route lines draw in (520 ms) and meet at the
 // shared city and date, a dot lands where they meet (300 ms, from 480 ms), then both faces arrive (320 ms, from 620 ms)
 // and the words rise in (260 ms, from 700 ms). Under a second; a still picture with a 120 ms fade under reduced motion.
-// The one celebration in the app (approved 1 Dec 2026). Sound and haptics for the match arrive in step 6.
+// The one celebration in the app (approved 1 Dec 2026), with the Glass chime and the match haptic.
 import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Animated, Modal, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';
@@ -9,6 +9,7 @@ import { fmtDate } from '../../../lib/format';
 import Press from './Press';
 import { C, T_QUICK, T_REDUCED_FADE } from '../lib/motionTokens';
 import { easeEnter, easeMove, reducedMotion } from '../lib/motion';
+import { buzz, play } from '../lib/feedback';
 
 const APath = Animated.createAnimatedComponent(Path);
 const LEFT = 'M0 120 C60 120 80 70 130 70', RIGHT = 'M260 30 C200 30 180 70 130 70';
@@ -39,6 +40,7 @@ export default function MatchScreen({ name, city, date, onPlan, onClose }: {
 
   useEffect(() => {
     AccessibilityInfo.announceForAccessibility(`New match with ${name}`);
+    play('match'); buzz('match');   // the Glass chime and the match haptic, once
     if (calm) { Animated.timing(root, { toValue: 1, duration: T_REDUCED_FADE, useNativeDriver: true }).start(); return; }
     Animated.parallel([
       Animated.timing(root, { toValue: 1, duration: T_QUICK, useNativeDriver: true }),

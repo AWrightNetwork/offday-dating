@@ -46,7 +46,7 @@ export default function Crossroads() {
       data={runs ?? []}
       keyExtractor={(r) => r.key}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
-      ListHeaderComponent={<><View style={s.head}><Link href="/discover" asChild><Press accessibilityRole="link" style={s.tap}><Text style={s.link}>Discover</Text></Press></Link><Link href="/matches" asChild><Press accessibilityRole="link" style={s.tap}><Text style={s.link}>Matches</Text></Press></Link>
+      ListHeaderComponent={<><View style={s.head}><Link href="/discover" asChild><Press accessibilityRole="link" style={s.tap}><Text style={s.link}>Discover</Text></Press></Link><Link href="/matches" asChild><Press accessibilityRole="link" style={s.tap}><Text style={s.link}>Matches</Text></Press></Link><Link href="/settings" asChild><Press accessibilityRole="link" style={s.tap}><Text style={s.link}>Settings</Text></Press></Link>
         <Press onPress={() => supabase.auth.signOut()} accessibilityRole="button" style={s.tap}><Text style={s.link}>Sign out</Text></Press></View>
         {runs && runs.length > 0 && <RouteStrip runs={runs} onJump={(_k, i) => list.current?.scrollToIndex({ index: i, animated: !reducedMotion(), viewOffset: 8 })} />}</>}
       ListEmptyComponent={runs ? <Note title="No crossroads yet" body="Add your upcoming cities and dates to see who’ll be there on the same days." /> : <Skeleton kind="runs" />}

@@ -13,6 +13,7 @@ import { useSession } from '../../lib/session';
 import { limitMessage } from '../../../../lib/errors';
 import { C, T_MOVE, T_REDUCED_FADE } from '../../lib/motionTokens';
 import { easeEnter, reducedMotion, useReducedMotion } from '../../lib/motion';
+import { buzz, play } from '../../lib/feedback';
 
 type Msg = { id: number; sender_id: string; body: string; created_at: string };
 type Out = { key: string; body: string; state: 'sending' | 'failed' };
@@ -79,7 +80,7 @@ export default function Chat() {
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `match_id=eq.${id}` }, (p) => {
         const m = p.new as Msg;
         setMsgs((all) => (all.some((x) => x.id === m.id) ? all : [...all, m]));
-        if (m.sender_id !== me) { setFresh((f) => new Set(f).add(m.id)); setTyping(false); }
+        if (m.sender_id !== me) { setFresh((f) => new Set(f).add(m.id)); setTyping(false); play('msg'); }
         supabase.rpc('mark_match_read', { target_match: id });
       })
       .on('broadcast', { event: 'typing' }, () => {
@@ -105,12 +106,14 @@ export default function Chat() {
     if (e) {
       setOutbox((l) => l.map((x) => (x.key === o.key ? { ...x, state: 'failed' } : x)));
       setError(limitMessage(e));
+      play('err'); buzz('err');
       return;
     }
     setError(null);
     setOutbox((l) => l.filter((x) => x.key !== o.key));
     setMsgs((all) => (all.some((x) => x.id === (data as Msg).id) ? all : [...all, data as Msg]));
     setSentId((data as Msg).id);
+    play('sent');
   }
   function send() {
     const body = text.trim();

@@ -61,3 +61,19 @@ console.log('nativeParity (step 4): all checks passed');
 // One palette: only the brand's greys (app/styles/base.css), not leftover framework greys.
 for (const [f, t] of all) assert.doesNotMatch(t, /#(667085|475467|eaecf0|e4e7ec|c9ccd4)\b/i, `${f}: off-palette grey`);
 console.log('nativeParity (step 5): all checks passed');
+
+// Step 6: the native sounds are the web's notes, rendered by scripts/gen-native-sounds.mjs; switches as approved.
+{
+  const { render, EVENTS } = await import('../../scripts/gen-native-sounds.mjs');
+  for (const ev of EVENTS) {
+    const file = readFileSync(new URL(`../../mobile/assets/sounds/${ev}.wav`, import.meta.url));
+    assert.ok(Buffer.compare(file, render(ev)) === 0, `${ev}.wav matches the web's notes (run node scripts/gen-native-sounds.mjs)`);
+  }
+  const fb = src('lib/feedback.ts');
+  assert.match(fb, /sound = s === 'on'/, 'sound off unless turned on'); assert.match(fb, /haptics = h !== 'off'/, 'haptics on unless turned off');
+  assert.match(fb, /playsInSilentMode: false/, 'follows the silent switch');
+  assert.match(fb, /SOUND_KEY = 'od-sound'/); assert.match(fb, /HAPTICS_KEY = 'od-haptics'/);
+  assert.match(src('components/MatchScreen.tsx'), /play\('match'\); buzz\('match'\)/, 'Glass chime and haptic on the match');
+  assert.match(src('app/settings.tsx'), /Follows your phone’s silent switch/);
+}
+console.log('nativeParity (step 6): all checks passed');

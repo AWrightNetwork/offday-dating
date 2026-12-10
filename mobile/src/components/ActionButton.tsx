@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { next, isBusy, SLOW_AFTER_MS, DONE_FOR_MS, FAILED_FOR_MS, type Phase, type ActionEvent } from '../../../lib/actionState';
 import Press from './Press';
-import { buzz } from '../lib/feedback';
+import { buzz, play } from '../lib/feedback';
 import { C, SHAKE_MS, SHAKE_PX } from '../lib/motionTokens';
 import { easeMove } from '../lib/motion';
 
@@ -28,8 +28,9 @@ export default function ActionButton({ onAction, label, done, disabled, variant 
     try { ok = (await onAction()) !== false; } catch { ok = false; }
     clearTimeout(slow);
     go(ok ? 'ok' : 'fail');
-    if (!ok) {
-      buzz('err');
+    if (ok) play('ok');
+    else {
+      play('err'); buzz('err');
       const q = SHAKE_MS / 5;
       Animated.sequence([SHAKE_PX, -SHAKE_PX, SHAKE_PX, -SHAKE_PX, 0].map((x) =>
         Animated.timing(shake, { toValue: x, duration: q, easing: easeMove, useNativeDriver: true }))).start();
