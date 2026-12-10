@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   // Claim it: only one request can flip pushed_at from null.
   const { data: n } = await db.from('notifications').update({ pushed_at: new Date().toISOString() })
     .eq('id', id).is('pushed_at', null).is('read_at', null).gte('created_at', since)
-    .select('id, user_id, kind, match_id, about_date, about_city').maybeSingle();
+    .select('id, user_id, kind, match_id, about_date, about_city, alert').maybeSingle();
   if (!n) return NextResponse.json({ ok: true, skipped: true });
 
   let name = 'Someone';
@@ -52,6 +52,17 @@ export async function POST(req: Request) {
     body = c ? `Someone new will be in ${c.name} on ${when}${st?.day_type === 'off' ? ', your off day' : ''}.`
       : 'Someone new is crossing your route.';
     url = '/crossroads';
+  }
+  if (n.kind === 'admin_alert') {
+    // Admins only. Never an email, name or reason on the lock screen: details are in the admin screen.
+    const ALERTS: Record<string, string> = {
+      new_account: 'A new account was created by someone on the access list.',
+      new_account_unlisted: 'A new account was created by someone NOT on the access list. Check now.',
+      access_change: 'App access was granted or revoked.',
+      member_removed: 'A member was removed.',
+      signin_failures: 'Unusual number of failed sign-ins in the last 15 minutes.',
+    };
+    title = 'Off Day security'; body = ALERTS[n.alert ?? ''] ?? 'A security event needs a look.'; url = '/admin';
   }
   if (n.kind === 'urgent_report') {
     // Admins only. No names or details on the lock screen.

@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PUBLIC_PATHS = ['/login', '/auth', '/privacy', '/terms', '/safety', '/waitlist', '/manifest.webmanifest', '/api/push/dispatch'];
+const PUBLIC_PATHS = ['/login', '/auth', '/privacy', '/terms', '/safety', '/waitlist', '/manifest.webmanifest', '/api/push/dispatch', '/api/security/signin-failed'];
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });

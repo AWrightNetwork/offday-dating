@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/server';
+import { recordSigninFailure } from '@/lib/signinFailure';
 
 // Email links land here. Unlike /auth/callback, this works whichever browser or
 // device opens the link: it carries a one-time token hash, not a code that needs
@@ -15,7 +16,9 @@ export async function GET(request: Request) {
     const supabase = await createClient();
     const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
     if (!error) return NextResponse.redirect(`${origin}/crossroads`);
+    await recordSigninFailure('link_expired');
     return NextResponse.redirect(`${origin}/login?error=expired`);
   }
+  await recordSigninFailure('link_incomplete');
   return NextResponse.redirect(`${origin}/login?error=link`);
 }

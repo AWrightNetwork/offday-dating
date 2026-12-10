@@ -39,6 +39,7 @@ export default function Login() {
     const { error } = await createClient().auth.verifyOtp({ email: email.trim(), token, type: 'email' });
     if (error) {
       setChecking(false);
+      fetch('/api/security/signin-failed', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: email.trim(), reason: 'wrong_code' }) }).catch(() => {});
       setCodeMsg('That code didn’t work. Check it, or send a new email.');
       return;
     }
