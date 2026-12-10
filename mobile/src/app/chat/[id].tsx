@@ -3,9 +3,24 @@
 // sender_id). Step 5 of the approved motion build (1 Dec 2026): your message shows at once as "Sending…", then
 // "Sent"; on failure it stays, marked "Not sent", with Retry and Delete. Replies arrive with a soft rise, after a
 // typing indicator. The typing signal is an empty broadcast: never stored.
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle, Path } from 'react-native-svg';
+import Avatar from '../../components/Avatar';
+import Skeleton from '../../components/Skeleton';
+import ActionMenu from '../../components/ActionMenu';
+import PlanCard from '../../components/PlanCard';
+import PlanSheet from '../../components/PlanSheet';
+import ShareDateSheet from '../../components/ShareDateSheet';
+import { sendToFriend } from '../../lib/share';
+import { usePhotoUrls } from '../../lib/photos';
+import { hurtful, scamSignal, SCAM_COPY } from '../../../../lib/safetyText';
+import { starters } from '../../../../lib/starters';
+import { cardOverlap } from '../../../../lib/overlap';
+import { fmtDate, type Card, type Shared } from '../../../../lib/format';
+import { type Plan, shareText } from '../../../../lib/plans';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '../../lib/supabase';
 import Press from '../../components/Press';
@@ -17,7 +32,9 @@ import { buzz, play } from '../../lib/feedback';
 
 type Msg = { id: number; sender_id: string; body: string; created_at: string };
 type Out = { key: string; body: string; state: 'sending' | 'failed' };
-type Row = { k: string; m?: Msg; o?: Out; typing?: true };
+type Row = { k: string; at?: string; m?: Msg; i?: number; o?: Out; p?: Plan; typing?: true };
+type Other = { other_id: string; first_name: string; photo_path: string | null; next_shared: string | null };
+type Ended = { first_name: string; other_id: string; ended_at: string };
 const PAGE = 50;
 const TYPING_SEND_EVERY = 2000;  // tell the other person at most every 2 s while you type (same as web)
 const TYPING_SHOW_FOR = 3500;    // show their typing dots for 3.5 s after the last signal (same as web)
@@ -64,7 +81,54 @@ export default function Chat() {
   const chan = useRef<RealtimeChannel | null>(null);
   const typingOff = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const lastTypingSent = useRef(0);
-  const who = name || 'them';
+  const insets = useSafeAreaInsets();
+  const [other, setOther] = useState<Other | null | undefined>(undefined);
+  const [ended, setEnded] = useState<Ended | null>(null);
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [answers, setAnswers] = useState<Record<string, boolean>>({});
+  const [shared, setShared] = useState<Shared[]>([]);
+  const [bio, setBio] = useState<string | null>(null);
+  const [planOpen, setPlanOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [nudge, setNudge] = useState(false);
+  const urls = usePhotoUrls(other?.photo_path ? [other.photo_path] : []);
+  const who = other?.first_name || ended?.first_name || name || 'them';
+  const loadPlans = useCallback(async () => {
+    if (!id) return;
+    const { data } = await supabase.from('plans').select('*, city:cities(name, region, country, timezone)').eq('match_id', id).order('created_at');
+    const all = (data ?? []) as unknown as Plan[];
+    setPlans(all);
+    const accepted = all.filter((x) => x.status === 'accepted').map((x) => x.id);
+    if (!accepted.length) return;
+    const { data: mine } = await supabase.from('meet_checkins').select('plan_id, met').in('plan_id', accepted);
+    setAnswers(Object.fromEntries((mine ?? []).map((a) => [a.plan_id as string, a.met as boolean])));
+  }, [id]);
+  useEffect(() => {
+    if (!id) return;
+    supabase.rpc('my_matches').then(async ({ data }) => {
+      const live = ((data ?? []) as (Other & { match_id: string })[]).find((m) => m.match_id === id) ?? null;
+      if (!live) {
+        const { data: e } = await supabase.rpc('ended_matches');
+        setEnded(((e ?? []) as (Ended & { match_id: string })[]).find((m) => m.match_id === id) ?? null);
+      }
+      setOther(live);
+    });
+    loadPlans();
+    const ch = supabase.channel('plans-' + id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'plans', filter: `match_id=eq.${id}` }, () => loadPlans()).subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [id, loadPlans]);
+  useEffect(() => {
+    if (!other) return;
+    supabase.rpc('get_profile_card', { target: other.other_id }).then(({ data }) => {
+      const card = ((data ?? []) as Card[])[0]; setShared(card?.shared ?? []); setBio(card?.bio ?? null);
+    });
+  }, [other]);
+  const today = new Date().toISOString().slice(0, 10);
+  const nextPlan = plans.filter((x) => x.status === 'accepted' && x.plan_date >= today).sort((a, b) => a.plan_date.localeCompare(b.plan_date))[0];
+  function shareDate() { if (nextPlan) sendToFriend(shareText(nextPlan, who)); else setShareOpen(true); }
 
   useEffect(() => {
     if (!id) return;
@@ -115,30 +179,71 @@ export default function Chat() {
     setSentId((data as Msg).id);
     play('sent');
   }
-  function send() {
+  function send(confirmed = false) {
     const body = text.trim();
     if (!body || !id) return;
-    setText('');
+    if (!confirmed && hurtful(body)) { setNudge(true); return; }
+    setNudge(false); setText('');
     deliver({ key: `o${Date.now()}`, body, state: 'sending' });
   }
 
+  const timeline: Row[] = [
+    ...msgs.map((m, i) => ({ k: `m${m.id}`, at: m.created_at, m, i })),
+    ...plans.map((pl) => ({ k: `p${pl.id}`, at: pl.created_at, p: pl })),
+  ].sort((a, b) => a.at!.localeCompare(b.at!));
   const rows: Row[] = [
-    ...msgs.map((m) => ({ k: `m${m.id}`, m })),
+    ...timeline,
     ...outbox.map((o) => ({ k: o.key, o })),
     ...(typing ? [{ k: 'typing', typing: true as const }] : []),
   ];
+  const back = (
+    <Press onPress={() => (router.canGoBack() ? router.back() : router.replace('/matches'))} accessibilityRole="button" accessibilityLabel="Back to messages" style={s.circle}>
+      <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={C.ink} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round"><Path d="M15 5l-7 7 7 7" /></Svg></Press>);
+
+  if (other === undefined) return <View style={[s.page, { paddingTop: insets.top + 6 }]}><Skeleton kind="rows" /></View>;
+  if (other === null) {
+    if (!ended) return (
+      <View style={[s.page, s.center, { paddingTop: insets.top }]}>
+        <Text style={s.closedB}>This chat is closed</Text>
+        <Press onPress={() => router.replace('/matches')} accessibilityRole="button" style={s.linkBtn}><Text style={s.linkBtnT}>Back to matches</Text></Press>
+      </View>);
+    return (
+      <View style={s.page}>
+        <View style={[s.top, { paddingTop: insets.top + 6 }]}>{back}
+          <Avatar name={ended.first_name} size={40} /><View><Text style={s.topB}>{ended.first_name}</Text><Text style={s.topS}>Chat ended {fmtDate(ended.ended_at.slice(0, 10))}</Text></View></View>
+        <FlatList data={msgs} keyExtractor={(m) => `m${m.id}`} contentContainerStyle={s.list}
+          renderItem={({ item: m }) => <View style={[s.bubble, m.sender_id === me ? s.mine : s.theirs]}><Text style={m.sender_id === me ? s.mineText : s.theirsText}>{m.body}</Text></View>}
+          ListFooterComponent={<Text style={s.sys}>{ended.first_name} ended this chat. It stays here for 30 days in case you need to report something.</Text>} />
+        <View style={[s.endedBar, { paddingBottom: insets.bottom + 12 }]}>
+          <Press onPress={() => setMenuOpen(true)} accessibilityRole="button" style={s.reportBtn}><Text style={s.reportBtnT}>Report {ended.first_name}</Text></Press>
+          <Text style={s.topS}>Reporting also blocks them. If you’re in danger, call 911.</Text>
+        </View>
+        <ActionMenu open={menuOpen} onClose={() => setMenuOpen(false)} name={ended.first_name} otherId={ended.other_id} startWith="report" />
+      </View>);
+  }
+  const sub = cardOverlap(shared)?.lead ?? (other.next_shared ? `Same city · ${fmtDate(other.next_shared)}` : 'Matched');
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.page }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
-      <Stack.Screen options={{ title: name || 'Chat' }} />
+    <KeyboardAvoidingView style={s.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={[s.top, { paddingTop: insets.top + 6 }]}>
+        {back}
+        <Press onPress={() => router.push({ pathname: '/people/[id]', params: { id: other.other_id } })} accessibilityRole="button" accessibilityLabel={`Open ${other.first_name}'s profile`} style={s.who}>
+          <Avatar name={other.first_name} url={other.photo_path ? urls[other.photo_path] : undefined} size={40} />
+          <View style={{ flex: 1 }}><Text style={s.topB}>{other.first_name}</Text><Text style={s.topS} numberOfLines={1}>{sub}</Text></View>
+        </Press>
+        <Press onPress={() => setMenuOpen(true)} accessibilityRole="button" accessibilityLabel={`Options for ${other.first_name}`} style={s.circle}>
+          <Svg width={20} height={20} viewBox="0 0 24 24" fill={C.ink}><Circle cx={5} cy={12} r={2} /><Circle cx={12} cy={12} r={2} /><Circle cx={19} cy={12} r={2} /></Svg></Press>
+      </View>
       <FlatList
-      contentInsetAdjustmentBehavior="automatic"
         ref={list}
         data={rows}
         keyExtractor={(r) => r.k}
         contentContainerStyle={s.list}
+        keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
+        ListHeaderComponent={<Text style={s.sys}>You matched. Keep first meetups in public places, and tell a friend or someone you work with where you’re going.</Text>}
         renderItem={({ item }) => {
           if (item.typing) return <Typing name={who} />;
+          if (item.p) return <PlanCard plan={item.p} me={me} name={who} answer={answers[item.p.id]} onChange={loadPlans} />;
           if (item.o) return (
             <View style={s.wrapMine}>
               <View style={[s.bubble, s.mine, item.o.state === 'sending' ? s.pending : s.failed]}>
@@ -154,31 +259,65 @@ export default function Chat() {
             </View>
           );
           const m = item.m!, mine = m.sender_id === me;
+          const scam = !mine ? scamSignal(m.body, item.i ?? 0) : null;
           return (
             <Arrive fresh={fresh.has(m.id)}>
               <View style={mine ? s.wrapMine : undefined}>
                 <View style={[s.bubble, mine ? s.mine : s.theirs]}><Text style={mine ? s.mineText : s.theirsText}>{m.body}</Text></View>
                 {mine && m.id === sentId && outbox.length === 0 && <Text style={s.status}>Sent</Text>}
+                {scam && <View style={s.scam} accessibilityRole="text"><Text style={s.scamT}><Text style={{ fontWeight: '800' }}>Be careful.</Text> {SCAM_COPY[scam]} </Text>
+                  <Press onPress={() => setReportOpen(true)} accessibilityRole="button"><Text style={[s.scamT, { fontWeight: '700', textDecorationLine: 'underline' }]}>Report {who}</Text></Press></View>}
               </View>
             </Arrive>
           );
         }}
-        ListEmptyComponent={loaded && !error ? <Text style={s.empty}>Say hello. You already know when you’re both free.</Text> : undefined}
+        ListFooterComponent={loaded && msgs.length === 0 && plans.length === 0 ? (
+          <View style={s.starters} accessibilityLabel="Conversation starters">
+            <Text style={s.startersK}>Not sure what to say? Tap one to edit it.</Text>
+            {starters(shared[0], bio).map((t) => <Press key={t} onPress={() => setText(t)} accessibilityRole="button" style={s.starter}><Text style={s.starterT}>{t}</Text></Press>)}
+          </View>) : undefined}
       />
       {error && <Text style={s.error} accessibilityRole="alert">{error}</Text>}
-      <View style={s.composer}>
-        <TextInput style={s.input} value={text} onChangeText={(t) => { setText(t); if (t) signalTyping(); }} placeholder={name ? `Message ${name}` : 'Message'}
-          multiline maxLength={2000} accessibilityLabel={name ? `Message ${name}` : 'Message'} />
-        <Press accessibilityRole="button" style={[s.send, !text.trim() && { opacity: 0.4 }]} disabled={!text.trim()} onPress={send} accessibilityLabel="Send">
-          <Text style={s.sendText}>Send</Text>
-        </Press>
+      <View style={[s.composerWrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+        <View style={s.chatbar}>
+          {shared.length > 0 && <Press onPress={() => setPlanOpen(true)} accessibilityRole="button" style={s.chip}><Text style={s.chipT}>Plan our off day</Text></Press>}
+          <Press onPress={shareDate} accessibilityRole="button" style={s.chip}><Text style={s.chipT}>Share My Date</Text></Press>
+        </View>
+        {nudge && (
+          <View style={s.nudge} accessibilityRole="alert">
+            <Text style={s.nudgeT}><Text style={{ fontWeight: '800' }}>Are you sure?</Text> This might come across as hurtful. Messages like this get reported.</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+              <Press onPress={() => setNudge(false)} accessibilityRole="button" style={s.nudgeB}><Text style={s.nudgeBT}>Edit</Text></Press>
+              <Press onPress={() => send(true)} accessibilityRole="button" style={[s.nudgeB, { backgroundColor: '#6b3d00' }]}><Text style={[s.nudgeBT, { color: '#fff' }]}>Send anyway</Text></Press>
+            </View>
+          </View>)}
+        <View style={s.composer}>
+          <TextInput style={s.input} value={text} onChangeText={(t) => { setText(t); setNudge(false); if (t) signalTyping(); }} placeholder={`Message ${who}`}
+            multiline maxLength={2000} accessibilityLabel={`Message ${who}`} />
+          <Press accessibilityRole="button" style={[s.send, !text.trim() && { opacity: 0.4 }]} disabled={!text.trim()} onPress={() => send()} accessibilityLabel="Send">
+            <Text style={s.sendText}>Send</Text>
+          </Press>
+        </View>
       </View>
+      <ActionMenu open={menuOpen} onClose={() => setMenuOpen(false)} name={who} otherId={other.other_id} matchId={id} onShareDate={shareDate} />
+      <ActionMenu open={reportOpen} onClose={() => setReportOpen(false)} name={who} otherId={other.other_id} matchId={id} startWith="report" />
+      <ShareDateSheet open={shareOpen} onClose={() => setShareOpen(false)} name={who} />
+      <PlanSheet open={planOpen} onClose={() => setPlanOpen(false)} matchId={id!} name={who} shared={shared} onSent={loadPlans} />
     </KeyboardAvoidingView>
   );
 }
 
 const s = StyleSheet.create({
-  list: { padding: 16, gap: 8 },
+  page: { flex: 1, backgroundColor: C.page },
+  center: { alignItems: 'center', justifyContent: 'center', gap: 12 },
+  closedB: { fontSize: 18, fontWeight: '800', color: C.ink },
+  linkBtn: { minHeight: 44, justifyContent: 'center' }, linkBtnT: { color: C.blueInk, fontWeight: '700', fontSize: 15 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingBottom: 10, backgroundColor: C.page, borderBottomWidth: 1, borderBottomColor: C.line },
+  circle: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
+  topB: { fontWeight: '800', fontSize: 16, color: C.ink }, topS: { fontSize: 12, color: C.mute },
+  sys: { alignSelf: 'center', textAlign: 'center', color: C.mute, fontSize: 12, fontWeight: '600', marginVertical: 6, paddingHorizontal: 12 },
+  list: { padding: 16, gap: 8, flexGrow: 1 },
   wrapMine: { alignItems: 'flex-end', gap: 2 },
   bubble: { maxWidth: '78%', paddingHorizontal: 13, paddingVertical: 10, borderRadius: 16 },
   mine: { alignSelf: 'flex-end', backgroundColor: C.blue, borderBottomRightRadius: 4 },
@@ -194,10 +333,24 @@ const s = StyleSheet.create({
   statusBtnT: { fontSize: 12, fontWeight: '800', color: C.blueInk, textDecorationLine: 'underline' },
   typing: { flexDirection: 'row', gap: 4, alignItems: 'center', paddingVertical: 14, paddingHorizontal: 16 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#9a9db0' },
-  empty: { textAlign: 'center', color: C.mute, marginTop: 32 },
+  scam: { alignSelf: 'flex-start', maxWidth: '86%', backgroundColor: '#fff5e6', borderRadius: 14, paddingVertical: 9, paddingHorizontal: 12, marginTop: 4 },
+  scamT: { color: '#6b3d00', fontSize: 13, lineHeight: 18 },
+  starters: { alignItems: 'flex-start', gap: 8, marginTop: 6 },
+  startersK: { color: C.mute, fontWeight: '700', fontSize: 13 },
+  starter: { borderWidth: 2, borderColor: C.tint, backgroundColor: '#fff', borderRadius: 18, paddingVertical: 10, paddingHorizontal: 14 },
+  starterT: { color: C.blueInk, fontWeight: '700', fontSize: 14 },
   error: { color: C.warn, backgroundColor: C.warnBg, padding: 12, marginHorizontal: 16, borderRadius: 12 },
-  composer: { flexDirection: 'row', gap: 8, padding: 10, paddingBottom: 28, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: '#fff' },
+  composerWrap: { paddingHorizontal: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: '#fff' },
+  chatbar: { flexDirection: 'row', gap: 8, paddingBottom: 8 },
+  chip: { height: 44, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1.5, borderColor: C.blue, backgroundColor: '#fff', justifyContent: 'center' },
+  chipT: { color: C.blueInk, fontSize: 13, fontWeight: '800' },
+  nudge: { backgroundColor: '#fff5e6', borderRadius: 14, padding: 12, marginBottom: 8 },
+  nudgeT: { color: '#6b3d00', fontSize: 14 },
+  nudgeB: { borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: '#fff' }, nudgeBT: { color: '#6b3d00', fontWeight: '700', fontSize: 13 },
+  composer: { flexDirection: 'row', gap: 8 },
   input: { flex: 1, minHeight: 44, maxHeight: 120, borderRadius: 22, backgroundColor: C.page, paddingHorizontal: 16, paddingTop: 12, fontSize: 15 },
   send: { height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: C.blue, justifyContent: 'center' },
   sendText: { color: '#fff', fontWeight: '700' },
+  endedBar: { padding: 16, gap: 8, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: '#fff' },
+  reportBtn: { height: 52, borderRadius: 14, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center' }, reportBtnT: { color: '#fff', fontWeight: '700', fontSize: 16 },
 });

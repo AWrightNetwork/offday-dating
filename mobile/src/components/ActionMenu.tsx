@@ -13,8 +13,8 @@ import { C } from '../lib/motionTokens';
 export const REASONS = ['Assault, violence or threats', 'Harassment or abuse', 'Fake profile or not in the industry', 'Under 18', 'Inappropriate photos', 'Spam or scam', 'Made me feel unsafe', 'Other'];
 type Mode = 'menu' | 'report' | 'confirm-unmatch' | 'confirm-block' | 'reported';
 
-export default function ActionMenu({ open, onClose, name, otherId, matchId, startWith = 'menu' }: {
-  open: boolean; onClose: () => void; name: string; otherId: string; matchId?: string; startWith?: 'menu' | 'report' | 'confirm-unmatch';
+export default function ActionMenu({ open, onClose, name, otherId, matchId, onShareDate, startWith = 'menu' }: {
+  open: boolean; onClose: () => void; name: string; otherId: string; matchId?: string; onShareDate?: () => void; startWith?: 'menu' | 'report' | 'confirm-unmatch';
 }) {
   const [mode, setMode] = useState<Mode>(startWith);
   const [muted, setMuted] = useState(false);
@@ -51,6 +51,7 @@ export default function ActionMenu({ open, onClose, name, otherId, matchId, star
     <Sheet open={open} onClose={mode === 'reported' ? done : onClose} title={mode === 'reported' ? 'Report sent' : `Options for ${name}`}>
       {err ? <Text style={s.warn} accessibilityRole="alert">{err}</Text> : null}
       {mode === 'menu' && <>
+        {onShareDate && <Item label="Share My Date with a friend" onPress={() => { onClose(); onShareDate(); }} />}
         {matchId && <Item label={`${muted ? 'Unmute' : 'Mute'} notifications`} onPress={toggleMute} />}
         {matchId && <Item label="Unmatch" onPress={() => setMode('confirm-unmatch')} />}
         <Item label={`Block ${name}`} onPress={() => setMode('confirm-block')} />

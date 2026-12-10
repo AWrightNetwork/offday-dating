@@ -1,0 +1,105 @@
+// Native twin of components/PlanSheet.tsx: propose an off-day meetup on a date the two of you share.
+// Same database call (propose_plan), choices, limits and error wording as the web. One difference: the web's
+// optional time box is the browser's time picker; here you type it ("7:30 PM") and it's checked before sending.
+import { useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import Sheet from './Sheet';
+import Press from './Press';
+import ActionButton from './ActionButton';
+import { Field, f } from './ShareDateSheet';
+import { supabase } from '../lib/supabase';
+import { limitMessage } from '../../../lib/errors';
+import { fmtDate, DAY_LABEL, type Shared } from '../../../lib/format';
+import { SLOTS, KINDS, type Slot, type Kind } from '../../../lib/plans';
+import { C } from '../lib/motionTokens';
+
+/** "7:30 pm", "19:30", "7pm" → "19:30"; empty → null; anything else → undefined (invalid). */
+export function parseTime(t: string): string | null | undefined {
+  const x = t.trim().toLowerCase().replace(/\s+/g, '');
+  if (!x) return null;
+  const m = x.match(/^(\d{1,2})(?::(\d{2}))?(am|pm|a|p)?$/);
+  if (!m) return undefined;
+  let h = Number(m[1]); const mi = Number(m[2] ?? 0);
+  if (mi > 59) return undefined;
+  if (m[3]) { if (h < 1 || h > 12) return undefined; if (m[3].startsWith('p') && h < 12) h += 12; if (m[3].startsWith('a') && h === 12) h = 0; }
+  else if (h > 23) return undefined;
+  return `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
+}
+
+export default function PlanSheet({ open, onClose, matchId, name, shared, onSent }: {
+  open: boolean; onClose: () => void; matchId: string; name: string; shared: Shared[]; onSent: () => void;
+}) {
+  const first = shared.find((x) => x.my_day === 'off' && x.their_day === 'off') ?? shared[0];
+  const [date, setDate] = useState(first?.date ?? '');
+  const [slot, setSlot] = useState<Slot>('afternoon');
+  const [time, setTime] = useState('');
+  const [kind, setKind] = useState<Kind>('coffee');
+  const [place, setPlace] = useState('');
+  const [note, setNote] = useState('');
+  const [err, setErr] = useState('');
+  const day = date || first?.date || '';
+  const t = parseTime(time);
+
+  async function send() {
+    setErr('');
+    if (t === undefined) { setErr('Type the time like 7:30 PM, or leave it empty.'); return false; }
+    const { error } = await supabase.rpc('propose_plan', {
+      target_match: matchId, on_date: day, at_slot: slot, at_time: t, what: kind, at_place: place.trim(), plan_note: note.trim() || null,
+    });
+    if (error) {
+      setErr(error.message.includes('no shared city') ? `You're no longer in the same city as ${name} that day.`
+        : error.message.includes('too many') ? 'You already have 3 open plans in this chat. Wait for an answer first.'
+        : (limitMessage(error) ?? 'Could not send the plan. Try again.'));
+      return false;
+    }
+    setPlace(''); setNote(''); setTime(''); onSent(); setTimeout(onClose, 600);
+    return true;
+  }
+
+  return (
+    <Sheet open={open} onClose={onClose} title="Plan our off day">
+      <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 620 }}>
+        <Text style={f.h}>Plan our off day</Text>
+        <Text style={f.meta}>Suggest a time and a public place. {name} can accept or suggest another time.</Text>
+        <Text style={f.label}>Which day</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={p.row} accessibilityRole="radiogroup" accessibilityLabel="Which day">
+          {shared.map((x) => (
+            <Press key={x.date} onPress={() => setDate(x.date)} accessibilityRole="radio" accessibilityState={{ checked: day === x.date }} style={[p.pick, day === x.date && p.on]}>
+              <Text style={[p.pickB, day === x.date && p.onT]}>{fmtDate(x.date)}</Text>
+              <Text style={[p.pickS, day === x.date && p.onT]}>{x.city}{x.my_day === 'off' && x.their_day === 'off' ? ' · both off' : ` · you: ${DAY_LABEL[x.my_day]?.toLowerCase()}`}</Text>
+            </Press>
+          ))}
+        </ScrollView>
+        <Text style={f.label}>When</Text>
+        <View style={p.seg} accessibilityRole="radiogroup" accessibilityLabel="When">
+          {SLOTS.map(([k, label]) => (
+            <Press key={k} onPress={() => setSlot(k)} accessibilityRole="radio" accessibilityState={{ checked: slot === k }} style={[p.segB, slot === k && p.segOn]}>
+              <Text style={[p.segT, slot === k && p.segOnT]}>{label}</Text></Press>))}
+        </View>
+        <Field label="Exact time (optional)" value={time} onChange={setTime} max={8} placeholder="7:30 PM" />
+        <Text style={f.label}>What</Text>
+        <View style={[p.row, { flexWrap: 'wrap' }]} accessibilityRole="radiogroup" accessibilityLabel="What">
+          {KINDS.map(([k, label]) => (
+            <Press key={k} onPress={() => setKind(k)} accessibilityRole="radio" accessibilityState={{ checked: kind === k }} style={[p.pill, kind === k && p.on]}>
+              <Text style={[p.pillT, kind === k && p.onT]}>{label}</Text></Press>))}
+        </View>
+        <Field label="Where" value={place} onChange={setPlace} max={120} placeholder="Union Station café" hint="Pick a busy public place for a first meetup." />
+        <Field label="Note (optional)" value={note} onChange={setNote} max={300} placeholder="I'm free after 2" />
+        {err ? <Text style={p.warn} accessibilityRole="alert">{err}</Text> : null}
+        <ActionButton label={`Send plan to ${name}`} done="Sent" disabled={!day || place.trim().length < 2} onAction={send} />
+      </ScrollView>
+    </Sheet>
+  );
+}
+const p = StyleSheet.create({
+  row: { flexDirection: 'row', gap: 8, paddingVertical: 8, marginBottom: 8 },
+  pick: { borderRadius: 16, borderWidth: 1.5, borderColor: C.line, backgroundColor: '#fff', paddingVertical: 10, paddingHorizontal: 14 },
+  pickB: { fontWeight: '800', color: C.ink, fontSize: 15 }, pickS: { color: C.mute, fontSize: 12, marginTop: 2 },
+  on: { backgroundColor: C.blue, borderColor: C.blue }, onT: { color: '#fff' },
+  seg: { flexDirection: 'row', backgroundColor: '#eceef4', borderRadius: 14, padding: 4, marginVertical: 8 },
+  segB: { flex: 1, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  segOn: { backgroundColor: '#fff' }, segT: { fontWeight: '700', color: C.mute, fontSize: 13 }, segOnT: { color: C.ink },
+  pill: { borderRadius: 999, borderWidth: 1.5, borderColor: C.line, backgroundColor: '#fff', paddingVertical: 9, paddingHorizontal: 14 },
+  pillT: { fontWeight: '700', color: C.ink, fontSize: 14 },
+  warn: { color: C.warn, backgroundColor: C.warnBg, padding: 12, borderRadius: 12, marginBottom: 10 },
+});
