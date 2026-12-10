@@ -25,3 +25,17 @@ for (const [f, t] of all) {
   assert.doesNotMatch(text, /#1F2A44/i, `${f}: off-brand navy`);
 }
 console.log('nativeParity: all checks passed');
+
+// Step 3: the match moment keeps the web's exact choreography (durations and delays, in ms).
+{
+  const webMatch = readFileSync(new URL('../../components/MatchScreen.tsx', import.meta.url), 'utf8');
+  const nativeMatch = src('components/MatchScreen.tsx');
+  const nums = (t: string) => [...t.matchAll(/(?:duration|delay)\s*:\s*(\d+)|delay\((\d+)\)/g)].map((m) => Number(m[1] ?? m[2])).filter((n) => n !== 160 && n !== 120);
+  const web = new Set(nums(webMatch)), nat = new Set(nums(nativeMatch));
+  for (const n of [520, 300, 480, 320, 620, 260, 700]) { assert.ok(web.has(n), `web match uses ${n} ms`); assert.ok(nat.has(n), `native match uses ${n} ms`); }
+  assert.match(webMatch, /M0 120 C60 120 80 70 130 70/); assert.match(nativeMatch, /M0 120 C60 120 80 70 130 70/);
+  assert.match(webMatch, /M260 30 C200 30 180 70 130 70/); assert.match(nativeMatch, /M260 30 C200 30 180 70 130 70/);
+  assert.match(nativeMatch, /Your paths cross/); assert.match(nativeMatch, /Plan the off day/); assert.match(nativeMatch, /Keep looking/);
+  assert.match(src('components/RouteStrip.tsx'), /duration: 300/, 'route ring travels in 300 ms');
+}
+console.log('nativeParity (step 3): all checks passed');

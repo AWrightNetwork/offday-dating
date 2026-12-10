@@ -8,7 +8,7 @@ import { cardOverlap, roleLine, type SharedDay } from '../../../lib/overlap';
 import { LinearGradient } from 'expo-linear-gradient';
 import Press from './Press';
 import { C, T_MOVE, T_REDUCED_FADE } from '../lib/motionTokens';
-import { reducedMotion } from '../lib/motion';
+import { easeMove, reducedMotion } from '../lib/motion';
 
 export type Card = {
   id: string; first_name: string; age: number; role_title: string | null; role_category: string | null;
@@ -28,6 +28,7 @@ export default function SwipeDeck({ cards, photos, busy, onDecide }: {
   const top = cards[0], next = cards[1];
   const x = useRef(new Animated.Value(0)).current;
   const fade = useRef(new Animated.Value(1)).current;
+  const heart = useRef(new Animated.Value(1)).current;   // the like heart pops once (240 ms)
   const [cardW, setCardW] = useState(screenW - 32);
   const [leaving, setLeaving] = useState(false);
   const st = useRef({ leaving: false, busy, cardW, lastMove: 0, top }); st.current = { ...st.current, leaving, busy, cardW, top };
@@ -39,6 +40,9 @@ export default function SwipeDeck({ cards, photos, busy, onDecide }: {
     const card = st.current.top;
     if (!card || st.current.leaving || st.current.busy) return;
     setLeaving(true); st.current.leaving = true;
+    if (like && !reducedMotion()) Animated.sequence([
+      Animated.timing(heart, { toValue: 1.25, duration: 120, easing: easeMove, useNativeDriver: true }),
+      Animated.timing(heart, { toValue: 1, duration: 120, easing: easeMove, useNativeDriver: true })]).start();
     if (reducedMotion()) Animated.timing(fade, { toValue: 0, duration: T_REDUCED_FADE, useNativeDriver: true }).start();
     else Animated.timing(x, { toValue: (like ? 1 : -1) * (screenW + 200), duration: T_MOVE, useNativeDriver: true }).start();
     const ok = await onDecide(card, like);
@@ -96,7 +100,7 @@ export default function SwipeDeck({ cards, photos, busy, onDecide }: {
         <Press style={s.round} accessibilityRole="button" accessibilityLabel={`Pass on ${top.first_name}`} disabled={busy || leaving} busy={busy || leaving} onPress={() => commit(false)}>
           <Text style={s.x}>✕</Text></Press>
         <Press style={[s.round, s.like]} accessibilityRole="button" accessibilityLabel={`Like ${top.first_name}`} disabled={busy || leaving} busy={busy || leaving} onPress={() => commit(true)}>
-          <Text style={s.heart}>♥</Text></Press>
+          <Animated.Text style={[s.heart, { transform: [{ scale: heart }] }]}>♥</Animated.Text></Press>
       </View>
     </View>
   );

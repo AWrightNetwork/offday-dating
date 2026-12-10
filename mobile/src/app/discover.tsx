@@ -9,6 +9,7 @@ import { supabase } from '../lib/supabase';
 import { UNDO_FOR_MS } from '../../../lib/swipe';
 import SwipeDeck, { type Card } from '../components/SwipeDeck';
 import Press from '../components/Press';
+import MatchScreen from '../components/MatchScreen';
 import { C, T_MOVE, T_REDUCED_FADE } from '../lib/motionTokens';
 import { easeEnter, reducedMotion } from '../lib/motion';
 
@@ -17,7 +18,7 @@ export default function Discover() {
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
+  const [match, setMatch] = useState<{ id: string; name: string; city?: string; date?: string } | null>(null);
   const [undo, setUndo] = useState<Card | null>(null);   // the last pass, free to take back for 5 seconds
   const undoTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const toast = useRef(new Animated.Value(0)).current;
@@ -44,7 +45,7 @@ export default function Discover() {
   }, [undo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function decide(card: Card, like: boolean): Promise<boolean> {
-    setBusy(true); setError(null); setNote(null);
+    setBusy(true); setError(null);
     const res = like ? await supabase.rpc('like_member', { target: card.id }) : await supabase.rpc('pass_member', { target: card.id });
     setBusy(false);
     if (res.error) { setError('That did not save. Try again.'); return false; }
@@ -52,7 +53,7 @@ export default function Discover() {
     clearTimeout(undoTimer.current);
     if (like) setUndo(null);
     else { setUndo(card); undoTimer.current = setTimeout(() => setUndo(null), UNDO_FOR_MS); }
-    if (like && res.data) setNote(`It’s a match with ${card.first_name}. Plan the off day.`); // the full match moment is step 3
+    if (like && res.data) setMatch({ id: res.data as string, name: card.first_name, city: card.shared?.[0]?.city, date: card.shared?.[0]?.date });
     if ((cards?.length ?? 0) <= 2) load();
     return true;
   }
@@ -80,7 +81,6 @@ export default function Discover() {
             <Text style={s.endT}>Add more dates to your route to meet people in more cities. New members show up here as soon as they’re approved.</Text>
             <Text style={s.endT}>Add travel dates at app.offdaydating.com for now.</Text>
           </View>}
-      {note && <Press onPress={() => router.push('/matches')} accessibilityRole="link"><Text style={s.note}>{note}</Text></Press>}
       {undo && (
         <Animated.View style={[s.toast, { opacity: toast, transform: reducedMotion() ? [] : [{ translateY: toast.interpolate({ inputRange: [0, 1], outputRange: [-12, 0] }) }] }]}
           accessibilityLiveRegion="polite">
@@ -89,6 +89,8 @@ export default function Discover() {
             <Text style={s.undoT}>Undo</Text></Press>
         </Animated.View>
       )}
+      {match && <MatchScreen name={match.name} city={match.city} date={match.date}
+        onPlan={() => { const id = match.id; setMatch(null); router.push(`/chat/${id}`); }} onClose={() => setMatch(null)} />}
     </View>
   );
 }
@@ -101,7 +103,6 @@ const s = StyleSheet.create({
   end: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 24 },
   endB: { fontSize: 20, fontWeight: '800', color: C.ink, textAlign: 'center' },
   endT: { fontSize: 15, color: C.mute, textAlign: 'center', lineHeight: 21 },
-  note: { textAlign: 'center', color: C.blueInk, fontWeight: '600' },
   toast: { position: 'absolute', top: 12, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#1c1f33',
     paddingLeft: 18, paddingRight: 6, paddingVertical: 6, borderRadius: 999, shadowColor: '#141623', shadowOpacity: 0.25, shadowRadius: 12, elevation: 8 },
   toastT: { color: '#fff', fontSize: 15 },
