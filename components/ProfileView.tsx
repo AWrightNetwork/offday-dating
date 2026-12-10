@@ -47,7 +47,6 @@ export default function ProfileView({ card }: { card: Card }) {
       <div className="pv-chips">
         {role && <span>{role}</span>}
         {card.home_city && <span>{card.home_city}</span>}
-        <span>Here for: {card.mode === 'date' ? 'Dating' : card.mode === 'crew' ? 'Friends' : 'Dating and friends'}</span>
       </div>
       {card.bio && <section className="pv-prompt"><small>My perfect off day</small><p>{card.bio}</p></section>}
       {photos.slice(1).map((_, k) => <Photo key={k} i={k + 1} />)}
