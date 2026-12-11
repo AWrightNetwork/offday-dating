@@ -2,12 +2,13 @@ import { NextResponse } from 'next/server';
 import { createClient as createTokenClient } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { bearerToken } from '@/lib/bearer';
 
 // Deletes the signed-in member: photo files first, then the auth user.
 // Every table row cascades from auth.users, so profile, routing, likes, matches and messages go with it.
 // The website signs in with its cookie; the app sends its access token as a Bearer header.
 async function caller(req: Request) {
-  const bearer = req.headers.get('authorization')?.match(/^Bearer (.+)$/)?.[1];
+  const bearer = bearerToken(req.headers.get('authorization'));
   if (bearer) {
     const sb = createTokenClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
     return (await sb.auth.getUser(bearer)).data.user;
