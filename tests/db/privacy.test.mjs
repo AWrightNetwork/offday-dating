@@ -419,6 +419,7 @@ await db.exec(readFileSync(new URL('../../supabase/migrations/20261210000400_sec
 await db.exec("set offday.allow_any_status = 'on'");
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261210000500_membership_states.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261210000510_membership_lifecycle.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261211000100_plan_suggest_time.sql', import.meta.url), 'utf8'));
 const P = '00000000-0000-4000-8000-00000000c0f1', Q = '00000000-0000-4000-8000-00000000c0f2',
       R = '00000000-0000-4000-8000-00000000c0f3', S = '00000000-0000-4000-8000-00000000c0f4';
 await db.query('insert into auth.users (id) values ($1), ($2), ($3), ($4)', [P, Q, R, S]);
@@ -1094,7 +1095,7 @@ await test('Day notes: private to their owner and limited to 500 characters', as
 await test('Attacker sweep: only the listed functions are callable, and none by signed-out visitors', async () => {
   const MEMBER = ['admin_create_invite', 'admin_member_queue', 'admin_resolve_report', 'admin_set_member', 'block_member', 'can_send_in',
     'can_view_photo_owner', 'crossroads', 'discover_feed', 'ended_matches', 'get_profile_card', 'guess_cities', 'is_admin', 'like_member',
-    'mark_crossroads_read', 'mark_match_read', 'my_blocks', 'my_matches', 'my_route_count', 'admin_hold', 'admin_remove_member', 'admin_report_queue', 'admin_audit_log', 'admin_pilot_stats', 'admin_unblock_email', 'admin_banned_summary', 'answer_meet_checkin', 'pass_member', 'propose_plan', 'redeem_invite', 'register_push', 'respond_plan',
+    'mark_crossroads_read', 'mark_match_read', 'my_blocks', 'my_matches', 'my_route_count', 'admin_hold', 'admin_remove_member', 'admin_report_queue', 'admin_audit_log', 'admin_pilot_stats', 'admin_unblock_email', 'admin_banned_summary', 'answer_meet_checkin', 'pass_member', 'propose_plan', 'suggest_plan_time', 'redeem_invite', 'register_push', 'respond_plan',
     'search_cities', 'unblock_member', 'unmatch', 'has_app_access', 'admin_grant_access', 'admin_revoke_access', 'admin_access_list', 'admin_security_events', 'submit_for_review', 'admin_approve', 'admin_reject', 'admin_request_changes', 'admin_suspend', 'admin_reinstate', 'admin_set_reapply_block', 'admin_set_check', 'admin_member_checks'];
   const callable = async (role) => (await db.query(`select distinct p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prorettype <> 'trigger'::regtype and has_function_privilege($1, p.oid, 'execute') order by 1`, [role])).rows.map((r) => r.proname);
@@ -1396,6 +1397,52 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
       await db.exec(sql);
       assert.equal((await db.query("select count(*)::int n from pg_trigger where tgname = 'guard_member_status'")).rows[0].n, 0);
       assert.equal((await db.query("select count(*)::int n from pg_proc where proname = 'admin_approve'")).rows[0].n, 0);
+    } finally { await db.exec('rollback'); }
+  });
+}
+
+// ---------------------------------------------------------------- suggest another time
+{
+  const [a, b, x] = ['00000000-0000-4000-8000-00000000c5e1', '00000000-0000-4000-8000-00000000c5e2', '00000000-0000-4000-8000-00000000c5e3'];
+  await db.query("insert into auth.users (id, email) values ($1, 'suggest.a@team.test'), ($2, 'suggest.b@team.test'), ($3, 'suggest.x@team.test')", [a, b, x]);
+  await mk(a, 'Sia'); await mk(b, 'Teo'); await mk(x, 'Uma');
+  await db.query("update public.profiles set status = 'approved' where id in ($1, $2, $3)", [a, b, x]);
+  for (const u of [a, b, x]) await as(u, 'insert into public.stops (user_id, stop_date, city_id, day_type) values ($1, $2, $3, $4)', [u, day(50), DEN, 'off']);
+  await as(a, 'select public.like_member($1)', [b]);
+  const mid = (await as(b, 'select public.like_member($1) m', [a]))[0].m;
+  assert.ok(mid, 'the two test members match');
+  let orig, counter;
+  await test('Suggest another time: the receiver answers a plan with a new time; the first becomes countered and the new one points back', async () => {
+    orig = (await as(a, "select public.propose_plan($1, $2, 'afternoon', '14:00', 'coffee', 'Corner cafe', null) p", [mid, day(50)]))[0].p;
+    const before = (await as(a, "select count(*)::int n from public.notifications where kind = 'plan'"))[0].n;
+    counter = (await as(b, "select public.suggest_plan_time($1, $2, 'evening', '19:30', 'drinks', 'Rooftop bar', 'after load-out?') p", [orig, day(50)]))[0].p;
+    const rows = await as(a, 'select id, status, replaces, proposer_id, start_time::text t from public.plans where id in ($1, $2)', [orig, counter]);
+    const o = rows.find((r) => r.id === orig), c = rows.find((r) => r.id === counter);
+    assert.equal(o.status, 'countered'); assert.equal(c.status, 'proposed'); assert.equal(c.replaces, orig); assert.equal(c.proposer_id, b);
+    assert.equal(c.t, '19:30:00');
+    assert.equal((await as(a, "select count(*)::int n from public.notifications where kind = 'plan'"))[0].n, before + 1, 'the proposer is told');
+    assert.deepEqual((await as(b, 'select status from public.plans where id in ($1, $2) order by created_at', [orig, counter])).map((r) => r.status), ['countered', 'proposed'], 'both see the same state');
+  });
+  await test('Suggest another time: the proposer cannot counter their own plan, and a countered plan cannot be answered again', async () => {
+    await fails(as(b, "select public.suggest_plan_time($1, $2, 'morning', null, 'walk', 'River path', null)", [counter, day(50)]), /not allowed/);
+    await fails(as(b, "select public.respond_plan($1, 'accepted')", [orig]), /not allowed/);
+    await fails(as(a, "select public.respond_plan($1, 'accepted')", [orig]), /not allowed/);
+    await fails(as(b, "select public.suggest_plan_time($1, $2, 'morning', null, 'walk', 'River path', null)", [orig, day(50)]), /not allowed/);
+  });
+  await test('Suggest another time: needs a shared city that day, passes the content filter, and outsiders cannot use it', async () => {
+    const p2 = (await as(b, "select public.propose_plan($1, $2, 'morning', null, 'walk', 'River path', null) p", [mid, day(50)]))[0].p;
+    await fails(as(a, "select public.suggest_plan_time($1, $2, 'evening', null, 'food', 'Somewhere', null)", [p2, day(51)]), /no shared city/);
+    await fails(as(a, "select public.suggest_plan_time($1, $2, 'evening', null, 'food', 'Bar', 'kys')", [p2, day(50)]), /content_blocked/);
+    await fails(as(x, "select public.suggest_plan_time($1, $2, 'evening', null, 'food', 'Bar', null)", [p2, day(50)]), /not available/);
+    assert.equal((await as(a, 'select status from public.plans where id = $1', [p2]))[0].status, 'proposed', 'failed attempts change nothing');
+  });
+  await test('Suggest another time: rollback script runs cleanly (in a transaction, then undone)', async () => {
+    const sql = readFileSync(new URL('../../supabase/rollback/20261211_plan_suggest_time_rollback.sql', import.meta.url), 'utf8');
+    await db.exec('begin');
+    try {
+      await db.exec(sql);
+      assert.equal((await db.query("select count(*)::int n from public.plans where status = 'countered'")).rows[0].n, 0);
+      assert.equal((await db.query("select count(*)::int n from pg_proc where proname = 'suggest_plan_time'")).rows[0].n, 0);
     } finally { await db.exec('rollback'); }
   });
 }

@@ -30,7 +30,7 @@ export async function POST(req: Request) {
   if (n.kind === 'match') { title = 'It’s a match'; body = `You and ${name} liked each other. Plan the off day.`; url = `/matches/${n.match_id}`; }
   if (n.kind === 'message') { title = name; body = 'Sent you a message'; url = `/matches/${n.match_id}`; }
   if (n.kind === 'plan') {
-    const { data: recent } = await db.from('plans').select('status, created_at, responded_at').eq('match_id', n.match_id!)
+    const { data: recent } = await db.from('plans').select('status, created_at, responded_at, replaces').eq('match_id', n.match_id!)
       .order('created_at', { ascending: false }).limit(10);
     const pl = (recent ?? []).sort((a, b) => (b.responded_at ?? b.created_at).localeCompare(a.responded_at ?? a.created_at))[0];
     title = 'Off-day plan';
@@ -38,6 +38,7 @@ export async function POST(req: Request) {
       : pl.status === 'accepted' ? `${name} accepted your plan`
       : pl.status === 'declined' ? `${name} can’t make it`
       : pl.status === 'cancelled' ? `${name} cancelled a plan`
+      : pl.status === 'countered' || pl.replaces ? `${name} suggested another time`
       : `${name} suggested an off-day plan`;
     url = `/matches/${n.match_id}`;
   }
