@@ -9,12 +9,12 @@ import Press from './Press';
 import { supabase } from '../lib/supabase';
 import { sendToFriend } from '../lib/share';
 import { DONE_FOR_MS } from '../../../lib/actionState';
-import { type Plan, when, what, shareText, uberLink, mapsLink } from '../../../lib/plans';
+import { type Plan, when, what, shareText, uberLink, mapsLink, acceptLabel } from '../../../lib/plans';
 import { googleCalLink } from '../../../lib/calendar';
 import { checkinDue, localToday } from '../../../lib/checkin';
 import { C } from '../lib/motionTokens';
 
-export default function PlanCard({ plan, me, name, answer, onChange }: { plan: Plan; me: string | null | undefined; name: string; answer?: boolean; onChange: () => void }) {
+export default function PlanCard({ plan, me, name, answer, onChange, onSuggest }: { plan: Plan; me: string | null | undefined; name: string; answer?: boolean; onChange: () => void; onSuggest?: (p: Plan) => void }) {
   const [msg, setMsg] = useState('');
   const [met, setMet] = useState<boolean | undefined>(answer);
   useEffect(() => setMet(answer), [answer]);
@@ -35,8 +35,9 @@ export default function PlanCard({ plan, me, name, answer, onChange }: { plan: P
   const label = plan.status === 'accepted' ? (mine ? `${name} accepted` : 'You accepted')
     : plan.status === 'declined' ? (mine ? `${name} can't make it` : 'You declined')
     : plan.status === 'cancelled' ? 'Cancelled'
-    : mine ? `Waiting for ${name}` : `${name} suggested a plan`;
-  const off = plan.status === 'declined' || plan.status === 'cancelled';
+    : plan.status === 'countered' ? (mine ? `${name} suggested another time` : 'You suggested another time')
+    : mine ? `Waiting for ${name}` : plan.replaces ? `${name} suggested another time` : `${name} suggested a plan`;
+  const off = plan.status === 'declined' || plan.status === 'cancelled' || plan.status === 'countered';
   const Link = ({ t, onPress, solid }: { t: string; onPress: () => void; solid?: boolean }) => (
     <Press onPress={onPress} accessibilityRole="button" style={[c.small, solid ? c.solid : c.ghost]}><Text style={[c.smallT, solid && { color: '#fff' }]}>{t}</Text></Press>);
   return (
@@ -48,7 +49,8 @@ export default function PlanCard({ plan, me, name, answer, onChange }: { plan: P
       <Text style={[c.status, plan.status === 'accepted' && { color: C.good }]}>{label}</Text>
       {plan.status === 'proposed' && !mine && (
         <View style={c.actions}>
-          <ActionButton label="Accept" done="Accepted" onAction={() => respond('accepted')} style={c.btn} />
+          <ActionButton label={acceptLabel(plan)} done="Accepted" onAction={() => respond('accepted')} style={c.btn} />
+          {onSuggest && <Link t="Suggest another time" onPress={() => onSuggest(plan)} />}
           <ActionButton label="Can't make it" done="Sent" variant="ghost" onAction={() => respond('declined')} style={c.btn} />
         </View>)}
       {plan.status === 'accepted' && !past && (

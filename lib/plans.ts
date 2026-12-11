@@ -2,7 +2,7 @@ import { fmtDate } from './format';
 
 export type Plan = {
   id: string; match_id: string; proposer_id: string; plan_date: string; slot: Slot; start_time: string | null;
-  kind: Kind; place: string; note: string | null; status: 'proposed' | 'accepted' | 'declined' | 'cancelled';
+  kind: Kind; place: string; note: string | null; status: 'proposed' | 'accepted' | 'declined' | 'cancelled' | 'countered'; replaces?: string | null;
   created_at: string; city?: { name: string; region: string | null; country: string; timezone?: string } | null;
 };
 export type Slot = 'morning' | 'afternoon' | 'evening' | 'late';
@@ -18,6 +18,8 @@ export function fmtTime(t: string | null) {
 }
 export const when = (p: Plan) =>
   `${fmtDate(p.plan_date)} · ${p.start_time ? fmtTime(p.start_time) : SLOTS.find(([k]) => k === p.slot)?.[1]}`;
+/** "Accept 7:30 PM" when the plan has a time, else "Accept" (30 Nov design: Accept 11am). */
+export const acceptLabel = (p: Pick<Plan, 'start_time'>) => (p.start_time ? `Accept ${fmtTime(p.start_time)}` : 'Accept');
 export const what = (p: Plan) => `${KINDS.find(([k]) => k === p.kind)?.[1] ?? 'Meet'} · ${p.place}`;
 const where = (p: Plan) => [p.place, p.city?.name].filter(Boolean).join(', ');
 

@@ -121,8 +121,8 @@ console.log('nativeParity (profiles and safety): all checks passed');
     ['components/DiscretionForm.tsx', 'app/me/privacy.tsx', ['Hide me from my own tour, production or team', 'Hide me from my company', 'Reveal my city on the day', "Snooze while I'm home", 'Save privacy settings']],
     ['components/BlockedList.tsx', 'app/me/blocked.tsx', ["rpc('my_blocks')", "rpc('unblock_member'", 'will be able to see you again in Discover and Crossroads']],
     ['components/AccountActions.tsx', 'app/me/account.tsx', ['Type DELETE to confirm', 'Delete my account', 'Could not delete your account. Contact support.', '/api/account/delete']],
-    ['components/PlanSheet.tsx', 'components/PlanSheet.tsx', ["rpc('propose_plan'", 'You already have 3 open plans in this chat. Wait for an answer first.', 'Pick a busy public place for a first meetup.']],
-    ['components/PlanCard.tsx', 'components/PlanCard.tsx', ["rpc('respond_plan'", "rpc('answer_meet_checkin'", 'Only you see your answer. It helps us see if Off Day works.', 'Cancel plan']],
+    ['components/PlanSheet.tsx', 'components/PlanSheet.tsx', ["rpc('suggest_plan_time'", 'Suggest another time', 'That plan was already answered. Close this and check the chat.', "rpc('propose_plan'", 'You already have 3 open plans in this chat. Wait for an answer first.', 'Pick a busy public place for a first meetup.']],
+    ['components/PlanCard.tsx', 'components/PlanCard.tsx', ['Suggest another time', 'You suggested another time', 'acceptLabel(plan)', "rpc('respond_plan'", "rpc('answer_meet_checkin'", 'Only you see your answer. It helps us see if Off Day works.', 'Cancel plan']],
   ];
   for (const [w, n, words] of pairs) {
     const a = web(w), b = src(n);

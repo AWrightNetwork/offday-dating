@@ -89,6 +89,7 @@ export default function Chat() {
   const [shared, setShared] = useState<Shared[]>([]);
   const [bio, setBio] = useState<string | null>(null);
   const [planOpen, setPlanOpen] = useState(false);
+  const [counter, setCounter] = useState<Plan | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -243,7 +244,7 @@ export default function Chat() {
         ListHeaderComponent={<>{shared[0] && <Press onPress={() => router.push({ pathname: '/day/[date]', params: { date: shared[0].date } })} accessibilityRole="link" style={{ alignSelf: 'center', minHeight: 36, justifyContent: 'center' }}><Text style={[s.sys, { color: C.blueInk, fontWeight: '800' }]}>Open your day in {shared[0].city}, {fmtDate(shared[0].date)} →</Text></Press>}<Text style={s.sys}>You matched. Keep first meetups in public places, and tell a friend or someone you work with where you’re going.</Text></>}
         renderItem={({ item }) => {
           if (item.typing) return <Typing name={who} />;
-          if (item.p) return <PlanCard plan={item.p} me={me} name={who} answer={answers[item.p.id]} onChange={loadPlans} />;
+          if (item.p) return <PlanCard plan={item.p} me={me} name={who} answer={answers[item.p.id]} onChange={loadPlans} onSuggest={(p) => { setCounter(p); setPlanOpen(true); }} />;
           if (item.o) return (
             <View style={s.wrapMine}>
               <View style={[s.bubble, s.mine, item.o.state === 'sending' ? s.pending : s.failed]}>
@@ -280,7 +281,7 @@ export default function Chat() {
       {error && <Text style={s.error} accessibilityRole="alert">{error}</Text>}
       <View style={[s.composerWrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
         <View style={s.chatbar}>
-          {shared.length > 0 && <Press onPress={() => setPlanOpen(true)} accessibilityRole="button" style={s.chip}><Text style={s.chipT}>Plan our off day</Text></Press>}
+          {shared.length > 0 && <Press onPress={() => { setCounter(null); setPlanOpen(true); }} accessibilityRole="button" style={s.chip}><Text style={s.chipT}>Plan our off day</Text></Press>}
           <Press onPress={shareDate} accessibilityRole="button" style={s.chip}><Text style={s.chipT}>Share My Date</Text></Press>
         </View>
         {nudge && (
@@ -302,7 +303,7 @@ export default function Chat() {
       <ActionMenu open={menuOpen} onClose={() => setMenuOpen(false)} name={who} otherId={other.other_id} matchId={id} onShareDate={shareDate} />
       <ActionMenu open={reportOpen} onClose={() => setReportOpen(false)} name={who} otherId={other.other_id} matchId={id} startWith="report" />
       <ShareDateSheet open={shareOpen} onClose={() => setShareOpen(false)} name={who} />
-      <PlanSheet open={planOpen} onClose={() => setPlanOpen(false)} matchId={id!} name={who} shared={shared} onSent={loadPlans} />
+      <PlanSheet open={planOpen} onClose={() => { setPlanOpen(false); setCounter(null); }} matchId={id!} name={who} shared={shared} onSent={loadPlans} counter={counter} />
     </KeyboardAvoidingView>
   );
 }

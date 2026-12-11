@@ -1,7 +1,7 @@
 // Native twin of components/PlanSheet.tsx: propose an off-day meetup on a date the two of you share.
 // Same database call (propose_plan), choices, limits and error wording as the web. One difference: the web's
 // optional time box is the browser's time picker; here you type it ("7:30 PM") and it's checked before sending.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Sheet from './Sheet';
 import Press from './Press';
@@ -10,7 +10,7 @@ import { Field, f } from './ShareDateSheet';
 import { supabase } from '../lib/supabase';
 import { limitMessage } from '../../../lib/errors';
 import { fmtDate, DAY_LABEL, type Shared } from '../../../lib/format';
-import { SLOTS, KINDS, type Slot, type Kind } from '../../../lib/plans';
+import { SLOTS, KINDS, type Slot, type Kind, type Plan } from '../../../lib/plans';
 import { C } from '../lib/motionTokens';
 
 /** "7:30 pm", "19:30", "7pm" → "19:30"; empty → null; anything else → undefined (invalid). */
@@ -26,8 +26,8 @@ export function parseTime(t: string): string | null | undefined {
   return `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
 }
 
-export default function PlanSheet({ open, onClose, matchId, name, shared, onSent }: {
-  open: boolean; onClose: () => void; matchId: string; name: string; shared: Shared[]; onSent: () => void;
+export default function PlanSheet({ open, onClose, matchId, name, shared, onSent, counter }: {
+  open: boolean; onClose: () => void; matchId: string; name: string; shared: Shared[]; onSent: () => void; counter?: Plan | null;
 }) {
   const first = shared.find((x) => x.my_day === 'off' && x.their_day === 'off') ?? shared[0];
   const [date, setDate] = useState(first?.date ?? '');
@@ -37,17 +37,24 @@ export default function PlanSheet({ open, onClose, matchId, name, shared, onSent
   const [place, setPlace] = useState('');
   const [note, setNote] = useState('');
   const [err, setErr] = useState('');
+  // Answering a plan with another time: start from that plan so only what changes needs touching (same as the web).
+  useEffect(() => {
+    if (!open || !counter) return;
+    setDate(counter.plan_date); setSlot(counter.slot); setTime(''); setKind(counter.kind); setPlace(counter.place); setNote('');
+  }, [open, counter]);
   const day = date || first?.date || '';
   const t = parseTime(time);
 
   async function send() {
     setErr('');
     if (t === undefined) { setErr('Type the time like 7:30 PM, or leave it empty.'); return false; }
-    const { error } = await supabase.rpc('propose_plan', {
-      target_match: matchId, on_date: day, at_slot: slot, at_time: t, what: kind, at_place: place.trim(), plan_note: note.trim() || null,
-    });
+    const args = { on_date: day, at_slot: slot, at_time: t, what: kind, at_place: place.trim(), plan_note: note.trim() || null };
+    const { error } = counter
+      ? await supabase.rpc('suggest_plan_time', { target_plan: counter.id, ...args })
+      : await supabase.rpc('propose_plan', { target_match: matchId, ...args });
     if (error) {
-      setErr(error.message.includes('no shared city') ? `You're no longer in the same city as ${name} that day.`
+      setErr(error.message.includes('not allowed') ? 'That plan was already answered. Close this and check the chat.'
+        : error.message.includes('no shared city') ? `You're no longer in the same city as ${name} that day.`
         : error.message.includes('too many') ? 'You already have 3 open plans in this chat. Wait for an answer first.'
         : (limitMessage(error) ?? 'Could not send the plan. Try again.'));
       return false;
@@ -57,10 +64,10 @@ export default function PlanSheet({ open, onClose, matchId, name, shared, onSent
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title="Plan our off day">
+    <Sheet open={open} onClose={onClose} title={counter ? 'Suggest another time' : 'Plan our off day'}>
       <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 620 }}>
-        <Text style={f.h}>Plan our off day</Text>
-        <Text style={f.meta}>Suggest a time and a public place. {name} can accept or suggest another time.</Text>
+        <Text style={f.h}>{counter ? 'Suggest another time' : 'Plan our off day'}</Text>
+        <Text style={f.meta}>{counter ? `Change what doesn't work for you. ${name} can accept or suggest another time.` : `Suggest a time and a public place. ${name} can accept or suggest another time.`}</Text>
         <Text style={f.label}>Which day</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={p.row} accessibilityRole="radiogroup" accessibilityLabel="Which day">
           {shared.map((x) => (
@@ -86,7 +93,7 @@ export default function PlanSheet({ open, onClose, matchId, name, shared, onSent
         <Field label="Where" value={place} onChange={setPlace} max={120} placeholder="Union Station café" hint="Pick a busy public place for a first meetup." />
         <Field label="Note (optional)" value={note} onChange={setNote} max={300} placeholder="I'm free after 2" />
         {err ? <Text style={p.warn} accessibilityRole="alert">{err}</Text> : null}
-        <ActionButton label={`Send plan to ${name}`} done="Sent" disabled={!day || place.trim().length < 2} onAction={send} />
+        <ActionButton label={counter ? `Send new time to ${name}` : `Send plan to ${name}`} done="Sent" disabled={!day || place.trim().length < 2} onAction={send} />
       </ScrollView>
     </Sheet>
   );

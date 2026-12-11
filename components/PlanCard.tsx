@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/client';
 import { sendToFriend } from '@/lib/share';
 import ActionButton from './ActionButton';
 import { DONE_FOR_MS } from '@/lib/actionState';
-import { type Plan, when, what, shareText, uberLink, mapsLink } from '@/lib/plans';
+import { type Plan, when, what, shareText, uberLink, mapsLink, acceptLabel } from '@/lib/plans';
 import { googleCalLink } from '@/lib/calendar';
 import { checkinDue, localToday } from '@/lib/checkin';
 
@@ -13,7 +13,7 @@ const isApple = () => typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Maci
 const calendarHref = (p: Plan, name: string) => (isApple() ? `/api/plans/${p.id}/calendar` : googleCalLink(p, name));
 
 /** A plan inside the chat: accept / decline, then Share My Date, add to calendar, a ride and directions. */
-export default function PlanCard({ plan, me, name, answer, onChange }: { plan: Plan; me: string | null; name: string; answer?: boolean; onChange: () => void }) {
+export default function PlanCard({ plan, me, name, answer, onChange, onSuggest }: { plan: Plan; me: string | null; name: string; answer?: boolean; onChange: () => void; onSuggest?: (p: Plan) => void }) {
   const [msg, setMsg] = useState('');
   const [met, setMet] = useState<boolean | undefined>(answer);
   useEffect(() => setMet(answer), [answer]);  // answers load just after the plans
@@ -39,7 +39,8 @@ export default function PlanCard({ plan, me, name, answer, onChange }: { plan: P
   const label = plan.status === 'accepted' ? (mine ? `${name} accepted` : 'You accepted')
     : plan.status === 'declined' ? (mine ? `${name} can't make it` : 'You declined')
     : plan.status === 'cancelled' ? 'Cancelled'
-    : mine ? `Waiting for ${name}` : `${name} suggested a plan`;
+    : plan.status === 'countered' ? (mine ? `${name} suggested another time` : 'You suggested another time')
+    : mine ? `Waiting for ${name}` : plan.replaces ? `${name} suggested another time` : `${name} suggested a plan`;
   return (
     <div className={`plan ${plan.status}`}>
       <div className="plan-k">OFF-DAY PLAN · {plan.city?.name?.toUpperCase()}</div>
@@ -49,7 +50,8 @@ export default function PlanCard({ plan, me, name, answer, onChange }: { plan: P
       <div className={`plan-status ${plan.status}`}>{label}</div>
       {plan.status === 'proposed' && !mine && (
         <div className="plan-actions">
-          <ActionButton className="btn small" onAction={() => respond('accepted')} done="Accepted">Accept</ActionButton>
+          <ActionButton className="btn small" onAction={() => respond('accepted')} done="Accepted">{acceptLabel(plan)}</ActionButton>
+          {onSuggest && <button type="button" className="btn small ghost" onClick={() => onSuggest(plan)}>Suggest another time</button>}
           <ActionButton className="btn small ghost" onAction={() => respond('declined')} done="Sent">Can&apos;t make it</ActionButton>
         </div>
       )}
