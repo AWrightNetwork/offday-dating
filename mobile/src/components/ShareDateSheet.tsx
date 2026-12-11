@@ -7,16 +7,18 @@ import { freeShareText } from '../../../lib/starters';
 import { sendToFriend } from '../lib/share';
 import { C } from '../lib/motionTokens';
 
-export default function ShareDateSheet({ open, onClose, name }: { open: boolean; onClose: () => void; name?: string }) {
+export default function ShareDateSheet({ open, onClose, name, whenPlaceholder = 'Thursday, 7pm', defaultWhen = '' }: {
+  open: boolean; onClose: () => void; name?: string; whenPlaceholder?: string; defaultWhen?: string;
+}) {
   const [who, setWho] = useState(''); const [when, setWhen] = useState(''); const [where, setWhere] = useState('');
   return (
     <Sheet open={open} onClose={onClose} title="Share My Date">
       <Text style={f.h}>Share My Date</Text>
       {name ? <Text style={f.meta}>Send a friend where you’ll be. Nothing is shared with {name} or Off Day.</Text> : (
         <Field label="Who you’re meeting (first name)" value={who} onChange={setWho} max={40} />)}
-      <Field label="When" value={when} onChange={setWhen} max={60} placeholder="Thursday, 7pm" />
+      <Field label="When" value={when} onChange={setWhen} max={60} placeholder={whenPlaceholder} />
       <Field label="Where" value={where} onChange={setWhere} max={80} placeholder="Name of the place" />
-      <Press accessibilityRole="button" style={f.btn} onPress={() => { onClose(); sendToFriend(freeShareText(name ?? (who.trim() || 'someone'), when, where)); }}>
+      <Press accessibilityRole="button" style={f.btn} onPress={() => { onClose(); sendToFriend(freeShareText(name ?? (who.trim() || 'someone'), when || defaultWhen, where)); }}>
         <Text style={f.btnT}>Choose who to send it to</Text></Press>
     </Sheet>
   );

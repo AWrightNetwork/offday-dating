@@ -102,6 +102,7 @@ export default function Crossroads() {
           <View style={s.xrHead}>
             <View style={{ flex: 1 }}><Text style={s.h1} accessibilityRole="header">Crossroads</Text>
               {privacyOn && <Text style={s.privacy}>Your privacy settings are active</Text>}</View>
+            <Press onPress={() => router.push('/route')} accessibilityRole="button" style={s.editRoute}><Text style={s.editRouteT}>Edit my route</Text></Press>
           </View>
           {error && <Text style={s.warn} accessibilityRole="alert">{error}</Text>}
           {runs && runs.length > 0 && <RouteStrip runs={runs} onJump={(key) => { const i = rows.findIndex((x) => x.r.key === key); if (i >= 0) list.current?.scrollToIndex({ index: i, animated: !reducedMotion(), viewOffset: 8 }); }} />}
@@ -131,7 +132,8 @@ export default function Crossroads() {
         </>}
         ListEmptyComponent={runs === null ? <Skeleton kind="runs" /> : runs.length === 0 ? (
           <View style={s.empty}><Text style={s.emptyB}>Add your schedule</Text>
-            <Text style={s.meta}>Add a tour routing, call sheet or itinerary at app.offdaydating.com, and you’ll see who lands in the same city on the same day.</Text></View>) : undefined}
+            <Text style={s.meta}>Upload a tour routing, call sheet or itinerary, and you’ll see who lands in the same city on the same day.</Text>
+            <Press onPress={() => router.push('/route')} accessibilityRole="button" style={s.addDates}><Text style={s.addDatesT}>Add your dates</Text></Press></View>) : undefined}
         renderItem={({ item: { r, head } }) => {
           const many = r.people.length > 4 && !open[r.key];
           const kinds = r.days.map((d) => (d.my_day === 'off' ? 'off' : d.my_day === 'show' ? 'working' : 'traveling')).filter((v, i, a) => a.indexOf(v) === i);
@@ -144,6 +146,9 @@ export default function Crossroads() {
                   <Text style={s.small}>{r.country === 'US' || r.country === 'CA' ? r.region ?? r.country : r.country} · {runDates(r)}</Text>
                   <Text style={[s.daytag, r.days.some((d) => d.my_day === 'off') && s.daytagOff]}>You: {kinds.length > 1 ? kinds.join(', then ') : DAY_LABEL[r.days[0].my_day]}</Text>
                   {r.is_home && <Text style={s.daytag}>Home</Text>}
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12 }}>{r.days.map((d) => (
+                    <Press key={d.date} onPress={() => router.push({ pathname: '/day/[date]', params: { date: d.date } })} accessibilityRole="link" style={s.openDay}>
+                      <Text style={s.openDayT}>{r.days.length === 1 ? 'Open this day →' : `Open ${dayName(d.date)} ${Number(d.date.slice(8))} →`}</Text></Press>))}</View>
                 </View>
                 {(many ? r.people.slice(0, 4) : r.people).map((x, i) => {
                   const t = overlapTag(x.my_day as never, x.their_day as never);
@@ -219,6 +224,11 @@ const s = StyleSheet.create({
   daytag: { fontSize: 11, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: '#eceef4', overflow: 'hidden', color: C.ink },
   daytagOff: { backgroundColor: C.blue, color: '#fff' },
   person: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  editRoute: { height: 36, paddingHorizontal: 12, borderRadius: 10, backgroundColor: '#fff', borderWidth: 1.5, borderColor: C.line, justifyContent: 'center' },
+  editRouteT: { color: C.ink, fontWeight: '700', fontSize: 13 },
+  addDates: { marginTop: 12, height: 44, paddingHorizontal: 18, borderRadius: 12, backgroundColor: C.blue, justifyContent: 'center' },
+  addDatesT: { color: '#fff', fontWeight: '700' },
+  openDay: { minHeight: 36, justifyContent: 'center' }, openDayT: { color: C.blueInk, fontWeight: '700', fontSize: 13 },
   personLine: { borderTopWidth: 1, borderTopColor: '#eceef4' },
   who: { flex: 1, paddingVertical: 10 },
   name: { fontSize: 15, fontWeight: '700', color: C.ink },

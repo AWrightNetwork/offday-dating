@@ -240,7 +240,7 @@ export default function Chat() {
         contentContainerStyle={s.list}
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
-        ListHeaderComponent={<Text style={s.sys}>You matched. Keep first meetups in public places, and tell a friend or someone you work with where you’re going.</Text>}
+        ListHeaderComponent={<>{shared[0] && <Press onPress={() => router.push({ pathname: '/day/[date]', params: { date: shared[0].date } })} accessibilityRole="link" style={{ alignSelf: 'center', minHeight: 36, justifyContent: 'center' }}><Text style={[s.sys, { color: C.blueInk, fontWeight: '800' }]}>Open your day in {shared[0].city}, {fmtDate(shared[0].date)} →</Text></Press>}<Text style={s.sys}>You matched. Keep first meetups in public places, and tell a friend or someone you work with where you’re going.</Text></>}
         renderItem={({ item }) => {
           if (item.typing) return <Typing name={who} />;
           if (item.p) return <PlanCard plan={item.p} me={me} name={who} answer={answers[item.p.id]} onChange={loadPlans} />;

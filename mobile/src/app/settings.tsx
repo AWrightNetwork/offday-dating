@@ -32,7 +32,10 @@ export default function Settings() {
     <View style={{ flex: 1, backgroundColor: C.page }}>
     <ScrollView contentContainerStyle={[s.wrap, { paddingTop: insets.top + 8, paddingBottom: 120 }]}>
       <Text style={s.h1} accessibilityRole="header">Me</Text>
-      <Text style={s.note}>Edit your profile, photos and route at app.offdaydating.com for now. Those screens come to the app next.</Text>
+      <Text style={[s.h, { marginTop: 12 }]}>My travel schedule</Text>
+      <Press onPress={() => router.push('/route')} accessibilityRole="button" style={s.navRow}>
+        <View style={{ flex: 1 }}><Text style={s.title}>Dates and cities</Text><Text style={s.note}>Private. Others only see the days you share a city with them.</Text></View>
+        <Text style={s.chev}>›</Text></Press>
       <Text style={[s.h, { marginTop: 18 }]}>Notifications and feel</Text>
       <Row title="Sounds" note="Soft sounds for likes, messages and saves, and a chime when you match. Follows your phone’s silent switch."
         value={snd} onChange={(v) => { setS(v); setSound(v); if (v) play('match', true); }} />
@@ -53,6 +56,8 @@ export default function Settings() {
 
 const s = StyleSheet.create({
   wrap: { paddingHorizontal: 16, gap: 4 },
+  navRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, backgroundColor: '#fff', minHeight: 64 },
+  chev: { fontSize: 24, color: C.mute },
   h1: { fontSize: 30, fontWeight: '800', letterSpacing: -0.6, color: C.ink, marginBottom: 6 },
   signOut: { marginTop: 24, borderRadius: 14, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center', height: 52 },
   signOutT: { color: C.blueInk, fontWeight: '700', fontSize: 16 },

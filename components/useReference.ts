@@ -5,14 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 export type City = { id: number; name: string; region: string | null; country: string };
 export type RoleCategory = { id: number; name: string; industry: string };
 
-let regionNames: Intl.DisplayNames | null = null;
-function countryName(code: string) {
-  try { regionNames ??= new Intl.DisplayNames(['en'], { type: 'region' }); return regionNames.of(code) ?? code; }
-  catch { return code; }
-}
-/** "Austin, TX", "Toronto, ON", "Paris, France". */
-export const cityLabel = (c: { name: string; region: string | null; country: string }) =>
-  `${c.name}, ${c.region && ['US', 'CA', 'AU'].includes(c.country) ? c.region : countryName(c.country)}`;
+export { cityLabel } from '@/lib/cityLabel';
 
 // Cities the schedule reader matches on the device: the featured list plus every large metro.
 // Anything else is found by the server (guess_cities) or by searching.
