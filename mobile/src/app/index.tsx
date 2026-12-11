@@ -65,8 +65,11 @@ export default function Crossroads() {
   if (!session) return <Redirect href="/sign-in" />;
   if (access === false) return <Note title="You’re on the waitlist" body="Off Day is in private testing. We’ll email you when your city opens." action={<Press onPress={() => supabase.auth.signOut()} accessibilityRole="button" style={s.tap}><Text style={s.link}>Sign out</Text></Press>} />;
   if (access === null) return <Skeleton kind="runs" />;
-  if (status === 'none') return <Note title="Finish setting up" body="Create your profile at app.offdaydating.com for now. Profile setup in the app is next." />;
-  if (status === 'pending') return <Note title="You’re on the list" body="We review every profile. Add every city and date you’ll be in so you’re ready the moment you’re approved." />;
+  // Same routing as the website's requireMember: no profile → onboarding; suspended or removed → account review;
+  // anything else that isn't approved → the waiting screen.
+  if (status === 'none') return <Redirect href="/onboarding" />;
+  if (status === 'suspended' || status === 'removed') return <Redirect href="/account-review" />;
+  if (status && status !== 'approved') return <Redirect href="/pending" />;
 
   const all = runs ?? [];
   const shown = all.map((r) => ({ ...r, people: r.people.filter((p) => filter === 'all' || (filter === 'off' ? p.tier < 2 : !!p.match_id)) }))
