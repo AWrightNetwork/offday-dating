@@ -27,7 +27,7 @@ export default function MeClient({ uid, profile, discretion, verification, found
   return (
     <>
       <h1 style={{ display: 'flex', alignItems: 'center', gap: 10 }}>Me{founding && <span className="pill" style={{ fontSize: 13 }}>Founding member</span>}</h1>
-      {verification === 'verified' ? <div className="note good">Verified industry member</div>
+      {verification === 'verified' ? <div className="note good">Work checked by the Off Day team</div>
         : <div className="note">Not yet verified. The Off Day team verifies members by hand; you&apos;ll get a badge once confirmed.</div>}
       <h2>Photos</h2>
       <PhotoManager uid={uid} />

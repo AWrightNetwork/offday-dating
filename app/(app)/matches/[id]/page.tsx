@@ -40,6 +40,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
   const [bio, setBio] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
+  const [counter, setCounter] = useState<Plan | null>(null);  // the plan being answered with another time
   const [menuOpen, setMenuOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [nudge, setNudge] = useState(false);
@@ -215,7 +216,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
             </div>
           ) };
         }),
-          ...plans.map((pl) => ({ at: pl.created_at, el: <PlanCard key={'p' + pl.id} plan={pl} me={me} name={other.first_name} answer={answers[pl.id]} onChange={loadPlans} /> }))]
+          ...plans.map((pl) => ({ at: pl.created_at, el: <PlanCard key={'p' + pl.id} plan={pl} me={me} name={other.first_name} answer={answers[pl.id]} onChange={loadPlans} onSuggest={(p) => { setCounter(p); setPlanOpen(true); }} /> }))]
           .sort((a, b) => a.at.localeCompare(b.at)).map((x) => x.el)}
         {outbox.map((o) => (
           <div key={o.key} className="bwrap">
@@ -240,7 +241,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
       </div>
       <div className="composer-wrap">
         <div className="chatbar">
-          {shared.length > 0 && <button type="button" onClick={() => setPlanOpen(true)}>Plan our off day</button>}
+          {shared.length > 0 && <button type="button" onClick={() => { setCounter(null); setPlanOpen(true); }}>Plan our off day</button>}
           <button type="button" onClick={shareDate}>Share My Date</button>
         </div>
       {nudge && (
@@ -259,7 +260,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
         onShareDate={shareDate} />
       <ActionMenu open={reportOpen} onClose={() => setReportOpen(false)} name={other.first_name} otherId={other.other_id} matchId={id} startWith="report" />
       <ShareDateSheet open={shareOpen} onClose={() => setShareOpen(false)} name={other.first_name} />
-      <PlanSheet open={planOpen} onClose={() => setPlanOpen(false)} matchId={id} name={other.first_name} shared={shared} onSent={loadPlans} />
+      <PlanSheet open={planOpen} onClose={() => { setPlanOpen(false); setCounter(null); }} matchId={id} name={other.first_name} shared={shared} onSent={loadPlans} counter={counter} />
     </>
   );
 }

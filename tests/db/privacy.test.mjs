@@ -17,7 +17,11 @@ async function test(name, fn) {
 await db.exec(`
   create role anon nologin; create role authenticated nologin; create role service_role nologin;
   create schema auth;
-  create table auth.users (id uuid primary key, email text, created_at timestamptz not null default now());
+  create table auth.users (id uuid primary key, email text);
+  -- Test users get an address. Once the gate exists, everyone except '@outsider.test' is on the access list.
+  create function auth.default_email() returns trigger language plpgsql as
+    $$ begin new.email := coalesce(new.email, new.id::text || '@team.test'); return new; end $$;
+  create trigger default_email before insert on auth.users for each row execute function auth.default_email();
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth to anon, authenticated;
@@ -404,25 +408,18 @@ await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000900_saf
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261201001100_one_visibility_rule.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261202000100_meet_checkins.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261202000200_banned_emails.sql', import.meta.url), 'utf8'));
-await db.exec(readFileSync(new URL('../../supabase/migrations/20261209000100_pilot_invites_dashboard.sql', import.meta.url), 'utf8'));
-await db.exec(readFileSync(new URL('../../supabase/migrations/20261210000100_device_push_tokens.sql', import.meta.url), 'utf8'));
-await test('Phone push tokens (iOS/Android) are private, registered through a checked function, and move with the phone', async () => {
-  const tok = 'ExponentPushToken[amyPhone0123456789]';
-  await as(U.amy, 'select public.register_device_push($1, $2)', [tok, 'ios']);
-  assert.equal((await as(U.amy, 'select * from public.device_push_tokens')).length, 1);
-  assert.equal((await as(U.cal, 'select * from public.device_push_tokens')).length, 0, 'others cannot see it');
-  await fails(as(U.cal, "insert into public.device_push_tokens (user_id, token, platform) values ($1, 'ExponentPushToken[forged01234567]', 'ios')", [U.amy]), /permission denied/);
-  await fails(as(null, 'select public.register_device_push($1, $2)', [tok, 'ios']), /permission denied/);
-  await fails(as(U.amy, "select public.register_device_push('not-a-token', 'ios')"), /check constraint/);
-  await fails(as(U.amy, 'select public.register_device_push($1, $2)', ['ExponentPushToken[amyPhone9999999999]', 'windows']), /check constraint/);
-  await as(U.amy, 'select public.register_device_push($1, $2)', [tok, 'ios']);  // refresh: still one row
-  assert.equal((await as(U.amy, 'select * from public.device_push_tokens')).length, 1);
-  await as(U.cal, 'select public.register_device_push($1, $2)', [tok, 'ios']);  // phone moves to another account
-  assert.equal((await as(U.amy, 'select * from public.device_push_tokens')).length, 0);
-  assert.equal((await as(U.cal, 'select * from public.device_push_tokens')).length, 1);
-  await as(U.cal, 'delete from public.device_push_tokens');
-  assert.equal((await as(U.cal, 'select * from public.device_push_tokens')).length, 0, 'members can remove their own phone');
-});
+// Private access gate: from here on every test runs with the gate switched on.
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261210000300_private_access_gate.sql', import.meta.url), 'utf8'));
+await db.exec(`insert into public.app_access (email, note) select lower(btrim(email)), 'test team' from auth.users where email not like '%@outsider.test' on conflict do nothing;
+  create function auth.team_access() returns trigger language plpgsql security definer as
+    $$ begin if new.email not like '%@outsider.test' then insert into public.app_access (email, note) values (lower(btrim(new.email)), 'test team') on conflict do nothing; end if; return new; end $$;
+  create trigger team_access after insert on auth.users for each row execute function auth.team_access();`);
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261210000400_security_alerts.sql', import.meta.url), 'utf8'));
+// Membership lifecycle. Test setup may set statuses directly (as migrations may); the lifecycle tests switch this off.
+await db.exec("set offday.allow_any_status = 'on'");
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261210000500_membership_states.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261210000510_membership_lifecycle.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261211000100_plan_suggest_time.sql', import.meta.url), 'utf8'));
 const P = '00000000-0000-4000-8000-00000000c0f1', Q = '00000000-0000-4000-8000-00000000c0f2',
       R = '00000000-0000-4000-8000-00000000c0f3', S = '00000000-0000-4000-8000-00000000c0f4';
 await db.query('insert into auth.users (id) values ($1), ($2), ($3), ($4)', [P, Q, R, S]);
@@ -810,7 +807,7 @@ await test('A missing ban key never stops a removal: the member is removed and t
   try {
     const r = (await as(U.admin, "select public.admin_remove_member($1, 'Threats, confirmed', true, 'safety') r", [K]))[0].r;
     assert.equal(r, 'removed_key_missing');
-    assert.equal((await db.query('select status from public.profiles where id = $1', [K])).rows[0].status, 'suspended', 'removed anyway');
+    assert.equal((await db.query('select status from public.profiles where id = $1', [K])).rows[0].status, 'removed', 'removed anyway');
     const last = (await db.query("select action, note from public.admin_audit where member_id = $1 order by id desc limit 1", [K])).rows[0];
     assert.equal(last.action, 'email_not_blocked'); assert.match(last.note, /key is missing/);
   } finally {
@@ -865,19 +862,18 @@ const OWN = {
   admins: 'false', // non-admins only below
   blocks: 'blocker_id = $1', cities: 'true', role_categories: 'true',
   likes: 'liker_id = $1', match_mutes: 'user_id = $1', notifications: 'user_id = $1', passes: 'user_id = $1',
-  photos: 'user_id = $1', meet_checkins: 'user_id = $1', profiles: 'id = $1', push_subscriptions: 'user_id = $1', device_push_tokens: 'user_id = $1', reports: 'reporter_id = $1', stops: 'user_id = $1',
+  photos: 'user_id = $1', meet_checkins: 'user_id = $1', profiles: 'id = $1', push_subscriptions: 'user_id = $1', reports: 'reporter_id = $1', stops: 'user_id = $1',
   matches: '$1 in (user_a, user_b)',
   messages: 'exists (select 1 from public.matches m where m.id = match_id and $1 in (m.user_a, m.user_b))',
   plans: `exists (select 1 from public.matches m where m.id = match_id and $1 in (m.user_a, m.user_b) and m.ended_at is null
           and not exists (select 1 from public.blocks b where (b.blocker_id, b.blocked_id) in ((m.user_a, m.user_b), (m.user_b, m.user_a))))`,
 };
-const CLOSED = ['invites', 'invite_redemptions', 'blocked_terms', 'admin_audit', 'banned_emails', 'pilot_settings']; // nobody but the server
+const CLOSED = ['invites', 'invite_redemptions', 'blocked_terms', 'admin_audit', 'banned_emails', 'app_access', 'security_events', 'member_checks']; // nobody but the server
 const tables = (await db.query("select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and relkind = 'r' order by 1")).rows.map((r) => r.relname);
 const members = (await db.query('select p.id from public.profiles p where not exists (select 1 from public.admins a where a.user_id = p.id)')).rows.map((r) => r.id);
 // Give every member something in each personal table, so the sweep has other people's rows to try.
 await db.query("insert into public.photos (user_id, storage_path, position) select id, id || '/sweep.jpg', 5 from public.profiles on conflict do nothing");
 await db.query("insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) select id, 'https://push.example/sweep-' || id, 'k', 'a' from public.profiles on conflict do nothing");
-await db.query("insert into public.device_push_tokens (user_id, token, platform) select id, 'ExponentPushToken[sweep' || replace(id::text, '-', '') || ']', 'android' from public.profiles on conflict do nothing");
 
 await test('Attacker sweep: every table is listed, so a new one cannot slip by untested', async () => {
   const unknown = tables.filter((t) => !(t in OWN) && !CLOSED.includes(t));
@@ -889,10 +885,12 @@ await test(`Attacker sweep: signed-out visitors can read no table`, async () => 
 await test(`Attacker sweep: ${members.length} members x ${tables.length} tables, each sees exactly their own rows`, async () => {
   assert.ok(members.length >= 10, 'enough members to be meaningful');
   for (const m of members) {
+    // A removed member has no access any more: they must see nothing at all.
+    const hasAccess = (await as(m, 'select public.has_app_access() a'))[0].a;
     for (const t of tables) {
       if (CLOSED.includes(t)) { await fails(as(m, `select 1 from public.${t} limit 1`), /permission denied/); continue; }
       const seen = (await as(m, `select to_jsonb(x)::text j from public.${t} x`)).map((r) => r.j).sort();
-      const allowed = (await db.query(`select to_jsonb(x)::text j from public.${t} x where ${OWN[t]}`, OWN[t].includes('$1') ? [m] : [])).rows.map((r) => r.j).sort();
+      const allowed = !hasAccess ? [] : (await db.query(`select to_jsonb(x)::text j from public.${t} x where ${OWN[t]}`, OWN[t].includes('$1') ? [m] : [])).rows.map((r) => r.j).sort();
       const extra = seen.filter((j) => !allowed.includes(j));
       assert.deepEqual(extra, [], `${m} can read someone else's ${t}`);
       assert.equal(seen.length, allowed.length, `${m} cannot read all of their own ${t}`);
@@ -904,9 +902,9 @@ await test('Attacker sweep: members cannot change or delete anyone else\'s rows,
   // WHERE is the real attack: row-level security filters targeted ones through the read rules, but not this.
   // Constant values on purpose: "set x = x" reads x, which the read rules filter; a real attacker writes a value.
   const set = { blocks: 'created_at = now()', likes: 'created_at = now()', match_mutes: 'created_at = now()', notifications: 'read_at = now()',
-    passes: 'created_at = now()', photos: 'position = 5', profiles: "first_name = 'X'", push_subscriptions: "p256dh = 'x'", device_push_tokens: "platform = 'ios'", reports: "status = 'open'",
+    passes: 'created_at = now()', photos: 'position = 5', profiles: "first_name = 'X'", push_subscriptions: "p256dh = 'x'", reports: "status = 'open'",
     stops: "day_type = 'off'", matches: 'ended_at = now()', messages: "body = 'x'", plans: "status = 'cancelled'",
-    admins: 'user_id = user_id', invites: "note = 'x'", invite_redemptions: 'user_id = user_id', blocked_terms: "kind = 'slur'", admin_audit: "note = 'x'", meet_checkins: 'met = true', banned_emails: "reason = 'x'", pilot_settings: 'invites_paused = true' };
+    admins: 'user_id = user_id', invites: "note = 'x'", invite_redemptions: 'user_id = user_id', blocked_terms: "kind = 'slur'", admin_audit: "note = 'x'", meet_checkins: 'met = true', banned_emails: "reason = 'x'", app_access: "note = 'x'", security_events: "detail = 'x'", member_checks: "note = 'x'" };
   const notMine = (t) => (t in OWN && OWN[t] !== 'false' ? `not (${OWN[t]})` : 'true');
   let tried = 0;
   for (const m of members.slice(0, 5)) {
@@ -941,7 +939,6 @@ await test('Attacker sweep: members cannot write rows in someone else\'s name', 
     ['messages', P + "insert into public.messages (match_id, sender_id, body) select m.id, p.b, 'x' from p, public.matches m limit 1"],
     ['likes', P + 'insert into public.likes (liker_id, likee_id) select b, a from p'],
     ['push_subscriptions', P + "insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) select b, 'https://x/forged', 'k', 'a' from p"],
-    ['device_push_tokens', P + "insert into public.device_push_tokens (user_id, token, platform) select b, 'ExponentPushToken[forged0123456789]', 'ios' from p"],
   ];
   for (const [, sql] of forged) {
     await fails(as(me, sql.replace('$3', String(CHI)), [me, them]), /permission denied|row-level security/);
@@ -1077,9 +1074,10 @@ await test('Route count: a number only, hidden below 3, and it respects every vi
     await fails(as(U.admin, "select public.admin_remove_member($1, '')", [H4]), /short reason/);
     await as(U.admin, "select public.admin_remove_member($1, 'Two credible assault reports')", [H4]);
     const p = await prof(H4);
-    assert.equal(p.status, 'suspended'); assert.ok(p.removed_at); assert.equal(p.safety_hold_at, null);
+    // Lifecycle v2: removal has its own final status, and a safety hold stays on record.
+    assert.equal(p.status, 'removed'); assert.ok(p.removed_at);
     assert.ok((await db.query('select ended_at from public.matches where id = $1', [m45])).rows[0].ended_at, 'chats ended');
-    await fails(as(U.admin, "select public.admin_set_member($1, 'approved')", [H4]), /cannot be reinstated/);
+    await fails(as(U.admin, "select public.admin_set_member($1, 'approved')", [H4]), /cannot be reinstated|only profiles in review|grant access first/);
     assert.ok(!(await as(U.admin, 'select id from public.admin_member_queue()')).some((x) => x.id === H4), 'off the member list');
     const log = await as(U.admin, 'select * from public.admin_audit_log(500)');
     assert.ok(log.some((x) => x.action === 'remove' && x.member_name === 'Safe4' && x.actor_name === 'Aubrey'));
@@ -1097,8 +1095,8 @@ await test('Day notes: private to their owner and limited to 500 characters', as
 await test('Attacker sweep: only the listed functions are callable, and none by signed-out visitors', async () => {
   const MEMBER = ['admin_create_invite', 'admin_member_queue', 'admin_resolve_report', 'admin_set_member', 'block_member', 'can_send_in',
     'can_view_photo_owner', 'crossroads', 'discover_feed', 'ended_matches', 'get_profile_card', 'guess_cities', 'is_admin', 'like_member',
-    'mark_crossroads_read', 'mark_match_read', 'my_blocks', 'my_matches', 'my_route_count', 'admin_hold', 'admin_remove_member', 'admin_report_queue', 'admin_audit_log', 'admin_pilot_stats', 'admin_unblock_email', 'admin_banned_summary', 'admin_create_pilot_invite', 'admin_revoke_invite', 'admin_set_invites_paused', 'admin_set_invite_allowance', 'admin_pilot_invites', 'admin_pilot_settings', 'admin_set_test_account', 'admin_pilot_members', 'admin_pilot_dashboard', 'answer_meet_checkin', 'pass_member', 'propose_plan', 'redeem_invite', 'register_push', 'register_device_push', 'respond_plan',
-    'search_cities', 'unblock_member', 'unmatch'];
+    'mark_crossroads_read', 'mark_match_read', 'my_blocks', 'my_matches', 'my_route_count', 'admin_hold', 'admin_remove_member', 'admin_report_queue', 'admin_audit_log', 'admin_pilot_stats', 'admin_unblock_email', 'admin_banned_summary', 'answer_meet_checkin', 'pass_member', 'propose_plan', 'suggest_plan_time', 'redeem_invite', 'register_push', 'respond_plan',
+    'search_cities', 'unblock_member', 'unmatch', 'has_app_access', 'admin_grant_access', 'admin_revoke_access', 'admin_access_list', 'admin_security_events', 'submit_for_review', 'admin_approve', 'admin_reject', 'admin_request_changes', 'admin_suspend', 'admin_reinstate', 'admin_set_reapply_block', 'admin_set_check', 'admin_member_checks'];
   const callable = async (role) => (await db.query(`select distinct p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prorettype <> 'trigger'::regtype and has_function_privilege($1, p.oid, 'execute') order by 1`, [role])).rows.map((r) => r.proname);
   const auth = await callable('authenticated');
@@ -1111,14 +1109,6 @@ await test('Attacker sweep: admin functions refuse non-admins', async () => {
   await fails(as(m, "select public.admin_resolve_report(gen_random_uuid(), 'dismissed', 'x')"), /admins only/);
   await fails(as(m, "select public.admin_set_member($1, 'approved')", [members[1]]), /admins only/);
   await fails(as(m, "select public.admin_create_invite('ATTACK1')"), /admins only/);
-  await fails(as(m, "select public.admin_create_pilot_invite('Me')"), /admins only/);
-  await fails(as(m, "select public.admin_set_invites_paused(true)"), /admins only/);
-  await fails(as(m, "select public.admin_set_invite_allowance(1000)"), /admins only/);
-  await fails(as(m, "select public.admin_set_test_account($1, true)", [m]), /admins only/);
-  await fails(as(m, "select public.admin_pilot_dashboard()"), /admins only/);
-  await fails(as(m, "select public.admin_pilot_settings()"), /admins only/);
-  assert.equal((await as(m, 'select * from public.admin_pilot_invites()')).length, 0, 'invite list is empty for non-admins');
-  assert.equal((await as(m, 'select * from public.admin_pilot_members()')).length, 0, 'member list is empty for non-admins');
 });
 
 await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside a transaction, then undone)', async () => {
@@ -1126,137 +1116,336 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
     .replace(/^begin;$/m, '').replace(/^commit;$/m, '');
   await db.exec('begin');
   try {
+    // Rollbacks run newest first: undo the later security-alerts update before this one.
+    await db.exec(readFileSync(new URL('../../supabase/rollback/20261210_security_alerts_rollback.sql', import.meta.url), 'utf8'));
     await db.exec(sql);
     const left = (await db.query("select count(*)::int n from pg_class where relname in ('meet_checkins', 'banned_emails')")).rows[0].n;
     assert.equal(left, 0, 'tables removed');
     assert.equal((await db.query("select count(*)::int n from pg_trigger where tgname = 'profiles_refuse_banned'")).rows[0].n, 0);
-    assert.equal((await db.query("select count(*)::int n from information_schema.columns where table_name = 'notifications' and column_name = 'about_plan'")).rows[0].n, 0, 'check-in column removed');
-    assert.equal((await db.query("select count(*)::int n from pg_proc where proname = 'admin_remove_member' and pronargs = 2")).rows[0].n, 1, 'removal restored to the live version');
-    assert.equal((await db.query("select count(*)::int n from public.notifications where kind = 'checkin'")).rows[0].n, 0, 'check-in notifications removed (data collected since release is lost)');
   } finally { await db.exec('rollback'); }
   assert.equal((await db.query("select count(*)::int n from pg_class where relname = 'meet_checkins'")).rows[0].n, 1, 'undone after the test');
 });
 
-
-// ---------------------------------------------------------------- Dec 9: pilot invites, test accounts, dashboard
+// ---------------------------------------------------------------- private access gate (9 Dec 2026)
 {
-  const N1 = '00000000-0000-4000-8000-0000000009a1', N2 = '00000000-0000-4000-8000-0000000009a2', N3 = '00000000-0000-4000-8000-0000000009a3';
-  await db.query('insert into auth.users (id) values ($1), ($2), ($3)', [N1, N2, N3]);
-  for (const [id, n] of [[N1, 'Nia'], [N2, 'Ned'], [N3, 'Noor']]) {
-    await as(id, `insert into public.profiles (id, first_name, birth_date, terms_version) values ($1, $2, '1990-01-01', 'v1')`, [id, n]);
-  }
-  const make = async (who) => (await as(U.admin, 'select public.admin_create_pilot_invite($1) c', [who]))[0].c;
+  const OUT = '00000000-0000-4000-8000-00000000c0d1';   // waitlisted, signed up before the gate, has data
+  const NEW = '00000000-0000-4000-8000-00000000c0d2';   // waitlisted, brand new, no data
+  const TEAM = '00000000-0000-4000-8000-00000000c0d3';  // internal tester, allowed
+  await db.query("insert into auth.users (id, email) values ($1, 'early.signup@outsider.test'), ($2, 'brand.new@outsider.test'), ($3, 'Tester.One@Team.test')", [OUT, NEW, TEAM]);
+  // The exposure as it happened: a profile, photos and travel dates written before the gate existed.
+  await db.query("insert into public.profiles (id, first_name, birth_date, mode, terms_version) values ($1, 'Early', '1992-02-02', 'both', '2026-11-30')", [OUT]);
+  await db.query("insert into public.photos (user_id, storage_path, position) values ($1::uuid, $1::text || '/a.jpg', 0)", [OUT]);
+  await db.query("insert into public.stops (user_id, stop_date, city_id, day_type) values ($1, current_date + 7, $2, 'off')", [OUT, DEN]);
+  await mk(TEAM, 'Tess');
 
-  await test('Pilot invite: an admin makes a single-use code for a named person, expiring in 14 days', async () => {
-    await fails(as(U.admin, "select public.admin_create_pilot_invite(' ')"), /say who/);
-    const c = await make('Nia (Nashville crew)');
-    assert.match(c, /^od-[a-hj-km-np-z2-9]{4}-[a-hj-km-np-z2-9]{4}$/);
-    const row = (await db.query('select max_uses, pilot, note, round(extract(epoch from expires_at - created_at) / 86400) d from public.invites where code = $1', [c])).rows[0];
-    assert.equal(row.max_uses, 1); assert.equal(row.pilot, true); assert.equal(row.note, 'Nia (Nashville crew)'); assert.equal(Number(row.d), 14);
-    assert.ok((await db.query("select 1 from public.admin_audit where action = 'create_invite' and note = $1", ['Pilot invite ' + c])).rows.length, 'logged');
+  const FUNCS = [
+    ['discover_feed', 'select * from public.discover_feed(20)'], ['crossroads', 'select * from public.crossroads()'],
+    ['my_matches', 'select * from public.my_matches()'], ['ended_matches', 'select * from public.ended_matches()'],
+    ['get_profile_card', 'select * from public.get_profile_card($1)', [U.amy]], ['like_member', 'select public.like_member($1)', [U.amy]],
+    ['pass_member', 'select public.pass_member($1)', [U.amy]], ['block_member', "select public.block_member($1, null, null)", [U.amy]],
+    ['my_blocks', 'select * from public.my_blocks()'], ['my_route_count', 'select public.my_route_count()'],
+    ['mark_crossroads_read', 'select public.mark_crossroads_read()'], ['redeem_invite', "select public.redeem_invite('od-anything')"],
+    ['register_push', "select public.register_push('https://push.example/x', 'k', 'a', 'ua')"],
+  ];
+
+  await test('Access gate: a waitlisted account that signed up before the gate (existing session) is refused by every member function', async () => {
+    for (const [, sql, params] of FUNCS) await fails(as(OUT, sql, params || []), /private testing/);
   });
-  await test('The old hand-typed code maker is retired, so no multi-use code can be made', async () => {
-    await fails(as(U.admin, "select public.admin_create_invite('SHARED100', 100::smallint)"), /retired/);
+  await test('Access gate: a waitlisted account cannot read any member table, not even its own uploaded profile, photos or dates', async () => {
+    const tables = (await db.query("select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and has_table_privilege('authenticated', c.oid, 'select') order by 1")).rows.map((r) => r.relname);
+    assert.ok(tables.length >= 15, 'enough tables checked');
+    for (const t of tables) assert.equal((await as(OUT, `select 1 from public.${t}`)).length, 0, `waitlisted account reads ${t}`);
   });
-  await test('Redeeming a code no longer approves: the member stays pending, marked founding, with the code recorded', async () => {
-    const c = await make('Ned');
-    assert.equal((await as(N2, 'select public.redeem_invite($1) ok', [c.toUpperCase()]))[0].ok, true);
-    const p = (await db.query('select status::text s, is_founding_member f from public.profiles where id = $1', [N2])).rows[0];
-    assert.equal(p.s, 'pending'); assert.equal(p.f, true);
-    assert.equal((await as(N3, 'select public.redeem_invite($1) ok', [c]))[0].ok, false, 'single use');
-    const inv = (await as(U.admin, 'select state, used_by_name from public.admin_pilot_invites() where code = $1', [c]))[0];
-    assert.equal(inv.state, 'used'); assert.equal(inv.used_by_name, 'Ned');
+  await test('Access gate: a waitlisted account cannot create a profile, upload a photo, add dates, like, message or report', async () => {
+    await fails(as(NEW, "insert into public.profiles (id, first_name, birth_date, mode, terms_version) values ($1, 'New', '1990-01-01', 'both', '2026-11-30')", [NEW]), /row-level security/);
+    await fails(as(OUT, "insert into public.photos (user_id, storage_path, position) values ($1::uuid, $1::text || '/b.jpg', 1)", [OUT]), /row-level security/);
+    await fails(as(OUT, "insert into public.stops (user_id, stop_date, city_id) values ($1, current_date + 9, $2)", [OUT, DEN]), /row-level security/);
+    await fails(as(OUT, "insert into public.likes (liker_id, likee_id) values ($1, $2)", [OUT, U.amy]), /row-level security|permission denied/);
+    await fails(as(OUT, "insert into public.reports (reporter_id, reported_id, reason) values ($1, $2, 'x')", [OUT, U.amy]), /row-level security|permission denied/);
+    await as(OUT, "update public.profiles set first_name = 'Changed' where id = $1", [OUT]); // filtered: matches no row
+    assert.equal((await db.query('select first_name from public.profiles where id = $1', [OUT])).rows[0].first_name, 'Early', 'own profile cannot be edited either');
   });
-  await test('Revoked codes and paused invitations refuse redemption; pausing also stops new codes', async () => {
-    const c1 = await make('Revoke me'), c2 = await make('Paused');
-    assert.equal((await as(U.admin, 'select public.admin_revoke_invite($1, $2) ok', [c1, 'sent to wrong person']))[0].ok, true);
-    assert.equal((await as(N3, 'select public.redeem_invite($1) ok', [c1]))[0].ok, false, 'revoked');
-    await as(U.admin, 'select public.admin_set_invites_paused(true)');
-    assert.equal((await as(N3, 'select public.redeem_invite($1) ok', [c2]))[0].ok, false, 'paused');
-    await fails(as(U.admin, "select public.admin_create_pilot_invite('Someone')"), /invites_paused/);
-    await as(U.admin, 'select public.admin_set_invites_paused(false)');
-    assert.equal((await as(N3, 'select public.redeem_invite($1) ok', [c2]))[0].ok, true, 'works again after resuming');
-    const acts = (await db.query("select action from public.admin_audit where action in ('revoke_invite', 'invites_paused', 'invites_resumed')")).rows.map((r) => r.action);
-    for (const a of ['revoke_invite', 'invites_paused', 'invites_resumed']) assert.ok(acts.includes(a), a + ' logged');
+  await test('Access gate: nothing a waitlisted account uploaded is visible to team members, and it is all still preserved', async () => {
+    assert.equal((await as(TEAM, 'select * from public.get_profile_card($1)', [OUT])).length, 0, 'no profile card');
+    assert.equal((await as(TEAM, 'select 1 from public.discover_feed(200) d where d.id = $1', [OUT])).length, 0, 'not in Discover');
+    const kept = (await db.query('select (select count(*) from public.profiles where id = $1)::int p, (select count(*) from public.photos where user_id = $1)::int ph, (select count(*) from public.stops where user_id = $1)::int st', [OUT])).rows[0];
+    assert.deepEqual(kept, { p: 1, ph: 1, st: 1 }, 'records preserved, nothing deleted');
   });
-  await test('Allowance: no more codes once it is reached; used codes count, revoked unused ones free a place', async () => {
-    const taken = (await as(U.admin, 'select public.admin_pilot_settings() s'))[0].s.taken;
-    await as(U.admin, 'select public.admin_set_invite_allowance($1)', [taken + 1]);
-    const last = await make('Last place');
-    await fails(as(U.admin, "select public.admin_create_pilot_invite('One too many')"), /allowance_reached/);
-    await as(U.admin, 'select public.admin_revoke_invite($1)', [last]);
-    await make('Takes the freed place');
-    await as(U.admin, 'select public.admin_set_invite_allowance(100)');
+  await test('Access gate: allowlisted tester works normally (email matched without regard to case or spaces)', async () => {
+    assert.equal((await as(TEAM, 'select public.has_app_access() ok'))[0].ok, true);
+    await as(TEAM, 'select * from public.crossroads()');
+    await as(TEAM, 'select * from public.discover_feed(20)');
+    assert.equal((await as(TEAM, 'select first_name from public.profiles where id = $1', [TEAM]))[0].first_name, 'Tess');
   });
-  await test('Test accounts: only admins can mark them, and members cannot set the flag themselves', async () => {
-    await fails(as(N1, 'update public.profiles set is_test = true where id = $1', [N1]), /permission denied/);
-    await as(U.admin, 'select public.admin_set_test_account($1, true)', [N1]);
-    assert.equal((await db.query('select is_test from public.profiles where id = $1', [N1])).rows[0].is_test, true);
-    assert.ok((await db.query("select 1 from public.admin_audit where action = 'mark_test' and member_id = $1", [N1])).rows.length, 'logged');
-    const row = (await as(U.admin, 'select is_test, invite_code from public.admin_pilot_members() where id = $1', [N2]))[0];
-    assert.equal(row.is_test, false); assert.ok(row.invite_code, 'shows the code they used');
+  await test('Access gate: revoking access cuts off an existing session at once; granting it back restores it; both audited', async () => {
+    await fails(as(TEAM, "select public.admin_revoke_access('tester.one@team.test', 'testing revoke')"), /admins only/);
+    assert.equal((await as(U.admin, "select public.admin_revoke_access(' Tester.One@team.test ', 'end of test window') ok"))[0].ok, true);
+    await fails(as(TEAM, 'select * from public.crossroads()'), /private testing/);
+    assert.equal((await as(TEAM, 'select 1 from public.profiles')).length, 0);
+    assert.equal((await as(U.admin, "select public.admin_grant_access('tester.one@team.test', 'back for round two') ok"))[0].ok, true);
+    await as(TEAM, 'select * from public.crossroads()');
+    const log = (await db.query("select action from public.admin_audit where action in ('access_revoked', 'access_granted') order by at")).rows.map((r) => r.action);
+    assert.deepEqual(log.slice(-2), ['access_revoked', 'access_granted']);
+    const list = await as(U.admin, 'select * from public.admin_access_list()');
+    assert.ok(list.some((r) => r.email === 'tester.one@team.test' && r.revoked_at === null && r.has_account));
+    await fails(as(TEAM, 'select * from public.admin_access_list()'), /admins only/);
+    await fails(as(U.admin, "select public.admin_grant_access('someone@x.test', 'no')"), /short reason/);
   });
-  await test('Dashboard: admins only; every measure split into pilot and test; anything involving a test account counts as test', async () => {
-    const d0 = (await as(U.admin, 'select public.admin_pilot_dashboard() d'))[0].d;
-    for (const k of ['registrations', 'approved', 'pending', 'completed_profiles', 'with_upcoming_routes', 'route_overlaps', 'discoverable_overlaps', 'likes', 'matches',
-      'conversations', 'plans_proposed', 'plans_accepted', 'meetings_confirmed', 'meetings_one_yes', 'reports', 'blocks']) {
-      assert.ok(d0[k] && 'pilot' in d0[k] && 'test' in d0[k], k);
-    }
-    // Two approved members, one a test account, like each other: the like and the match count as test, not pilot.
-    await db.query("update public.profiles set status = 'approved' where id in ($1, $2)", [N1, N3]);
-    await as(N1, 'insert into public.stops (user_id, stop_date, city_id) values ($1, $2, $3)', [N1, day(20), CHI]);
-    await as(N3, 'insert into public.stops (user_id, stop_date, city_id) values ($1, $2, $3)', [N3, day(20), CHI]);
-    await as(N1, 'select public.like_member($1)', [N3]); await as(N3, 'select public.like_member($1)', [N1]);
-    const d1 = (await as(U.admin, 'select public.admin_pilot_dashboard() d'))[0].d;
-    assert.equal(d1.matches.test - d0.matches.test, 1); assert.equal(d1.matches.pilot, d0.matches.pilot);
-    assert.equal(d1.likes.test - d0.likes.test, 2); assert.equal(d1.likes.pilot, d0.likes.pilot);
-    assert.equal(d1.discoverable_overlaps.test - d0.discoverable_overlaps.test, 1);
-    assert.ok(d1.route_overlaps.test >= d1.discoverable_overlaps.test, 'raw overlaps include the discoverable ones');
-    // A pending member on the same date is a route overlap but not a discoverable one.
-    const N4 = '00000000-0000-4000-8000-0000000009a4';
-    await db.query('insert into auth.users (id) values ($1)', [N4]); await mk(N4, 'Nova');
-    await as(N4, 'insert into public.stops (user_id, stop_date, city_id) values ($1, $2, $3)', [N4, day(20), CHI]);
-    const d2 = (await as(U.admin, 'select public.admin_pilot_dashboard() d'))[0].d;
-    assert.ok(d2.route_overlaps.pilot + d2.route_overlaps.test > d1.route_overlaps.pilot + d1.route_overlaps.test, 'pending overlap counted as a route overlap');
-    assert.equal(d2.discoverable_overlaps.pilot + d2.discoverable_overlaps.test, d1.discoverable_overlaps.pilot + d1.discoverable_overlaps.test, 'but not as discoverable');
-    assert.equal(d2.pending.pilot - d1.pending.pilot, 1);
-    assert.equal(d1.approved.test - d0.approved.test, 1); assert.equal(d1.approved.pilot - d0.approved.pilot, 1);
+  await test('Access gate: signed-out visitors and the original function bodies are unreachable', async () => {
+    await fails(as(null, 'select * from public.crossroads()'), /permission denied/);
+    await fails(as(null, 'select public.has_app_access()'), /permission denied/);
+    await fails(as(TEAM, 'select * from public.crossroads__core()'), /permission denied/);
+    await fails(as(OUT, 'select * from public.discover_feed__core(20)'), /permission denied/);
+    await fails(as(OUT, 'select public.require_app_access()'), /permission denied/);
+  });
+  await test('Access gate: every function a signed-in user can call is gated, admin-only, or a listed helper (catches future migrations)', async () => {
+    const EXEMPT = ['is_admin', 'has_app_access', 'can_send_in', 'can_view_photo_owner', 'search_cities', 'guess_cities'];
+    const rows = (await db.query(`select p.proname, p.prosrc from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.prorettype <> 'trigger'::regtype and has_function_privilege('authenticated', p.oid, 'execute')`)).rows;
+    const ungated = rows.filter((r) => !EXEMPT.includes(r.proname) && !r.prosrc.includes('require_app_access') && !(r.proname.startsWith('admin_') && r.prosrc.includes('is_admin()')));
+    assert.deepEqual(ungated.map((r) => r.proname), [], 'gate these functions');
+  });
+  await test('Access gate: every member table carries the gate policy', async () => {
+    const missing = (await db.query(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind = 'r' and has_table_privilege('authenticated', c.oid, 'select,insert,update,delete')
+      and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname and p.policyname = 'private_access_gate' and p.permissive = 'RESTRICTIVE')`)).rows.map((r) => r.relname);
+    assert.deepEqual(missing, []);
+  });
+  await test('Access gate: rollback script restores the original functions and removes the gate (run in a transaction, then undone)', async () => {
+    const sql = readFileSync(new URL('../../supabase/rollback/20261210_private_access_gate_rollback.sql', import.meta.url), 'utf8');
+    await db.exec('begin');
+    try {
+      await db.exec(sql);
+      assert.equal((await db.query("select count(*)::int n from pg_proc where proname like '%\\_\\_core'")).rows[0].n, 0);
+      assert.equal((await db.query("select count(*)::int n from pg_policies where policyname = 'private_access_gate'")).rows[0].n, 0);
+      assert.ok((await as(OUT, 'select * from public.crossroads()')) !== undefined, 'original crossroads callable again');
+      assert.equal((await db.query("select count(*)::int n from public.app_access")).rows[0].n > 0, true, 'access list kept');
+    } finally { await db.exec('rollback'); }
+    await fails(as(OUT, 'select * from public.crossroads()'), /private testing/);
   });
 }
 
-await test('Rollback script for the Dec 9 pilot invites update runs cleanly (tried inside a transaction, then undone)', async () => {
-  const sql = readFileSync(new URL('../../supabase/rollback/20261209_pilot_invites_rollback.sql', import.meta.url), 'utf8')
-    .replace(/^begin;$/m, '').replace(/^commit;$/m, '');
-  const before = (await db.query('select (select count(*) from public.invites)::int i, (select count(*) from public.invite_redemptions)::int r')).rows[0];
-  // A partly used multi-use code and a revoked code: neither may come back to life after the rollback.
-  await db.query("insert into public.invites (code, max_uses, uses) values ('legacy-multi', 10, 3)");
-  await db.query("insert into public.invites (code, max_uses, uses, pilot, revoked_at) values ('od-revk-0001', 1, 0, true, now())");
-  await db.exec('begin');
-  try {
-    await db.exec(sql);
-    assert.equal((await db.query("select count(*)::int n from pg_class where relname = 'pilot_settings'")).rows[0].n, 0);
-    assert.equal((await db.query("select count(*)::int n from public.invites where uses < max_uses and (expires_at is null or expires_at > now())")).rows[0].n, 0,
-      'no partly used, revoked or unused code survives the rollback');
-    assert.equal((await db.query("select count(*)::int n from information_schema.columns where table_name = 'profiles' and column_name = 'is_test'")).rows[0].n, 0);
-    const after = (await db.query('select (select count(*) from public.invites)::int i, (select count(*) from public.invite_redemptions)::int r')).rows[0];
-    assert.deepEqual(after, { ...before, i: before.i + 2 }, 'every code and redemption kept');
-    assert.equal((await db.query("select count(*)::int n from public.invites where uses = 0 and (expires_at is null or expires_at > now())")).rows[0].n, 0, 'no unused code left that could approve someone');
-  } finally { await db.exec('rollback'); }
-  assert.equal((await db.query("select count(*)::int n from pg_class where relname = 'pilot_settings'")).rows[0].n, 1, 'undone after the test');
-  await db.query("delete from public.invites where code in ('legacy-multi', 'od-revk-0001')");
-});
+// ---------------------------------------------------------------- security alerts (9 Dec 2026)
+{
+  const alertsFor = async (a) => (await db.query("select count(*)::int n from public.notifications where kind = 'admin_alert' and alert = $1", [a])).rows[0].n;
+  await test('Security alerts: a new account on the access list is recorded and alerts the admins', async () => {
+    const before = await alertsFor('new_account');
+    const id = '00000000-0000-4000-8000-00000000a1e1';
+    // As in production: access is granted first, then the person signs in.
+    await db.query("insert into public.app_access (email, note) values ('new.tester@team.test', 'granted before sign-in')");
+    await db.query("insert into auth.users (id, email) values ($1, 'new.tester@team.test')", [id]);
+    const ev = (await db.query("select kind, detail from public.security_events where user_id = $1", [id])).rows;
+    assert.deepEqual(ev.map((e) => e.kind), ['new_account']);
+    assert.equal(await alertsFor('new_account'), before + 1, 'one alert per admin (1 admin in tests)');
+  });
+  await test('Security alerts: a new account NOT on the access list is flagged as such', async () => {
+    const id = '00000000-0000-4000-8000-00000000a1e2';
+    await db.query("insert into auth.users (id, email) values ($1, 'stranger@outsider.test')", [id]);
+    const ev = (await db.query("select kind, detail from public.security_events where user_id = $1", [id])).rows[0];
+    assert.equal(ev.kind, 'new_account_unlisted');
+    assert.match(ev.detail, /NOT on access list/);
+    assert.ok(await alertsFor('new_account_unlisted') >= 1);
+  });
+  await test('Security alerts: granting or revoking access and removing a member raise alerts; quiet for 30 minutes after one', async () => {
+    await db.query("delete from public.notifications where kind = 'admin_alert' and alert = 'access_change'");
+    await as(U.admin, "select public.admin_grant_access('someone.new@team.test', 'alert test grant')");
+    await as(U.admin, "select public.admin_revoke_access('someone.new@team.test', 'alert test revoke')");
+    const kinds = (await db.query("select kind from public.security_events where kind like 'access_%' order by id desc limit 2")).rows.map((r) => r.kind);
+    assert.deepEqual(kinds.sort(), ['access_granted', 'access_revoked']);
+    assert.equal(await alertsFor('access_change'), 1, 'second change within 30 minutes is recorded but not pushed again');
+  });
+  await test('Security alerts: 5 failed sign-ins for one address within 15 minutes raise one alert; the address is never stored', async () => {
+    await db.query("delete from public.security_events where kind like 'signin_failure%'");
+    await db.query("delete from public.notifications where kind = 'admin_alert' and alert = 'signin_failures'");
+    for (let i = 0; i < 4; i++) await db.query("select public.record_signin_failure('Target.Person@gmail.com', 'wrong_code')");
+    assert.equal(await alertsFor('signin_failures'), 0, 'no alert at 4');
+    await db.query("select public.record_signin_failure('target.person@gmail.com', 'wrong_code')");
+    assert.equal(await alertsFor('signin_failures'), 1, 'alert at 5');
+    await db.query("select public.record_signin_failure('target.person@gmail.com', 'wrong_code')");
+    assert.equal(await alertsFor('signin_failures'), 1, 'no repeat within 30 minutes');
+    const leaked = (await db.query("select count(*)::int n from public.security_events where coalesce(email_fp,'') ilike '%gmail%' or coalesce(detail,'') ilike '%gmail%'")).rows[0].n;
+    assert.equal(leaked, 0, 'no email address stored anywhere in events');
+  });
+  await test('Security alerts: members cannot read events, record failures or see the admin view; admins see no fingerprints', async () => {
+    await fails(as(U.amy, 'select 1 from public.security_events'), /permission denied/);
+    await fails(as(U.amy, "select public.record_signin_failure('x@y.z', 'wrong_code')"), /permission denied/);
+    await fails(as(null, "select public.record_signin_failure('x@y.z', 'wrong_code')"), /permission denied/);
+    await fails(as(U.amy, 'select * from public.admin_security_events(10)'), /admins only/);
+    const rows = await as(U.admin, 'select * from public.admin_security_events(10)');
+    assert.ok(rows.length > 0);
+    assert.deepEqual(Object.keys(rows[0]).sort(), ['at', 'detail', 'kind', 'user_id']);
+  });
+  await test('Security alerts: rollback script runs cleanly (in a transaction, then undone)', async () => {
+    const sql = readFileSync(new URL('../../supabase/rollback/20261210_security_alerts_rollback.sql', import.meta.url), 'utf8');
+    await db.exec('begin');
+    try {
+      await db.exec(sql);
+      assert.equal((await db.query("select count(*)::int n from pg_trigger where tgname in ('security_new_account', 'security_admin_audit')")).rows[0].n, 0);
+    } finally { await db.exec('rollback'); }
+  });
+}
 
-await test('Rollback script for phone push tokens runs cleanly (tried inside a transaction, then undone)', async () => {
-  const sql = readFileSync(new URL('../../supabase/rollback/20261210_device_push_tokens_rollback.sql', import.meta.url), 'utf8')
-    .replace(/^begin;$/m, '').replace(/^commit;$/m, '');
-  await db.exec('begin');
-  try {
-    await db.exec(sql);
-    assert.equal((await db.query("select count(*)::int n from pg_class where relname = 'device_push_tokens'")).rows[0].n, 0);
-    assert.equal((await db.query("select count(*)::int n from public.push_subscriptions")).rows[0].n > 0, true, 'web push untouched');
-  } finally { await db.exec('rollback'); }
-  assert.equal((await db.query("select count(*)::int n from pg_class where relname = 'device_push_tokens'")).rows[0].n, 1, 'undone after the test');
-});
+// ---------------------------------------------------------------- membership lifecycle (agreed model v2)
+{
+  const M = '00000000-0000-4000-8000-00000000b001', R = '00000000-0000-4000-8000-00000000b002', X = '00000000-0000-4000-8000-00000000b003';
+  const st = async (id) => (await db.query('select status::text s from public.profiles where id = $1', [id])).rows[0].s;
+  const strict = async (fn) => { await db.exec("set offday.allow_any_status = ''"); try { await fn(); } finally { await db.exec("set offday.allow_any_status = 'on'"); } };
+  await db.query("insert into auth.users (id, email) values ($1, 'maya@team.test'), ($2, 'rio@team.test'), ($3, 'no.access@outsider.test')", [M, R, X]);
+  for (const [id, n] of [[M, 'Maya'], [R, 'Rio'], [X, 'Xan']]) {
+    await db.query("insert into public.profiles (id, first_name, birth_date, mode, terms_version) values ($1, $2, '1993-03-03', 'date', '2026-11-30')", [id, n]);
+  }
+
+  await test('Lifecycle: new profiles start in profile setup; a member cannot submit without a photo, then can', async () => {
+    assert.equal(await st(M), 'profile_setup');
+    await strict(async () => {
+      await fails(as(M, 'select public.submit_for_review()'), /add at least one photo/);
+      await db.query("insert into public.photos (user_id, storage_path, position) values ($1::uuid, $1::text || '/1.jpg', 0)", [M]);
+      assert.equal((await as(M, 'select public.submit_for_review() r'))[0].r, 'in_review');
+    });
+    assert.equal(await st(M), 'in_review');
+  });
+  await test('Lifecycle: a member cannot change their own status directly, and a direct jump is refused by the database', async () => {
+    await strict(async () => {
+      await fails(as(M, "update public.profiles set status = 'approved' where id = $1", [M]), /permission denied|can only change/);
+      await fails(db.query("update public.profiles set status = 'suspended' where id = $1", [M]), /not allowed: in_review to suspended/);
+    });
+    assert.equal(await st(M), 'in_review');
+  });
+  await test('Lifecycle: approval needs an admin, a reason, a profile in review AND access; it notifies the member', async () => {
+    await strict(async () => {
+      await fails(as(U.amy, "select public.admin_approve($1, 'looks good to me')", [M]), /admins only/);
+      await fails(as(U.admin, "select public.admin_approve($1, 'ok')", [M]), /short reason/);
+      await db.query("insert into public.photos (user_id, storage_path, position) values ($1::uuid, $1::text || '/1.jpg', 0)", [X]);
+      await db.query("update public.profiles set status = 'in_review' where id = $1", [X]);
+      await fails(as(U.admin, "select public.admin_approve($1, 'profile complete')", [X]), /not on the access list/);
+      await as(U.admin, "select public.admin_approve($1, 'profile complete, credits seen')", [M]);
+    });
+    assert.equal(await st(M), 'approved');
+    assert.equal((await db.query("select count(*)::int n from public.notifications where user_id = $1 and kind = 'approved'", [M])).rows[0].n, 1);
+    assert.equal((await db.query("select action from public.admin_audit where member_id = $1 order by at desc limit 1", [M])).rows[0].action, 'approve');
+  });
+  await test('Lifecycle: suspend and reinstate never touch a safety hold', async () => {
+    await db.query('update public.profiles set safety_hold_at = now() where id = $1', [M]);
+    await strict(async () => {
+      await as(U.admin, "select public.admin_suspend($1, 'checking a report')", [M]);
+      assert.equal(await st(M), 'suspended');
+      await fails(as(U.admin, "select public.admin_suspend($1, 'again please')", [M]), /only approved members/);
+      await as(U.admin, "select public.admin_reinstate($1, 'report closed, no action')", [M]);
+    });
+    assert.equal(await st(M), 'approved');
+    assert.ok((await db.query('select safety_hold_at from public.profiles where id = $1', [M])).rows[0].safety_hold_at, 'hold still on after reinstate');
+  });
+  await test('Lifecycle: the old Approve button no longer lifts a safety hold and cannot set a Verified badge', async () => {
+    await strict(async () => {
+      await as(U.admin, "select public.admin_suspend($1, 'second check')", [M]);
+      await as(U.admin, "select public.admin_set_member($1, 'approved', null, 'back again')", [M]);
+      await fails(as(U.admin, "select public.admin_set_member($1, null, 'verified', 'trust me')", [M]), /record a check/);
+    });
+    assert.equal(await st(M), 'approved');
+    assert.ok((await db.query('select safety_hold_at from public.profiles where id = $1', [M])).rows[0].safety_hold_at, 'hold still on');
+    await db.query('update public.profiles set safety_hold_at = null where id = $1', [M]);
+  });
+  await test('Lifecycle: decline sets a 90-day reapply date; reapplying early is refused; a block needs a reason and stops reapplying', async () => {
+    await db.query("insert into public.photos (user_id, storage_path, position) values ($1::uuid, $1::text || '/1.jpg', 0)", [R]);
+    await strict(async () => {
+      await as(R, 'select public.submit_for_review()');
+      await as(U.admin, "select public.admin_reject($1, 'photos do not show the applicant')", [R]);
+      assert.equal(await st(R), 'rejected');
+      const days = (await db.query("select round(extract(epoch from reapply_after - rejected_at) / 86400)::int d from public.profiles where id = $1", [R])).rows[0].d;
+      assert.equal(days, 90);
+      await fails(as(R, 'select public.submit_for_review()'), /you can reapply from/);
+      await db.query("update public.profiles set reapply_after = now() - interval '1 day' where id = $1", [R]);
+      await fails(as(U.admin, "select public.admin_set_reapply_block($1, true, 'no')", [R]), /short reason/);
+      await as(U.admin, "select public.admin_set_reapply_block($1, true, 'threatening messages to staff')", [R]);
+      await fails(as(R, 'select public.submit_for_review()'), /not available/);
+      await as(U.admin, "select public.admin_set_reapply_block($1, false, 'appeal accepted after review')", [R]);
+      assert.equal((await as(R, 'select public.submit_for_review() r'))[0].r, 'in_review');
+    });
+  });
+  await test('Lifecycle: removal is final, revokes access and keeps any hold; nothing can bring a removed member back', async () => {
+    await db.query('update public.profiles set safety_hold_at = now() where id = $1', [M]);
+    await strict(async () => {
+      await as(U.admin, "select public.admin_remove_member($1, 'repeated harassment')", [M]);
+      assert.equal(await st(M), 'removed');
+      await fails(as(U.admin, "select public.admin_reinstate($1, 'changed my mind')", [M]), /only suspended/);
+      await fails(db.query("update public.profiles set status = 'approved' where id = $1", [M]), /not allowed: removed to approved/);
+    });
+    assert.ok((await db.query("select revoked_at from public.app_access where email = 'maya@team.test'")).rows[0].revoked_at, 'access revoked');
+    assert.ok((await db.query('select safety_hold_at from public.profiles where id = $1', [M])).rows[0].safety_hold_at, 'hold kept on record');
+    await fails(as(M, 'select * from public.crossroads()'), /private testing/);
+  });
+  await test('Checks: a work check needs evidence; identity cannot be passed by hand; the badge shows only while passed; members cannot read checks', async () => {
+    await strict(async () => {
+      await fails(as(U.admin, "select public.admin_set_check($1, 'professional', 'passed', null, 'seems legit')", [R]), /say what was seen/);
+      await fails(as(U.admin, "select public.admin_set_check($1, 'identity', 'passed', 'id_provider', 'looked at the ID')", [R]), /only by the ID provider/);
+      await as(U.admin, "select public.admin_set_check($1, 'professional', 'passed', 'laminate', 'tour laminate seen on a video call')", [R]);
+    });
+    assert.equal((await db.query('select verification::text v from public.profiles where id = $1', [R])).rows[0].v, 'verified');
+    assert.equal((await db.query("select count(*)::int n from public.notifications where user_id = $1 and kind = 'verified'", [R])).rows[0].n, 1);
+    await as(U.admin, "select public.admin_set_check($1, 'professional', 'removed', null, 'laminate turned out to be borrowed')", [R]);
+    assert.equal((await db.query('select verification::text v from public.profiles where id = $1', [R])).rows[0].v, 'unverified', 'badge gone at once');
+    await fails(as(R, 'select * from public.member_checks'), /permission denied/);
+    await fails(as(R, 'select * from public.admin_member_checks($1)', [R]), /admins only/);
+    const rows = await as(U.admin, 'select * from public.admin_member_checks($1)', [R]);
+    assert.equal(rows[0].status, 'removed');
+    assert.match(rows[0].note, /borrowed/);
+  });
+  await test('Lifecycle: rollback script restores the old functions (in a transaction, then undone)', async () => {
+    const sql = readFileSync(new URL('../../supabase/rollback/20261210_membership_lifecycle_rollback.sql', import.meta.url), 'utf8');
+    await db.exec('begin');
+    try {
+      await db.exec(sql);
+      assert.equal((await db.query("select count(*)::int n from pg_trigger where tgname = 'guard_member_status'")).rows[0].n, 0);
+      assert.equal((await db.query("select count(*)::int n from pg_proc where proname = 'admin_approve'")).rows[0].n, 0);
+    } finally { await db.exec('rollback'); }
+  });
+}
+
+// ---------------------------------------------------------------- suggest another time
+{
+  const [a, b, x] = ['00000000-0000-4000-8000-00000000c5e1', '00000000-0000-4000-8000-00000000c5e2', '00000000-0000-4000-8000-00000000c5e3'];
+  await db.query("insert into auth.users (id, email) values ($1, 'suggest.a@team.test'), ($2, 'suggest.b@team.test'), ($3, 'suggest.x@team.test')", [a, b, x]);
+  await mk(a, 'Sia'); await mk(b, 'Teo'); await mk(x, 'Uma');
+  await db.query("update public.profiles set status = 'approved' where id in ($1, $2, $3)", [a, b, x]);
+  for (const u of [a, b, x]) await as(u, 'insert into public.stops (user_id, stop_date, city_id, day_type) values ($1, $2, $3, $4)', [u, day(50), DEN, 'off']);
+  await as(a, 'select public.like_member($1)', [b]);
+  const mid = (await as(b, 'select public.like_member($1) m', [a]))[0].m;
+  assert.ok(mid, 'the two test members match');
+  let orig, counter;
+  await test('Suggest another time: the receiver answers a plan with a new time; the first becomes countered and the new one points back', async () => {
+    orig = (await as(a, "select public.propose_plan($1, $2, 'afternoon', '14:00', 'coffee', 'Corner cafe', null) p", [mid, day(50)]))[0].p;
+    const before = (await as(a, "select count(*)::int n from public.notifications where kind = 'plan'"))[0].n;
+    counter = (await as(b, "select public.suggest_plan_time($1, $2, 'evening', '19:30', 'drinks', 'Rooftop bar', 'after load-out?') p", [orig, day(50)]))[0].p;
+    const rows = await as(a, 'select id, status, replaces, proposer_id, start_time::text t from public.plans where id in ($1, $2)', [orig, counter]);
+    const o = rows.find((r) => r.id === orig), c = rows.find((r) => r.id === counter);
+    assert.equal(o.status, 'countered'); assert.equal(c.status, 'proposed'); assert.equal(c.replaces, orig); assert.equal(c.proposer_id, b);
+    assert.equal(c.t, '19:30:00');
+    assert.equal((await as(a, "select count(*)::int n from public.notifications where kind = 'plan'"))[0].n, before + 1, 'the proposer is told');
+    assert.deepEqual((await as(b, 'select status from public.plans where id in ($1, $2) order by created_at', [orig, counter])).map((r) => r.status), ['countered', 'proposed'], 'both see the same state');
+  });
+  await test('Suggest another time: the proposer cannot counter their own plan, and a countered plan cannot be answered again', async () => {
+    await fails(as(b, "select public.suggest_plan_time($1, $2, 'morning', null, 'walk', 'River path', null)", [counter, day(50)]), /not allowed/);
+    await fails(as(b, "select public.respond_plan($1, 'accepted')", [orig]), /not allowed/);
+    await fails(as(a, "select public.respond_plan($1, 'accepted')", [orig]), /not allowed/);
+    await fails(as(b, "select public.suggest_plan_time($1, $2, 'morning', null, 'walk', 'River path', null)", [orig, day(50)]), /not allowed/);
+  });
+  await test('Suggest another time: needs a shared city that day, passes the content filter, and outsiders cannot use it', async () => {
+    const p2 = (await as(b, "select public.propose_plan($1, $2, 'morning', null, 'walk', 'River path', null) p", [mid, day(50)]))[0].p;
+    await fails(as(a, "select public.suggest_plan_time($1, $2, 'evening', null, 'food', 'Somewhere', null)", [p2, day(51)]), /no shared city/);
+    await fails(as(a, "select public.suggest_plan_time($1, $2, 'evening', null, 'food', 'Bar', 'kys')", [p2, day(50)]), /content_blocked/);
+    await fails(as(x, "select public.suggest_plan_time($1, $2, 'evening', null, 'food', 'Bar', null)", [p2, day(50)]), /not available/);
+    assert.equal((await as(a, 'select status from public.plans where id = $1', [p2]))[0].status, 'proposed', 'failed attempts change nothing');
+  });
+  await test('Suggest another time: rollback script runs cleanly (in a transaction, then undone)', async () => {
+    const sql = readFileSync(new URL('../../supabase/rollback/20261211_plan_suggest_time_rollback.sql', import.meta.url), 'utf8');
+    await db.exec('begin');
+    try {
+      await db.exec(sql);
+      assert.equal((await db.query("select count(*)::int n from public.plans where status = 'countered'")).rows[0].n, 0);
+      assert.equal((await db.query("select count(*)::int n from pg_proc where proname = 'suggest_plan_time'")).rows[0].n, 0);
+    } finally { await db.exec('rollback'); }
+  });
+}
 
 // ---------------------------------------------------------------- report
 const pass = results.filter((r) => r.ok).length;

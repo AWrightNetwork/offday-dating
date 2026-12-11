@@ -107,7 +107,7 @@ export default function SwipeDeck({ cards, onDecide, busy }: {
           role="group" aria-roledescription="profile card" aria-label={`${top.first_name}, ${top.age}. Swipe right to like, left to pass, or tap to open.`}>
           {topPhoto ? <img src={topPhoto} alt={`Photo of ${top.first_name}`} draggable={false} />
             : <span className="swipe-ini" aria-hidden="true">{top.first_name.charAt(0).toUpperCase()}</span>}
-          {top.verified && <span className="badge">Verified</span>}
+          {top.verified && <span className="badge">Work checked</span>}
           <div ref={likeStamp} className="stamp like" aria-hidden="true">LIKE</div>
           <div ref={passStamp} className="stamp pass" aria-hidden="true">PASS</div>
           <div className="swipe-info">

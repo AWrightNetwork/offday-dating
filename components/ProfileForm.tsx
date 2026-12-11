@@ -54,12 +54,6 @@ export default function ProfileForm({ initial, isNew, onSave, saving }: {
       <label className="field" htmlFor="bio"><span>My perfect off day</span>
         <textarea id="bio" maxLength={500} placeholder="Sleep past call time, find the best tacos in town…" value={v.bio} onChange={(e) => set('bio', e.target.value)} />
       </label>
-      <span className="field"><span>I&apos;m here for</span></span>
-      <div className="seg" role="group" aria-label="I'm here for">
-        {([['date', 'Dating'], ['crew', 'Friends'], ['both', 'Both']] as const).map(([k, t]) => (
-          <button type="button" key={k} aria-pressed={v.mode === k} onClick={() => set('mode', k)}>{t}</button>
-        ))}
-      </div>
       {isNew && (
         <>
           <p className="disclosure">{NO_BACKGROUND_CHECKS}</p>

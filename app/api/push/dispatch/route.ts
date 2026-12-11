@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   // Claim it: only one request can flip pushed_at from null.
   const { data: n } = await db.from('notifications').update({ pushed_at: new Date().toISOString() })
     .eq('id', id).is('pushed_at', null).is('read_at', null).gte('created_at', since)
-    .select('id, user_id, kind, match_id, about_date, about_city').maybeSingle();
+    .select('id, user_id, kind, match_id, about_date, about_city, alert').maybeSingle();
   if (!n) return NextResponse.json({ ok: true, skipped: true });
 
   let name = 'Someone';
@@ -30,7 +30,7 @@ export async function POST(req: Request) {
   if (n.kind === 'match') { title = 'It’s a match'; body = `You and ${name} liked each other. Plan the off day.`; url = `/matches/${n.match_id}`; }
   if (n.kind === 'message') { title = name; body = 'Sent you a message'; url = `/matches/${n.match_id}`; }
   if (n.kind === 'plan') {
-    const { data: recent } = await db.from('plans').select('status, created_at, responded_at').eq('match_id', n.match_id!)
+    const { data: recent } = await db.from('plans').select('status, created_at, responded_at, replaces').eq('match_id', n.match_id!)
       .order('created_at', { ascending: false }).limit(10);
     const pl = (recent ?? []).sort((a, b) => (b.responded_at ?? b.created_at).localeCompare(a.responded_at ?? a.created_at))[0];
     title = 'Off-day plan';
@@ -38,6 +38,7 @@ export async function POST(req: Request) {
       : pl.status === 'accepted' ? `${name} accepted your plan`
       : pl.status === 'declined' ? `${name} can’t make it`
       : pl.status === 'cancelled' ? `${name} cancelled a plan`
+      : pl.status === 'countered' || pl.replaces ? `${name} suggested another time`
       : `${name} suggested an off-day plan`;
     url = `/matches/${n.match_id}`;
   }
@@ -53,6 +54,17 @@ export async function POST(req: Request) {
       : 'Someone new is crossing your route.';
     url = '/crossroads';
   }
+  if (n.kind === 'admin_alert') {
+    // Admins only. Never an email, name or reason on the lock screen: details are in the admin screen.
+    const ALERTS: Record<string, string> = {
+      new_account: 'A new account was created by someone on the access list.',
+      new_account_unlisted: 'A new account was created by someone NOT on the access list. Check now.',
+      access_change: 'App access was granted or revoked.',
+      member_removed: 'A member was removed.',
+      signin_failures: 'Unusual number of failed sign-ins in the last 15 minutes.',
+    };
+    title = 'Off Day security'; body = ALERTS[n.alert ?? ''] ?? 'A security event needs a look.'; url = '/admin';
+  }
   if (n.kind === 'urgent_report') {
     // Admins only. No names or details on the lock screen.
     title = 'Urgent safety report'; body = 'A serious report needs a first look within 12 hours.'; url = '/admin';
@@ -62,7 +74,7 @@ export async function POST(req: Request) {
     title = 'How was your off day?'; body = 'Did your plan happen? One tap to let us know.'; url = `/matches/${n.match_id}`;
   }
   if (n.kind === 'approved') { title = 'You’re in'; body = 'Welcome to Off Day. Add your schedule to see who’s in your next city.'; url = '/me'; }
-  if (n.kind === 'verified') { title = 'You’re verified'; body = 'Your profile now shows the Verified badge.'; url = '/me'; }
+  if (n.kind === 'verified') { title = 'Work check complete'; body = 'Your profile now shows that the Off Day team checked your work.'; url = '/me'; }
 
   const { count } = await db.from('notifications').select('*', { count: 'exact', head: true }).eq('user_id', n.user_id).is('read_at', null);
   // Check-ins get their own tag so one plan's question doesn't replace another's (or a message) on the lock screen.

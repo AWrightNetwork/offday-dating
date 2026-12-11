@@ -1,43 +1,65 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Brand from '@/components/Brand';
 import { createClient } from '@/lib/supabase/client';
+import { fmtDate } from '@/lib/format';
 
+type Mine = { status: string; reapply_after: string | null; reapply_blocked: boolean } | null;
+
+// The waiting screen for everyone with access who is not (yet) an approved member.
+// No time promises and no reasons: the wording follows the agreed membership model (9 Dec 2026).
 export default function Pending() {
   const router = useRouter();
-  const [code, setCode] = useState('');
+  const [me, setMe] = useState<Mine>(null);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
-  const [accepted, setAccepted] = useState(false);
-  async function redeem(e: React.FormEvent) {
-    e.preventDefault(); setBusy(true); setMsg('');
-    const { data, error } = await createClient().rpc('redeem_invite', { invite_code: code.trim() });
+  useEffect(() => {
+    const sb = createClient();
+    sb.auth.getUser().then(async ({ data }) => {
+      if (!data.user) return router.replace('/login');
+      const { data: p } = await sb.from('profiles').select('status, reapply_after, reapply_blocked').eq('id', data.user.id).maybeSingle();
+      if (!p) return router.replace('/onboarding');
+      if (p.status === 'approved') return router.replace('/crossroads');
+      setMe(p);
+    });
+  }, [router]);
+  async function submit() {
+    setBusy(true); setMsg('');
+    const { error } = await createClient().rpc('submit_for_review');
     setBusy(false);
-    if (error) return setMsg('Something went wrong. Try again.');
-    if (data === true) setAccepted(true); else setMsg('That code isn’t valid, has been used, or has expired.');
+    if (error) return setMsg(/photo|name|reapply|available/i.test(error.message) ? error.message.charAt(0).toUpperCase() + error.message.slice(1) + '.' : 'Something went wrong. Try again.');
+    setMe((m) => (m ? { ...m, status: 'in_review' } : m));
   }
+  const canReapply = me?.status === 'rejected' && !me.reapply_blocked && (!me.reapply_after || new Date(me.reapply_after) <= new Date());
   return (
     <main className="shell">
       <Brand right={<span className="pill">Founding beta</span>} />
-      <h1>You&apos;re on the list</h1>
-      <p className="sub">Off Day is invite-only while we build with our founding members. Enter your invite code, then finish your profile and add your dates. Every new member is approved by hand.</p>
-      {msg && <div className="note warn" role="alert">{msg}</div>}
-      {accepted ? (
-        <div className="note" role="status">
-          <b>Code accepted.</b> You&apos;re on the founding list. Every new member is approved by hand.
-          While you wait, finish your profile and add your upcoming cities and dates: that&apos;s how Off Day finds people on your route.
-          <p style={{ marginTop: 10 }}><button className="btn small" onClick={() => { router.push('/onboarding'); }}>Finish my profile</button></p>
-        </div>
+      {!me ? <p className="sub">Loading…</p> : me.status === 'profile_setup' ? (
+        <>
+          <h1>Finish your profile</h1>
+          <p className="sub">Add your name and at least one photo, then send it to the team for review.</p>
+          {msg && <div className="note warn" role="alert">{msg}</div>}
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <a className="btn ghost" href="/me">Edit profile</a>
+            <button className="btn" onClick={submit} disabled={busy}>{busy ? 'Sending…' : 'Send for review'}</button>
+          </div>
+        </>
+      ) : me.status === 'rejected' ? (
+        <>
+          <h1>Thanks for applying</h1>
+          <p className="sub">We can&apos;t offer membership right now.</p>
+          {me.reapply_blocked ? <p className="meta">Reapplying isn&apos;t available for this account.</p>
+            : canReapply ? (<>{msg && <div className="note warn" role="alert">{msg}</div>}<button className="btn" onClick={submit} disabled={busy}>{busy ? 'Sending…' : 'Apply again'}</button></>)
+            : me.reapply_after ? <p className="meta">You can apply again from {fmtDate(me.reapply_after.slice(0, 10))}.</p> : null}
+        </>
       ) : (
-      <form onSubmit={redeem}>
-        <label className="field" htmlFor="code"><span>Invite code</span>
-          <input id="code" required minLength={6} maxLength={40} autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} />
-        </label>
-        <button className="btn" disabled={busy}>{busy ? 'Checking…' : 'Join'}</button>
-      </form>
+        <>
+          <h1>We&apos;re reviewing your profile</h1>
+          <p className="sub">Off Day is invite-only while we build with our founding members. You&apos;ll get a notification when you&apos;re in.</p>
+        </>
       )}
-      <p className="meta" style={{ marginTop: 20 }}>Already approved? <a href="/crossroads">Go to Crossroads</a></p>
+      <p className="meta" style={{ marginTop: 20 }}>Questions? Email <a href="mailto:hello@offdaydating.com">hello@offdaydating.com</a>.</p>
     </main>
   );
 }

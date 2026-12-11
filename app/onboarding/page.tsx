@@ -34,7 +34,7 @@ export default function Onboarding() {
   const [tour, setTour] = useState(''); const [company, setCompany] = useState('');
   const [hideTour, setHideTour] = useState(true); const [hideCompany, setHideCompany] = useState(false);
   // step 1 (home base) and step 5
-  const [home, setHome] = useState<number | null>(null); const [mode, setMode] = useState<'date' | 'crew' | 'both'>('both'); const [bio, setBio] = useState('');
+  const [home, setHome] = useState<number | null>(null); const [mode, setMode] = useState<'date' | 'crew' | 'both'>('date'); const [bio, setBio] = useState('');
   // payoff
   const [payoff, setPayoff] = useState<{ dates: number; cities: number; people: number | null; approved: boolean } | null>(null);
 
@@ -65,7 +65,7 @@ export default function Onboarding() {
   async function createProfile(e: React.FormEvent) {
     e.preventDefault(); if (!uid) return;
     setBusy(true); setErr('');
-    const { error } = await createClient().from('profiles').insert({ id: uid, first_name: first.trim(), birth_date: dob, home_city_id: home, mode: 'both', terms_version: TERMS_VERSION });
+    const { error } = await createClient().from('profiles').insert({ id: uid, first_name: first.trim(), birth_date: dob, home_city_id: home, mode: 'date', terms_version: TERMS_VERSION });
     setBusy(false);
     if (error) return setErr(error.message.includes('adults_only') ? 'Off Day is for adults 18 and over.' : (limitMessage(error) ?? 'Could not save. Try again.'));
     setStep(1);
@@ -99,7 +99,10 @@ export default function Onboarding() {
   }
   async function finish() {
     try { localStorage.removeItem(KEY); } catch {}
-    const { data } = await createClient().from('profiles').select('status').eq('id', uid!).maybeSingle();
+    const sb = createClient();
+    // Send the finished profile to the team. If something is missing, the waiting screen says what.
+    await sb.rpc('submit_for_review');
+    const { data } = await sb.from('profiles').select('status').eq('id', uid!).maybeSingle();
     router.replace(data?.status === 'approved' ? '/crossroads' : '/pending'); router.refresh();
   }
 
@@ -120,7 +123,7 @@ export default function Onboarding() {
       {step === 0 && (
         <form onSubmit={createProfile}>
           <h1>Welcome to Off Day</h1>
-          <p className="sub">Dating and friends for people who travel for work. Setup takes about 3 minutes.</p>
+          <p className="sub">Dating for people who travel for work. Setup takes about 3 minutes.</p>
           <label className="field" htmlFor="fname"><span>First name</span>
             <input id="fname" required maxLength={40} autoComplete="given-name" value={first} onChange={(e) => setFirst(e.target.value)} /></label>
           <label className="field" htmlFor="dob"><span>Date of birth</span>
@@ -201,13 +204,8 @@ export default function Onboarding() {
 
       {step === 4 && (
         <form onSubmit={toPayoff}>
-          <h1>What are you here for?</h1>
-          <p className="sub">You can change this any time.</p>
-          <div className="seg" role="group" aria-label="I'm here for">
-            {([['date', 'Dating'], ['crew', 'Friends'], ['both', 'Both']] as const).map(([k, t]) => (
-              <button type="button" key={k} aria-pressed={mode === k} onClick={() => setMode(k)}>{t}</button>
-            ))}
-          </div>
+          <h1>Your perfect off day</h1>
+          <p className="sub">What people read first. You can change it any time.</p>
           <label className="field" htmlFor="bio"><span>My perfect off day</span>
             <textarea id="bio" maxLength={500} placeholder="Sleep in, find the best tacos in town, catch someone else's show…" value={bio} onChange={(e) => setBio(e.target.value)} />
             <small>The part people read first.</small></label>
