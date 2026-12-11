@@ -47,7 +47,8 @@ jobs:
       - name: Two-account journey
         env:
           SITE_URL: http://localhost:3000
-        run: node tests/e2e/journey.test.mjs | tee e2e.log
+        shell: bash
+        run: set -o pipefail; node tests/e2e/journey.test.mjs | tee e2e.log
       - name: Post results on the commit
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }

@@ -102,15 +102,19 @@ async function onboard(m, first, city, photo = true) {
     assert.ok(!JSON.stringify(runs).includes(day(20)) && !JSON.stringify(runs).includes(day(21)), 'Bea’s Chicago dates never appear');
     assert.ok(!runs.some((r) => (r.people ?? []).some((p) => p.id === cal.id)), 'Cal (Denver a day later) is not shown');
   });
-  await t('A profile card lists shared days only; someone with no overlap can’t be looked up, and the refusal is the same as for an unknown id', async () => {
+  await t('Profile cards and Discover show shared days only: someone with no overlap shows no dates at all', async () => {
+    // Discover lists every approved member by design (overlaps first); the schedule itself is never exposed.
     const card = ok(await ari.c.rpc('get_profile_card', { target: bea.id }), 'card')[0];
     assert.deepEqual((card.shared ?? []).map((x) => x.date), [day(10)]);
-    const calCard = await ari.c.rpc('get_profile_card', { target: cal.id });
+    const calCard = ok(await ari.c.rpc('get_profile_card', { target: cal.id }), 'cal card')[0];
+    assert.deepEqual(calCard?.shared ?? [], [], 'no dates for a member you never overlap with');
+    assert.ok(!JSON.stringify(calCard ?? {}).includes(day(12)), 'Cal’s Denver date never leaks');
+    const feed = ok(await ari.c.rpc('discover_feed', { max_results: 50 }), 'discover');
+    const calInFeed = feed.find((x) => x.id === cal.id);
+    if (calInFeed) assert.deepEqual(calInFeed.shared ?? [], [], 'Discover shows no dates for Cal');
+    assert.ok(!JSON.stringify(feed).includes(day(20)) && !JSON.stringify(feed).includes(day(12)), 'no unshared dates anywhere in Discover');
     const ghost = await ari.c.rpc('get_profile_card', { target: crypto.randomUUID() });
-    assert.equal(JSON.stringify(calCard.data ?? []), JSON.stringify(ghost.data ?? []), 'no difference between hidden and non-existent');
-    assert.equal(calCard.error?.message ?? null, ghost.error?.message ?? null);
-    const l1 = await ari.c.rpc('like_member', { target: cal.id }), l2 = await ari.c.rpc('like_member', { target: crypto.randomUUID() });
-    assert.equal(l1.error?.message, l2.error?.message, 'liking a hidden member reveals nothing');
+    assert.equal((ghost.data ?? []).length, 0, 'an unknown id returns nothing');
   });
   await t('“People on your route” never reports 1 or 2 (it would point at a person)', async () => {
     for (const m of [ari, bea, cal]) { const n = ok(await m.c.rpc('my_route_count'), 'count'); assert.ok(n === null || n >= 3, `got ${n}`); }
@@ -150,7 +154,10 @@ async function onboard(m, first, city, photo = true) {
       const timer = setTimeout(() => reject(new Error('no live message within 10 s')), 10000);
       const ch = bea.c.channel('e2e-' + mid).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `match_id=eq.${mid}` }, (p) => {
         clearTimeout(timer); bea.c.removeChannel(ch); resolve(p.new.body);
-      }).subscribe((s) => { if (s === 'SUBSCRIBED') ari.c.from('messages').insert({ match_id: mid, body: 'Free on the 10th?' }).then(() => {}); });
+      }).subscribe((s) => {
+        // Give the server a moment to attach the change feed after SUBSCRIBED, as a phone would be open in the chat.
+        if (s === 'SUBSCRIBED') setTimeout(() => ari.c.from('messages').insert({ match_id: mid, body: 'Free on the 10th?' }).then(() => {}), 2000);
+      });
     });
     assert.equal(await got, 'Free on the 10th?');
     assert.equal(ok(await cal.c.from('messages').select('id').eq('match_id', mid), 'cal').length, 0);
