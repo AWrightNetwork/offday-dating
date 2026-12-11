@@ -1,0 +1,254 @@
+// Two-account member journey against a REAL private test backend: a local Supabase (Postgres, Auth, Storage,
+// Realtime, PostgREST) rebuilt from supabase/migrations + supabase/seed.sql on every run, plus the website's own
+// server for account deletion. Never points at production (the run refuses any non-local URL).
+//
+// Covers what the web app and the native app both call: sign-up gate, profile and photos, review and approval,
+// schedule privacy and inference, matching, messaging (live), plans, suggesting another time, accept / decline /
+// cancel, the 3-open-plans limit, "Did you meet?", blocking with a report, and full account deletion.
+//
+// Run: SUPABASE_URL=… SUPABASE_ANON_KEY=… SUPABASE_SERVICE_ROLE_KEY=… SITE_URL=http://localhost:3000 node tests/e2e/journey.test.mjs
+import { strict as assert } from 'node:assert';
+import { writeFileSync } from 'node:fs';
+import { createClient } from '@supabase/supabase-js';
+
+const URL_ = process.env.SUPABASE_URL, ANON = process.env.SUPABASE_ANON_KEY, SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const SITE = process.env.SITE_URL ?? '';
+if (!URL_ || !ANON || !SERVICE) { console.error('Set SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY'); process.exit(2); }
+for (const u of [URL_, SITE].filter(Boolean)) {
+  const h = new URL(u).hostname;
+  if (!['localhost', '127.0.0.1', '::1'].includes(h)) { console.error(`Refusing to run against ${h}: tests only run on a local test backend.`); process.exit(2); }
+}
+const opts = { auth: { persistSession: false, autoRefreshToken: false } };
+const admin = createClient(URL_, SERVICE, opts);   // test harness only (setup and checking results)
+const results = [];
+let section = '';
+async function t(name, fn) {
+  const started = Date.now();
+  try { await fn(); results.push({ section, name, ok: true, ms: Date.now() - started }); console.log(`  ✓ ${name}`); }
+  catch (e) { results.push({ section, name, ok: false, error: String(e?.message ?? e).slice(0, 400) }); console.log(`  ✗ ${name}\n      ${String(e?.message ?? e).split('\n')[0]}`); }
+}
+const S = (name) => { section = name; console.log(`\n${name}`); };
+const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+const ok = (r, what) => { if (r.error) throw new Error(`${what}: ${r.error.message}`); return r.data; };
+const fails = async (p, re, what) => { const r = await p; assert.ok(r.error, `${what} should be refused`); if (re) assert.match(r.error.message, re, `${what}: ${r.error.message}`); };
+const pw = 'Test-' + Math.random().toString(36).slice(2) + '!9';
+
+async function member(email, allow = true) {
+  const { data, error } = await admin.auth.admin.createUser({ email, password: pw, email_confirm: true });
+  if (error) throw error;
+  if (allow) ok(await admin.from('app_access').insert({ email, note: 'e2e test account' }), 'allowlist');
+  const c = createClient(URL_, ANON, opts);
+  ok(await c.auth.signInWithPassword({ email, password: pw }), 'sign in');
+  return { id: data.user.id, email, c };
+}
+const JPEG = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==', 'base64');
+
+async function onboard(m, first, city, photo = true) {
+  ok(await m.c.from('profiles').insert({ id: m.id, first_name: first, birth_date: '1990-05-05', home_city_id: city, mode: 'date', terms_version: '2026-11-30' }), 'create profile');
+  if (photo) {
+    const path = `${m.id}/${crypto.randomUUID()}.jpg`;
+    ok(await m.c.storage.from('photos').upload(path, JPEG, { contentType: 'image/jpeg' }), 'upload photo');
+    ok(await m.c.from('photos').insert({ user_id: m.id, storage_path: path, position: 0 }), 'photo row');
+  }
+}
+
+(async () => {
+  const city = async (name) => ok(await admin.from('cities').select('id').eq('name', name).limit(1).single(), name).id;
+  const DEN = await city('Denver'), CHI = await city('Chicago'), LA = await city('Los Angeles');
+  const tag = Date.now().toString(36);
+  const ari = await member(`ari.${tag}@e2e.test`), bea = await member(`bea.${tag}@e2e.test`), cal = await member(`cal.${tag}@e2e.test`);
+  const boss = await member(`admin.${tag}@e2e.test`);
+  ok(await admin.from('admins').insert({ user_id: boss.id }), 'admin');
+  const out = await member(`outsider.${tag}@e2e.test`, false);
+
+  S('1. Access and sign-up');
+  await t('Someone not on the access list is signed in but can reach nothing', async () => {
+    assert.equal(ok(await out.c.rpc('has_app_access'), 'access'), false);
+    await fails(out.c.rpc('crossroads'), null, 'crossroads for an outsider');
+    await fails(out.c.from('profiles').insert({ id: out.id, first_name: 'Out', birth_date: '1990-01-01', home_city_id: DEN, mode: 'date', terms_version: '2026-11-30' }), null, 'profile for an outsider');
+  });
+  await t('Under-18 birth dates are refused', async () => {
+    await fails(ari.c.from('profiles').insert({ id: ari.id, first_name: 'Ari', birth_date: day(-365 * 17), home_city_id: DEN, mode: 'date', terms_version: '2026-11-30' }), /adult/i, 'under 18');
+  });
+  await t('Profiles, photos and travel dates are created; a photo can only go in your own folder', async () => {
+    await onboard(ari, 'Ari', LA); await onboard(bea, 'Bea', CHI); await onboard(cal, 'Cal', LA); await onboard(boss, 'Boss', LA);
+    await fails(bea.c.storage.from('photos').upload(`${ari.id}/intruder.jpg`, JPEG, { contentType: 'image/jpeg' }), null, 'upload into someone else’s folder');
+    for (const [m, rows] of [[ari, [[10, DEN, 'off'], [11, DEN, 'show'], [30, LA, 'off']]], [bea, [[10, DEN, 'off'], [20, CHI, 'show'], [21, CHI, 'off']]], [cal, [[12, DEN, 'off']]]])
+      ok(await m.c.from('stops').insert(rows.map(([d, c, ty]) => ({ user_id: m.id, stop_date: day(d), city_id: c, day_type: ty }))), 'stops');
+  });
+  await t('A profile goes to review, and nobody can browse before approval', async () => {
+    for (const m of [ari, bea, cal, boss]) ok(await m.c.rpc('submit_for_review'), 'submit');
+    const st = ok(await ari.c.from('profiles').select('status').eq('id', ari.id).single(), 'status').status;
+    assert.equal(st, 'in_review');
+    const before = await ari.c.rpc('crossroads');
+    assert.ok(before.error || (before.data ?? []).every((r) => (r.people ?? []).length === 0), 'no people before approval');
+  });
+  await t('Only an admin can approve, with a reason', async () => {
+    await fails(ari.c.rpc('admin_approve', { target: bea.id, note: 'looks good' }), /admins only/, 'member approving');
+    for (const m of [ari, bea, cal]) ok(await boss.c.rpc('admin_approve', { target: m.id, note: 'e2e approval' }), 'approve');
+    assert.equal(ok(await ari.c.from('profiles').select('status').eq('id', ari.id).single(), 's').status, 'approved');
+  });
+
+  S('2. Schedule privacy and inference');
+  await t('No one can read another member’s travel dates or birth date directly', async () => {
+    assert.equal(ok(await ari.c.from('stops').select('stop_date').eq('user_id', bea.id), 'stops').length, 0);
+    const p = ok(await ari.c.from('profiles').select('birth_date, tour_name, company').eq('id', bea.id), 'profiles');
+    assert.ok(p.length === 0 || (p[0].birth_date == null && p[0].tour_name == null && p[0].company == null), 'no private fields');
+  });
+  await t('Crossroads shows only the day both are in the same city, nothing else of their route', async () => {
+    const runs = ok(await ari.c.rpc('crossroads'), 'crossroads');
+    const withBea = runs.filter((r) => (r.people ?? []).some((p) => p.id === bea.id));
+    assert.deepEqual(withBea.map((r) => r.stop_date), [day(10)], 'Bea appears on the shared day only');
+    assert.ok(!JSON.stringify(runs).includes(day(20)) && !JSON.stringify(runs).includes(day(21)), 'Bea’s Chicago dates never appear');
+    assert.ok(!runs.some((r) => (r.people ?? []).some((p) => p.id === cal.id)), 'Cal (Denver a day later) is not shown');
+  });
+  await t('A profile card lists shared days only; someone with no overlap can’t be looked up, and the refusal is the same as for an unknown id', async () => {
+    const card = ok(await ari.c.rpc('get_profile_card', { target: bea.id }), 'card')[0];
+    assert.deepEqual((card.shared ?? []).map((x) => x.date), [day(10)]);
+    const calCard = await ari.c.rpc('get_profile_card', { target: cal.id });
+    const ghost = await ari.c.rpc('get_profile_card', { target: crypto.randomUUID() });
+    assert.equal(JSON.stringify(calCard.data ?? []), JSON.stringify(ghost.data ?? []), 'no difference between hidden and non-existent');
+    assert.equal(calCard.error?.message ?? null, ghost.error?.message ?? null);
+    const l1 = await ari.c.rpc('like_member', { target: cal.id }), l2 = await ari.c.rpc('like_member', { target: crypto.randomUUID() });
+    assert.equal(l1.error?.message, l2.error?.message, 'liking a hidden member reveals nothing');
+  });
+  await t('“People on your route” never reports 1 or 2 (it would point at a person)', async () => {
+    for (const m of [ari, bea, cal]) { const n = ok(await m.c.rpc('my_route_count'), 'count'); assert.ok(n === null || n >= 3, `got ${n}`); }
+  });
+  await t('Hide from my own tour works both ways', async () => {
+    ok(await ari.c.from('profiles').update({ tour_name: 'Spring Run', hide_from_own_tour: true }).eq('id', ari.id), 'a');
+    ok(await bea.c.from('profiles').update({ tour_name: ' spring run ' }).eq('id', bea.id), 'b');
+    const a = ok(await ari.c.rpc('crossroads'), 'x'), b = ok(await bea.c.rpc('crossroads'), 'y');
+    assert.ok(!JSON.stringify(a).includes(bea.id) && !JSON.stringify(b).includes(ari.id));
+    ok(await ari.c.from('profiles').update({ tour_name: null, hide_from_own_tour: true }).eq('id', ari.id), 'reset');
+    ok(await bea.c.from('profiles').update({ tour_name: null }).eq('id', bea.id), 'reset');
+  });
+  await t('“Reveal my city on the day” hides a member until the day before', async () => {
+    ok(await bea.c.from('profiles').update({ reveal_city_on_day: true }).eq('id', bea.id), 'on');
+    assert.ok(!JSON.stringify(ok(await ari.c.rpc('crossroads'), 'x')).includes(bea.id), 'hidden 10 days out');
+    ok(await bea.c.from('profiles').update({ reveal_city_on_day: false }).eq('id', bea.id), 'off');
+  });
+  await t('A private day note is readable only by its owner', async () => {
+    ok(await ari.c.from('stops').update({ note: 'Hotel: Brown Palace' }).eq('stop_date', day(10)), 'note');
+    assert.equal(ok(await bea.c.from('stops').select('note').eq('user_id', ari.id), 'read').length, 0);
+  });
+
+  S('3. Matching and messages');
+  let mid;
+  await t('A like is private until it is mutual; double taps save once; the match is visible to both and no one else', async () => {
+    assert.equal(ok(await ari.c.rpc('like_member', { target: bea.id }), 'like'), null);
+    assert.equal(ok(await ari.c.rpc('like_member', { target: bea.id }), 'like again'), null);
+    assert.equal(ok(await admin.from('likes').select('liker_id').eq('liker_id', ari.id).eq('likee_id', bea.id), 'likes').length, 1, 'saved once');
+    assert.equal(ok(await bea.c.from('likes').select('liker_id').eq('liker_id', ari.id), 'peek').length, 0, 'Bea can’t see who liked her');
+    mid = ok(await bea.c.rpc('like_member', { target: ari.id }), 'match');
+    assert.ok(mid);
+    for (const m of [ari, bea]) assert.ok(ok(await m.c.rpc('my_matches'), 'mm').some((x) => x.match_id === mid));
+    assert.ok(!ok(await cal.c.rpc('my_matches'), 'cal').some((x) => x.match_id === mid));
+  });
+  await t('A message arrives live on the other phone; outsiders can’t read it; abuse is refused', async () => {
+    const got = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('no live message within 10 s')), 10000);
+      const ch = bea.c.channel('e2e-' + mid).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `match_id=eq.${mid}` }, (p) => {
+        clearTimeout(timer); bea.c.removeChannel(ch); resolve(p.new.body);
+      }).subscribe((s) => { if (s === 'SUBSCRIBED') ari.c.from('messages').insert({ match_id: mid, body: 'Free on the 10th?' }).then(() => {}); });
+    });
+    assert.equal(await got, 'Free on the 10th?');
+    assert.equal(ok(await cal.c.from('messages').select('id').eq('match_id', mid), 'cal').length, 0);
+    await fails(ari.c.from('messages').insert({ match_id: mid, body: 'kys' }), /content/i, 'abusive message');
+    await fails(cal.c.from('messages').insert({ match_id: mid, body: 'hi' }), null, 'outsider message');
+  });
+
+  S('4. Plans, another time, check-in');
+  let p1, p2;
+  await t('A plan needs a shared city that day; a valid plan reaches both', async () => {
+    await fails(ari.c.rpc('propose_plan', { target_match: mid, on_date: day(11), at_slot: 'evening', at_time: null, what: 'drinks', at_place: 'Bar', plan_note: null }), /shared city/, 'plan on a non-shared day');
+    p1 = ok(await ari.c.rpc('propose_plan', { target_match: mid, on_date: day(10), at_slot: 'afternoon', at_time: '14:00', what: 'coffee', at_place: 'Union Station café', plan_note: null }), 'propose');
+    const seen = ok(await bea.c.from('plans').select('status, proposer_id').eq('id', p1).single(), 'bea sees');
+    assert.deepEqual(seen, { status: 'proposed', proposer_id: ari.id });
+  });
+  await t('Suggest another time: both see “countered” and the new time; only the receiver can do it', async () => {
+    await fails(ari.c.rpc('suggest_plan_time', { target_plan: p1, on_date: day(10), at_slot: 'evening', at_time: '19:30', what: 'drinks', at_place: 'Rooftop', plan_note: null }), /not allowed/, 'proposer countering');
+    p2 = ok(await bea.c.rpc('suggest_plan_time', { target_plan: p1, on_date: day(10), at_slot: 'evening', at_time: '19:30', what: 'drinks', at_place: 'Rooftop bar', plan_note: 'after load-out?' }), 'suggest');
+    for (const m of [ari, bea]) {
+      const rows = ok(await m.c.from('plans').select('id, status, replaces').in('id', [p1, p2]), 'rows');
+      assert.equal(rows.find((r) => r.id === p1).status, 'countered'); assert.equal(rows.find((r) => r.id === p2).replaces, p1);
+    }
+    await fails(ari.c.rpc('respond_plan', { target_plan: p1, new_status: 'accepted' }), /not allowed/, 'accepting a countered plan');
+  });
+  await t('Accept: the receiver accepts, the proposer can’t accept their own, outsiders can’t touch it; both see accepted', async () => {
+    await fails(bea.c.rpc('respond_plan', { target_plan: p2, new_status: 'accepted' }), null, 'accepting your own plan');
+    await fails(cal.c.rpc('respond_plan', { target_plan: p2, new_status: 'accepted' }), null, 'outsider accepting');
+    ok(await ari.c.rpc('respond_plan', { target_plan: p2, new_status: 'accepted' }), 'accept');
+    for (const m of [ari, bea]) assert.equal(ok(await m.c.from('plans').select('status').eq('id', p2).single(), 's').status, 'accepted');
+  });
+  await t('Decline and cancel work; at most 3 open plans per chat', async () => {
+    const open = [];
+    for (let i = 0; i < 3; i++) open.push(ok(await ari.c.rpc('propose_plan', { target_match: mid, on_date: day(10), at_slot: 'morning', at_time: null, what: 'walk', at_place: `Park ${i}`, plan_note: null }), 'open'));
+    await fails(ari.c.rpc('propose_plan', { target_match: mid, on_date: day(10), at_slot: 'morning', at_time: null, what: 'walk', at_place: 'Park 4', plan_note: null }), /too many/, 'fourth open plan');
+    ok(await bea.c.rpc('respond_plan', { target_plan: open[0], new_status: 'declined' }), 'decline');
+    ok(await ari.c.rpc('respond_plan', { target_plan: open[1], new_status: 'cancelled' }), 'cancel');
+    ok(await ari.c.rpc('respond_plan', { target_plan: open[2], new_status: 'cancelled' }), 'cancel');
+    const st = ok(await bea.c.from('plans').select('id, status').in('id', open), 'st').map((r) => r.status).sort();
+    assert.deepEqual(st, ['cancelled', 'cancelled', 'declined']);
+  });
+  await t('“Did you meet?” only after the day; each answer is private to its owner', async () => {
+    await fails(ari.c.rpc('answer_meet_checkin', { target_plan: p2, did_meet: true }), /not yet/, 'answering before the day');
+    ok(await admin.from('plans').update({ plan_date: day(-1) }).eq('id', p2), 'harness: the date passes');
+    ok(await ari.c.rpc('answer_meet_checkin', { target_plan: p2, did_meet: true }), 'ari yes');
+    ok(await bea.c.rpc('answer_meet_checkin', { target_plan: p2, did_meet: false }), 'bea no');
+    const mine = ok(await ari.c.from('meet_checkins').select('user_id, met'), 'mine');
+    assert.ok(mine.length >= 1 && mine.every((r) => r.user_id === ari.id), 'Ari sees only her own answer');
+  });
+
+  S('5. Blocking');
+  await t('Block with a report: the chat ends for both, no more messages, no more Crossroads, the report reaches the team', async () => {
+    ok(await bea.c.rpc('block_member', { target: ari.id, report_reason: 'Made me feel unsafe', report_details: 'e2e test report' }), 'block');
+    assert.ok(!ok(await ari.c.rpc('my_matches'), 'a').some((x) => x.match_id === mid));
+    await fails(ari.c.from('messages').insert({ match_id: mid, body: 'hello?' }), null, 'message after block');
+    assert.ok(!JSON.stringify(ok(await ari.c.rpc('crossroads'), 'x')).includes(bea.id));
+    assert.ok(!JSON.stringify(ok(await bea.c.rpc('crossroads'), 'y')).includes(ari.id));
+    assert.equal(ok(await admin.from('reports').select('id').eq('reported_id', ari.id), 'r').length, 1);
+    await fails(ari.c.rpc('like_member', { target: bea.id }), /not available/, 'liking the person who blocked you');
+  });
+
+  S('6. Account deletion (the website endpoint the app calls)');
+  if (!SITE) { results.push({ section, name: 'Account deletion', ok: false, error: 'SITE_URL not set: the website server was not running' }); }
+  else {
+    await t('The delete endpoint refuses calls with no or a fake sign-in', async () => {
+      assert.equal((await fetch(`${SITE}/api/account/delete`, { method: 'POST' })).status, 401);
+      assert.equal((await fetch(`${SITE}/api/account/delete`, { method: 'POST', headers: { Authorization: 'Bearer not.a.token' } })).status, 401);
+    });
+    await t('Deleting Ari removes her account, profile, dates, likes, messages, plans, check-ins, photos and files; the report stays, unlinked', async () => {
+      const token = (await ari.c.auth.getSession()).data.session.access_token;
+      const files = ok(await admin.storage.from('photos').list(ari.id), 'files');
+      assert.ok(files.length >= 1, 'she had a photo file');
+      const res = await fetch(`${SITE}/api/account/delete`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+      assert.equal(res.status, 200, `endpoint said ${res.status}`);
+      assert.ok((await admin.auth.admin.getUserById(ari.id)).error, 'auth user gone');
+      for (const [table, col] of [['profiles', 'id'], ['stops', 'user_id'], ['photos', 'user_id'], ['likes', 'liker_id'], ['messages', 'sender_id'], ['plans', 'proposer_id'], ['meet_checkins', 'user_id'], ['notifications', 'user_id']])
+        assert.equal(ok(await admin.from(table).select(col).eq(col, ari.id), table).length, 0, `${table} cleared`);
+      assert.equal(ok(await admin.from('matches').select('id').eq('id', mid), 'match').length, 0, 'match gone');
+      assert.equal(ok(await admin.storage.from('photos').list(ari.id), 'files after').length, 0, 'photo files gone');
+      const rep = ok(await admin.from('reports').select('reported_id').eq('details', 'e2e test report'), 'report');
+      assert.equal(rep.length, 1); assert.equal(rep[0].reported_id, null);
+    });
+    await t('After deletion her old sign-in reaches nothing and can’t be renewed', async () => {
+      const r = await ari.c.rpc('crossroads');
+      assert.ok(r.error || (r.data ?? []).length === 0);
+      assert.equal(ok(await ari.c.from('profiles').select('id'), 'p').length, 0);
+      const refresh = await ari.c.auth.refreshSession();
+      assert.ok(refresh.error, 'refresh refused');
+      const again = createClient(URL_, ANON, opts);
+      assert.ok((await again.auth.signInWithPassword({ email: ari.email, password: pw })).error, 'can’t sign in again');
+    });
+    await t('Bea’s side: the chat and Ari are gone, nothing breaks', async () => {
+      assert.ok(!ok(await bea.c.rpc('my_matches'), 'mm').some((x) => x.other_id === ari.id));
+      ok(await bea.c.rpc('crossroads'), 'crossroads still loads');
+    });
+  }
+
+  const passed = results.filter((r) => r.ok).length;
+  console.log(`\n${passed}/${results.length} journey checks passed`);
+  writeFileSync('e2e-results.json', JSON.stringify({ at: new Date().toISOString(), passed, total: results.length, results }, null, 2));
+  process.exit(passed === results.length ? 0 : 1);
+})().catch((e) => { console.error('Journey run crashed:', e); writeFileSync('e2e-results.json', JSON.stringify({ crashed: String(e?.stack ?? e) })); process.exit(1); });

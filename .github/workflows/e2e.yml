@@ -1,0 +1,59 @@
+# Two-account journey against a private test backend: a local Supabase rebuilt from supabase/migrations +
+# supabase/seed.sql, and the website's own server. Nothing here can reach production: the database is created
+# inside this job and thrown away with it, the push-notification call-out to the live site is switched off in the
+# test database before any test runs, and the test script refuses any non-local address.
+name: e2e
+on:
+  push:
+    branches: [native-journey, mobile-app]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: write   # to post the results as a commit comment (Actions results aren't readable from the build agent)
+jobs:
+  journey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: supabase/setup-cli@v1
+        with: { version: latest }
+      - name: Start the private test backend (migrations + seed)
+        run: supabase start
+      - name: Read its local addresses and keys
+        run: |
+          supabase status -o env > .sb.env
+          set -a; . ./.sb.env; set +a
+          echo "SUPABASE_URL=$API_URL" >> $GITHUB_ENV
+          echo "SUPABASE_ANON_KEY=$ANON_KEY" >> $GITHUB_ENV
+          echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY" >> $GITHUB_ENV
+          echo "DB_URL=$DB_URL" >> $GITHUB_ENV
+      - name: Switch off the push call-out to the live site in the test database
+        run: |
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "create or replace function public.on_notification_push() returns trigger language plpgsql as \$\$ begin return new; end \$\$;"
+          psql "$DB_URL" -tAc "select count(*) from public.cities" | xargs echo "cities in test database:"
+      - name: Build and start the website against the test backend
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ env.SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_SITE_URL: http://localhost:3000
+        run: |
+          npx next build > next-build.log 2>&1 || (tail -50 next-build.log; exit 1)
+          nohup npx next start -p 3000 > next.log 2>&1 &
+          for i in $(seq 1 60); do curl -s -o /dev/null http://localhost:3000/login && break; sleep 1; done
+      - name: Two-account journey
+        env:
+          SITE_URL: http://localhost:3000
+        run: node tests/e2e/journey.test.mjs | tee e2e.log
+      - name: Post results on the commit
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          { echo "**e2e journey** ($(date -u +%FT%TZ)) on \`${GITHUB_SHA::7}\`"; echo '```'; tail -80 e2e.log 2>/dev/null || echo "journey did not run"; echo '```'; } > body.md
+          gh api repos/${{ github.repository }}/commits/${{ github.sha }}/comments -F body=@body.md > /dev/null
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: e2e-results, path: "e2e-results.json\ne2e.log\nnext.log" }
