@@ -1,54 +1,98 @@
-// Matches: the same `my_matches` database function as the website. Chat screen is next.
+// Messages: the native twin of app/(app)/matches/page.tsx. Same data (my_matches, ended_matches, match_mutes):
+// new matches as a row of circles, conversations you can swipe (left: Mute / Unmatch / Report; right: mark read;
+// long-press: the full safety menu), and chats ended in the last 30 days, which can still be reported.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, FlatList, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C } from '../lib/motionTokens';
 import { useReducedMotion } from '../lib/motion';
-import { Link, useFocusEffect } from 'expo-router';
 import { supabase } from '../lib/supabase';
 import Skeleton from '../components/Skeleton';
 import TabBar from '../components/TabBar';
 import Avatar from '../components/Avatar';
+import Press from '../components/Press';
+import SwipeRow from '../components/SwipeRow';
+import ActionMenu from '../components/ActionMenu';
 import { usePhotoUrls } from '../lib/photos';
 import { fmtDate } from '../../../lib/format';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-type Match = { match_id: string; first_name: string; last_body: string | null; unread: boolean; next_shared: string | null; photo_path: string | null };
+type M = { match_id: string; other_id: string; first_name: string; photo_path: string | null; last_body: string | null; last_from_me: boolean | null; unread: boolean; next_shared: string | null };
+type Ended = { match_id: string; other_id: string; first_name: string; ended_at: string };
 
 export default function Matches() {
-  const [rows, setRows] = useState<Match[] | null>(null);
   const insets = useSafeAreaInsets();
-  const urls = usePhotoUrls((rows ?? []).map((r) => r.photo_path));
+  const [rows, setRows] = useState<M[] | null>(null);
+  const [ended, setEnded] = useState<Ended[]>([]);
+  const [muted, setMuted] = useState<Set<string>>(new Set());
+  const [menu, setMenu] = useState<{ row: M; start: 'menu' | 'report' | 'confirm-unmatch' } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  useFocusEffect(useCallback(() => {
+  const urls = usePhotoUrls((rows ?? []).map((r) => r.photo_path).filter(Boolean) as string[]);
+  const load = useCallback(() => {
     supabase.rpc('my_matches').then(({ data, error: e }) => {
       if (e) { setError('Could not load your matches. Try again shortly.'); setRows((r) => r ?? []); return; }
-      setError(null); setRows((data ?? []) as Match[]);
+      setError(null); setRows((data ?? []) as M[]);
     });
-  }, []));
+    supabase.rpc('ended_matches').then(({ data }) => setEnded((data ?? []) as Ended[]));
+    supabase.from('match_mutes').select('match_id').then(({ data }) => setMuted(new Set((data ?? []).map((d: { match_id: string }) => d.match_id))));
+  }, []);
+  useFocusEffect(load);
+  const open = (r: { match_id: string; first_name: string }) => router.push({ pathname: '/chat/[id]', params: { id: r.match_id, name: r.first_name } });
+  async function toggleMute(r: M) {
+    if (muted.has(r.match_id)) await supabase.from('match_mutes').delete().eq('match_id', r.match_id);
+    else await supabase.from('match_mutes').insert({ match_id: r.match_id });
+    load();
+  }
+  async function markRead(r: M) {
+    await supabase.rpc('mark_match_read', { target_match: r.match_id });
+    setRows((l) => (l ?? []).map((x) => (x.match_id === r.match_id ? { ...x, unread: false } : x)));
+  }
+  const fresh = (rows ?? []).filter((r) => !r.last_body);
+  const convos = (rows ?? []).filter((r) => r.last_body);
   return (
     <View style={{ flex: 1, backgroundColor: C.page }}>
-    <FlatList
-        contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 120 }}
-        contentInsetAdjustmentBehavior="automatic"
-        data={rows ?? []}
-        keyExtractor={(m) => m.match_id}
-        ListHeaderComponent={<><Text style={s.h1} accessibilityRole="header">Messages</Text>{error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}</>}
-        ListEmptyComponent={rows ? (error ? undefined : <Text style={s.empty}>No matches yet. Like someone you’ll cross paths with.</Text>) : <Skeleton kind="rows" />}
-        renderItem={({ item }) => (
-          <Link href={{ pathname: '/chat/[id]', params: { id: item.match_id, name: item.first_name } }} style={s.row}
-            accessibilityLabel={`${item.first_name}${item.unread ? ', unread' : ''}`}>
-            <View style={s.inner}>
-              <Avatar name={item.first_name} url={item.photo_path ? urls[item.photo_path] : undefined} size={52} />
-              <View style={{ flex: 1 }}>
-              <Text style={[s.name, item.unread && s.unread]}>{item.first_name}</Text>
-              <Text style={s.last} numberOfLines={1}>{item.last_body ?? 'Say hello and plan the off day'}</Text>
-              {item.next_shared && <Text style={s.same}>Same city · {fmtDate(item.next_shared)}</Text>}
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 120 }}>
+        <Text style={s.h1} accessibilityRole="header">Messages</Text>
+        {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
+        {rows === null ? <Skeleton kind="rows" /> : rows.length === 0 && ended.length === 0 ? (
+          <View style={s.empty}><Text style={s.emptyB}>No matches yet</Text><Text style={s.meta}>When you and someone both like each other, they show up here.</Text></View>
+        ) : <>
+          {fresh.length > 0 && <>
+            <Text style={s.label}>NEW MATCHES</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 14, paddingBottom: 16 }}>
+              {fresh.map((r) => (
+                <Press key={r.match_id} onPress={() => open(r)} accessibilityRole="link" accessibilityLabel={`${r.first_name}, new match`} style={s.fresh}>
+                  <View style={s.ring}>{r.photo_path && urls[r.photo_path] ? <Image source={{ uri: urls[r.photo_path] }} style={{ width: '100%', height: '100%' }} /> : <Text style={s.ringT}>{r.first_name.charAt(0)}</Text>}</View>
+                  <Text style={s.freshB} numberOfLines={1}>{r.first_name}</Text>
+                  <Text style={s.freshS}>{r.next_shared ? fmtDate(r.next_shared) : 'Say hi'}</Text>
+                </Press>))}
+            </ScrollView>
+          </>}
+          {convos.length > 0 && <Text style={s.label}>CONVERSATIONS</Text>}
+          {convos.map((r) => (
+            <SwipeRow key={r.match_id} label={`${r.first_name}${r.unread ? ', unread' : ''}${muted.has(r.match_id) ? ', muted' : ''}`} muted={muted.has(r.match_id)}
+              onOpen={() => open(r)} onMute={() => toggleMute(r)} onRead={() => markRead(r)}
+              onUnmatch={() => setMenu({ row: r, start: 'confirm-unmatch' })} onReport={() => setMenu({ row: r, start: 'report' })} onMenu={() => setMenu({ row: r, start: 'menu' })}>
+              <Avatar name={r.first_name} url={r.photo_path ? urls[r.photo_path] : undefined} size={52} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={s.name}>{r.first_name}{muted.has(r.match_id) ? <Text style={s.mutedT}> · muted</Text> : null}</Text>
+                <Text style={[s.last, r.unread && s.lastUnread]} numberOfLines={1}>{`${r.last_from_me ? 'You: ' : ''}${r.last_body}`}</Text>
+                {r.next_shared ? <Text style={s.same}>Same city · {fmtDate(r.next_shared)}</Text> : null}
               </View>
-              {item.unread && <UnreadDot />}
-            </View>
-          </Link>
-        )}
-      />
+              {r.unread && <UnreadDot />}
+            </SwipeRow>))}
+          {convos.length > 0 && <Text style={[s.meta, { textAlign: 'center', marginTop: 6 }]}>Swipe a conversation left for options, right to mark it read.</Text>}
+          {ended.length > 0 && <>
+            <Text style={[s.label, { marginTop: 22 }]}>ENDED</Text>
+            {ended.map((r) => (
+              <Press key={r.match_id} onPress={() => open(r)} accessibilityRole="link" style={[s.endedRow]}>
+                <Avatar name={r.first_name} size={44} />
+                <View style={{ flex: 1 }}><Text style={s.name}>{r.first_name}</Text><Text style={s.meta}>Chat ended {fmtDate(r.ended_at.slice(0, 10))} · You can still report</Text></View>
+              </Press>))}
+          </>}
+        </>}
+      </ScrollView>
+      {menu && <ActionMenu open onClose={() => { setMenu(null); load(); }} name={menu.row.first_name} otherId={menu.row.other_id} matchId={menu.row.match_id} startWith={menu.start} />}
       <TabBar />
     </View>
   );
@@ -61,16 +105,20 @@ function UnreadDot() {
   useEffect(() => { if (!reduced) Animated.timing(v, { toValue: 1, duration: 400, easing: Easing.bezier(0.3, 1.6, 0.5, 1), useNativeDriver: true }).start(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return <Animated.View style={[s.dot, { transform: [{ scale: v }] }]} accessibilityElementsHidden />;
 }
-
 const s = StyleSheet.create({
   h1: { fontSize: 30, fontWeight: '800', letterSpacing: -0.6, color: C.ink, paddingHorizontal: 16, marginBottom: 8 },
-  row: { paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: C.line, minHeight: 64, backgroundColor: '#fff' },
-  inner: { flexDirection: 'row', alignItems: 'center', gap: 12, width: '100%' },
-  name: { fontSize: 17, fontWeight: '600', color: C.ink },
-  unread: { color: C.blueInk },
-  last: { color: C.mute, marginTop: 2 },
+  label: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, color: C.mute, paddingHorizontal: 16, marginBottom: 8 },
+  fresh: { width: 72, alignItems: 'center' },
+  ring: { width: 68, height: 68, borderRadius: 34, borderWidth: 3, borderColor: C.blue, overflow: 'hidden', backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center' },
+  ringT: { color: '#fff', fontWeight: '800', fontSize: 24 },
+  freshB: { fontWeight: '700', fontSize: 13, marginTop: 8, color: C.ink }, freshS: { fontSize: 11, color: C.mute, fontWeight: '600' },
+  name: { fontSize: 17, fontWeight: '700', color: C.ink },
+  mutedT: { fontSize: 12, color: C.mute, fontWeight: '500' },
+  last: { color: C.mute, marginTop: 2 }, lastUnread: { color: C.ink, fontWeight: '700' },
   same: { color: C.blueInk, fontWeight: '700', fontSize: 13, marginTop: 2 },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.blue },
-  empty: { padding: 24, color: C.mute },
+  meta: { color: C.mute, fontSize: 13 },
+  empty: { padding: 24, gap: 6 }, emptyB: { fontSize: 18, fontWeight: '800', color: C.ink },
+  endedRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginHorizontal: 16, marginBottom: 8, borderRadius: 18, backgroundColor: '#fff', opacity: 0.8 },
   error: { color: C.warn, backgroundColor: C.warnBg, padding: 12, margin: 16, borderRadius: 12 },
 });
