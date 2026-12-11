@@ -180,6 +180,18 @@ async function onboard(m, first, city, photo = true) {
     const seen = ok(await bea.c.from('plans').select('status, proposer_id').eq('id', p1).single(), 'bea sees');
     assert.deepEqual(seen, { status: 'proposed', proposer_id: ari.id });
   });
+  await t('Plan errors can’t be used to probe a match’s route: every non-shared day gives the identical answer', async () => {
+    // Day 11: Ari in Denver, Bea nowhere. Day 20: Bea in Chicago, Ari nowhere. Day 30: Ari in LA. Day 99: neither.
+    const answers = [];
+    for (const d of [11, 20, 30, 99]) {
+      const r = await bea.c.rpc('propose_plan', { target_match: mid, on_date: day(d), at_slot: 'evening', at_time: null, what: 'drinks', at_place: 'Bar', plan_note: null });
+      assert.ok(r.error, `day ${d} should be refused`);
+      answers.push(`${r.error.code}|${r.error.message}`);
+    }
+    assert.equal(new Set(answers).size, 1, 'all refusals identical: ' + answers.join(' / '));
+    const rows = ok(await bea.c.from('plans').select('*').eq('match_id', mid), 'plans');
+    assert.ok(!JSON.stringify(rows).includes(day(11)) && !JSON.stringify(rows).includes(day(30)), 'no unshared date stored or shown');
+  });
   await t('Suggest another time: both see “countered” and the new time; only the receiver can do it', async () => {
     await fails(ari.c.rpc('suggest_plan_time', { target_plan: p1, on_date: day(10), at_slot: 'evening', at_time: '19:30', what: 'drinks', at_place: 'Rooftop', plan_note: null }), /not allowed/, 'proposer countering');
     p2 = ok(await bea.c.rpc('suggest_plan_time', { target_plan: p1, on_date: day(10), at_slot: 'evening', at_time: '19:30', what: 'drinks', at_place: 'Rooftop bar', plan_note: 'after load-out?' }), 'suggest');
