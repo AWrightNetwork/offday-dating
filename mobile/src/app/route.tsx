@@ -1,6 +1,6 @@
 // My travel schedule: the native twin of components/RoutingEditor.tsx (Me → My travel schedule on the web). Same
 // `stops` table and rules: one stop per date, grouped into runs of consecutive days in a city, past dates hidden
-// until asked for. Changes save at once, like the web. Paste a schedule (PasteSchedule) is the next port.
+// until asked for. Changes save at once, like the web; Paste a whole schedule at the top, like the web.
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
@@ -12,6 +12,7 @@ import CityPicker from '../components/CityPicker';
 import ActionButton from '../components/ActionButton';
 import Skeleton from '../components/Skeleton';
 import DateField from '../components/DateField';
+import PasteSchedule from '../components/PasteSchedule';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import { cityLabel } from '../../../lib/cityLabel';
@@ -80,6 +81,8 @@ export default function Route() {
         <Text style={s.h1} accessibilityRole="header">My travel schedule</Text>
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
+        {uid ? <PasteSchedule uid={uid} existing={(stops ?? []).map((x) => x.stop_date)} onDone={load} /> : null}
+        <Text style={[s.meta, { marginBottom: 14 }]}>Or add dates one at a time below.</Text>
         {err ? <Text style={s.warn} accessibilityRole="alert">{err}</Text> : null}
         {stops === null ? <Skeleton kind="rows" /> : shown.length === 0 ? <Text style={s.meta}>No upcoming dates yet.</Text> : null}
         {groups.map((g) => (
