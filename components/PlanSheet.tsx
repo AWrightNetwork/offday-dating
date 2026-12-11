@@ -1,14 +1,16 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Sheet from './Sheet';
 import { createClient } from '@/lib/supabase/client';
 import { limitMessage } from '@/lib/errors';
 import { fmtDate, DAY_LABEL, type Shared } from '@/lib/format';
-import { SLOTS, KINDS, type Slot, type Kind } from '@/lib/plans';
+import { SLOTS, KINDS, type Slot, type Kind, type Plan } from '@/lib/plans';
 
 /** Propose an off-day meetup on a date the two members share. */
-export default function PlanSheet({ open, onClose, matchId, name, shared, onSent }: {
-  open: boolean; onClose: () => void; matchId: string; name: string; shared: Shared[]; onSent: () => void;
+/** With `counter`, the sheet answers that plan with another time (suggest_plan_time); it starts from the plan's own
+ *  day, part of day, kind and place so only what changes needs touching. */
+export default function PlanSheet({ open, onClose, matchId, name, shared, onSent, counter }: {
+  open: boolean; onClose: () => void; matchId: string; name: string; shared: Shared[]; onSent: () => void; counter?: Plan | null;
 }) {
   const first = shared.find((s) => s.my_day === 'off' && s.their_day === 'off') ?? shared[0];
   const [date, setDate] = useState(first?.date ?? '');
@@ -17,17 +19,23 @@ export default function PlanSheet({ open, onClose, matchId, name, shared, onSent
   const [kind, setKind] = useState<Kind>('coffee');
   const [place, setPlace] = useState('');
   const [note, setNote] = useState('');
+  useEffect(() => {
+    if (!open || !counter) return;
+    setDate(counter.plan_date); setSlot(counter.slot); setTime(''); setKind(counter.kind); setPlace(counter.place); setNote('');
+  }, [open, counter]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
   async function send(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr('');
-    const { error } = await createClient().rpc('propose_plan', {
-      target_match: matchId, on_date: date, at_slot: slot, at_time: time || null, what: kind, at_place: place.trim(), plan_note: note.trim() || null,
-    });
+    const args = { on_date: date, at_slot: slot, at_time: time || null, what: kind, at_place: place.trim(), plan_note: note.trim() || null };
+    const { error } = counter
+      ? await createClient().rpc('suggest_plan_time', { target_plan: counter.id, ...args })
+      : await createClient().rpc('propose_plan', { target_match: matchId, ...args });
     setBusy(false);
     if (error) {
-      return setErr(error.message.includes('no shared city') ? `You're no longer in the same city as ${name} that day.`
+      return setErr(error.message.includes('not allowed') ? 'That plan was already answered. Close this and check the chat.'
+        : error.message.includes('no shared city') ? `You're no longer in the same city as ${name} that day.`
         : error.message.includes('too many') ? 'You already have 3 open plans in this chat. Wait for an answer first.'
         : (limitMessage(error) ?? 'Could not send the plan. Try again.'));
     }
@@ -35,9 +43,9 @@ export default function PlanSheet({ open, onClose, matchId, name, shared, onSent
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title="Plan our off day">
-      <h2 style={{ marginTop: 0 }}>Plan our off day</h2>
-      <p className="meta" style={{ marginTop: -6 }}>Suggest a time and a public place. {name} can accept or suggest another time.</p>
+    <Sheet open={open} onClose={onClose} title={counter ? 'Suggest another time' : 'Plan our off day'}>
+      <h2 style={{ marginTop: 0 }}>{counter ? 'Suggest another time' : 'Plan our off day'}</h2>
+      <p className="meta" style={{ marginTop: -6 }}>{counter ? `Change what doesn't work for you. ${name} can accept or suggest another time.` : `Suggest a time and a public place. ${name} can accept or suggest another time.`}</p>
       <form onSubmit={send}>
         <span className="field"><span>Which day</span></span>
         <div className="pickrow" role="group" aria-label="Which day">
@@ -66,7 +74,7 @@ export default function PlanSheet({ open, onClose, matchId, name, shared, onSent
           <input id="pnote" maxLength={300} placeholder="I'm free after 2" value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
         {err && <div className="note warn" role="alert">{err}</div>}
-        <button className="btn" disabled={busy || !date || place.trim().length < 2}>{busy ? 'Sending…' : `Send plan to ${name}`}</button>
+        <button className="btn" disabled={busy || !date || place.trim().length < 2}>{busy ? 'Sending…' : counter ? `Send new time to ${name}` : `Send plan to ${name}`}</button>
       </form>
     </Sheet>
   );
