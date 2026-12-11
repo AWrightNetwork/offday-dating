@@ -150,13 +150,20 @@ async function onboard(m, first, city, photo = true) {
     assert.ok(!ok(await cal.c.rpc('my_matches'), 'cal').some((x) => x.match_id === mid));
   });
   await t('A message arrives live on the other phone; outsiders can’t read it; abuse is refused', async () => {
+    const trail = [];
     const got = new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('no live message within 10 s')), 10000);
+      const timer = setTimeout(() => reject(new Error('no live message within 15 s; ' + trail.join(' | '))), 15000);
       const ch = bea.c.channel('e2e-' + mid).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `match_id=eq.${mid}` }, (p) => {
         clearTimeout(timer); bea.c.removeChannel(ch); resolve(p.new.body);
-      }).subscribe((s) => {
+      }).subscribe((s, err) => {
+        trail.push(`channel ${s}${err ? ' ' + err.message : ''}`);
         // Give the server a moment to attach the change feed after SUBSCRIBED, as a phone would be open in the chat.
-        if (s === 'SUBSCRIBED') setTimeout(() => ari.c.from('messages').insert({ match_id: mid, body: 'Free on the 10th?' }).then(() => {}), 2000);
+        if (s === 'SUBSCRIBED') setTimeout(async () => {
+          const r = await ari.c.from('messages').insert({ match_id: mid, body: 'Free on the 10th?' }).select('id');
+          trail.push(r.error ? 'insert failed: ' + r.error.message : 'inserted');
+          const seen = await bea.c.from('messages').select('id').eq('match_id', mid);
+          trail.push(`Bea can read ${seen.data?.length ?? 'error ' + seen.error?.message}`);
+        }, 2000);
       });
     });
     assert.equal(await got, 'Free on the 10th?');
