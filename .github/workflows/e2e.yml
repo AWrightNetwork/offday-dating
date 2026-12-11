@@ -20,7 +20,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - uses: supabase/setup-cli@v1
-        with: { version: latest }
+        with: { version: 2.122.1 }  # pinned: reproducible, and no lookup that can be rate-limited
       - name: Start the private test backend (migrations + seed)
         run: supabase start
       - name: Read its local addresses and keys
