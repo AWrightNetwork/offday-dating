@@ -1,0 +1,40 @@
+// Me → Edit profile: photos and the profile form, as on the web's Me page. Birth date can't change after sign-up.
+import { useCallback, useEffect, useState } from 'react';
+import { Text } from 'react-native';
+import SubScreen, { sub } from '../../components/SubScreen';
+import PhotoManager from '../../components/PhotoManager';
+import ProfileForm, { type ProfileValues } from '../../components/ProfileForm';
+import Skeleton from '../../components/Skeleton';
+import { supabase } from '../../lib/supabase';
+import { useSession } from '../../lib/session';
+import { limitMessage } from '../../../../lib/errors';
+
+export default function EditProfile() {
+  const { session } = useSession();
+  const uid = session?.user.id;
+  const [p, setP] = useState<(ProfileValues & { verification: string }) | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const load = useCallback(() => {
+    if (!uid) return;
+    supabase.from('profiles').select('first_name, role_category_id, role_title, home_city_id, bio, mode, verification').eq('id', uid).single()
+      .then(({ data }) => data && setP({ ...(data as ProfileValues & { verification: string }), role_title: data.role_title ?? '', bio: data.bio ?? '' }));
+  }, [uid]);
+  useEffect(() => { load(); }, [load]);
+  async function save(v: ProfileValues) {
+    const rest: Partial<ProfileValues> = { ...v }; delete rest.birth_date;
+    const { error } = await supabase.from('profiles').update({ ...rest, first_name: v.first_name.trim() }).eq('id', uid!);
+    setMsg(error ? { ok: false, t: limitMessage(error) ?? 'Could not save.' } : { ok: true, t: 'Profile saved.' });
+    return !error;
+  }
+  return (
+    <SubScreen title="Edit profile">
+      {!p || !uid ? <Skeleton kind="rows" /> : <>
+        <Text style={p.verification === 'verified' ? sub.good : sub.note}>{p.verification === 'verified' ? 'Work checked by the Off Day team' : 'Not yet verified. The Off Day team verifies members by hand; you’ll get a badge once confirmed.'}</Text>
+        <Text style={sub.h2}>Photos</Text>
+        <PhotoManager uid={uid} />
+        <Text style={sub.h2}>Profile</Text>
+        {msg && <Text style={msg.ok ? sub.good : sub.warn} accessibilityLiveRegion="polite">{msg.t}</Text>}
+        <ProfileForm isNew={false} initial={p} onSave={save} />
+      </>}
+    </SubScreen>);
+}

@@ -2,16 +2,16 @@
 // `stops` table and rules: one stop per date, grouped into runs of consecutive days in a city, past dates hidden
 // until asked for. Changes save at once, like the web. Paste a schedule (PasteSchedule) is the next port.
 import { useCallback, useEffect, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import DateTimePicker from '@react-native-community/datetimepicker';
 import Svg, { Path } from 'react-native-svg';
 import Press from '../components/Press';
 import Sheet from '../components/Sheet';
 import CityPicker from '../components/CityPicker';
 import ActionButton from '../components/ActionButton';
 import Skeleton from '../components/Skeleton';
+import DateField from '../components/DateField';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import { cityLabel } from '../../../lib/cityLabel';
@@ -21,7 +21,6 @@ import { C } from '../lib/motionTokens';
 type DayType = 'show' | 'off' | 'travel';
 type Stop = { id: string; stop_date: string; city_id: number; day_type: DayType; city?: { name: string; region: string | null; country: string } | null };
 const TYPES = Object.entries(DAY_LABEL) as [DayType, string][];
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const nextDay = (s: string) => { const [y, m, dd] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd + 1)).toISOString().slice(0, 10); };
 
 function Seg({ value, onChange, label }: { value: DayType; onChange: (t: DayType) => void; label: string }) {
@@ -30,20 +29,6 @@ function Seg({ value, onChange, label }: { value: DayType; onChange: (t: DayType
       {TYPES.map(([k, v]) => (
         <Press key={k} onPress={() => onChange(k)} accessibilityRole="radio" accessibilityState={{ checked: value === k }} style={[s.segB, value === k && s.segOn]}>
           <Text style={[s.segT, value === k && s.segOnT]}>{v}</Text></Press>))}
-    </View>);
-}
-
-export function DateField({ value, onChange, min }: { value: string; onChange: (d: string) => void; min: string }) {
-  const [open, setOpen] = useState(false);
-  if (Platform.OS === 'web') return <TextInput style={s.input} value={value} onChangeText={onChange} placeholder="YYYY-MM-DD" accessibilityLabel="Date" />;
-  const [y, m, d] = (value || min).split('-').map(Number);
-  return (
-    <View>
-      <Press onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityLabel={value ? `Date, ${fmtDate(value)}` : 'Choose a date'} style={[s.input, { justifyContent: 'center' }]}>
-        <Text style={{ fontSize: 16, color: value ? C.ink : '#9a9db0' }}>{value ? fmtDate(value) : 'Choose a date'}</Text></Press>
-      {open && <DateTimePicker value={new Date(y, m - 1, d)} mode="date" display={Platform.OS === 'ios' ? 'inline' : 'default'}
-        minimumDate={new Date(Number(min.slice(0, 4)), Number(min.slice(5, 7)) - 1, Number(min.slice(8)))}
-        onChange={(e, date) => { if (Platform.OS !== 'ios') setOpen(false); if (e.type === 'set' && date) { onChange(iso(date)); if (Platform.OS === 'ios') setOpen(false); } }} />}
     </View>);
 }
 

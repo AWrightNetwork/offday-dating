@@ -111,3 +111,26 @@ console.log('nativeParity (screens): all checks passed');
   for (const words of ['WHERE YOU CROSS PATHS', 'YOU CROSS PATHS', 'Not on your route yet', 'My perfect off day', 'Work checked']) assert.ok(pv.includes(words), `profile says "${words}"`);
 }
 console.log('nativeParity (profiles and safety): all checks passed');
+
+// Day page, travel schedule, Me screens and planning: same wording and database calls as the web.
+{
+  const web = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
+  const pairs: [string, string, string[]][] = [
+    ['app/(app)/day/[date]/page.tsx', 'app/day/[date].tsx', ['Who', 'No plans for this day yet. Plans you make in a chat show up here.', 'Only you can see this note.', 'Call 911', "from('stops').update({ note"]],
+    ['components/RoutingEditor.tsx', 'app/route.tsx', ['You already have a stop on that date. Change it below.', 'Your travel schedule is private. Others only ever see the days you share a city with them.', 'See who crosses your route']],
+    ['components/DiscretionForm.tsx', 'app/me/privacy.tsx', ['Hide me from my own tour, production or team', 'Hide me from my company', 'Reveal my city on the day', "Snooze while I'm home", 'Save privacy settings']],
+    ['components/BlockedList.tsx', 'app/me/blocked.tsx', ["rpc('my_blocks')", "rpc('unblock_member'", 'will be able to see you again in Discover and Crossroads']],
+    ['components/AccountActions.tsx', 'app/me/account.tsx', ['Type DELETE to confirm', 'Delete my account', 'Could not delete your account. Contact support.', '/api/account/delete']],
+    ['components/PlanSheet.tsx', 'components/PlanSheet.tsx', ["rpc('propose_plan'", 'You already have 3 open plans in this chat. Wait for an answer first.', 'Pick a busy public place for a first meetup.']],
+    ['components/PlanCard.tsx', 'components/PlanCard.tsx', ["rpc('respond_plan'", "rpc('answer_meet_checkin'", 'Only you see your answer. It helps us see if Off Day works.', 'Cancel plan']],
+  ];
+  for (const [w, n, words] of pairs) {
+    const a = web(w), b = src(n);
+    for (const x of words) {
+      const norm = (t: string) => t.replace(/&apos;|’/g, "'");
+      assert.ok(norm(a).includes(norm(x)), `web ${w} has "${x}"`);
+      assert.ok(norm(b).includes(norm(x)), `native ${n} has "${x}" like the web`);
+    }
+  }
+}
+console.log('nativeParity (day, route, me, plans): all checks passed');
