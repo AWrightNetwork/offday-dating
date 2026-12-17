@@ -40,7 +40,8 @@ export default function ActionButton({ onAction, label, done, disabled, variant 
 
   const busy = isBusy(phase);
   const ghost = variant === 'ghost', danger = variant === 'danger';
-  const fg = ghost ? C.blueInk : danger ? C.warn : '#fff';
+  // Disabled reads as "not yet", not "loading": neutral grey instead of a faded brand colour (design review 17 Dec).
+  const fg = disabled ? '#8a8c99' : ghost ? C.blueInk : danger ? C.warn : '#fff';
   return (
     <Press onPress={press} disabled={disabled} busy={busy} shake={shake} accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label} style={[s.btn, ghost && s.ghost, danger && s.danger, disabled && s.off, style]}>
@@ -55,7 +56,7 @@ const s = StyleSheet.create({
   btn: { height: 54, borderRadius: 14, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   ghost: { backgroundColor: C.tint },
   danger: { backgroundColor: C.warnBg },
-  off: { opacity: 0.5 },
+  off: { backgroundColor: '#e9eaf0' },
   row: { flexDirection: 'row', alignItems: 'center' },
   text: { fontSize: 17, fontWeight: '600' },
 });

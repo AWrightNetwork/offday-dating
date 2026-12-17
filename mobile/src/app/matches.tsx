@@ -9,7 +9,7 @@ import { C } from '../lib/motionTokens';
 import { useReducedMotion } from '../lib/motion';
 import { supabase } from '../lib/supabase';
 import Skeleton from '../components/Skeleton';
-import TabBar from '../components/TabBar';
+import TabBar, { tabSpace } from '../components/TabBar';
 import Avatar from '../components/Avatar';
 import Press from '../components/Press';
 import SwipeRow from '../components/SwipeRow';
@@ -51,7 +51,7 @@ export default function Matches() {
   const convos = (rows ?? []).filter((r) => r.last_body);
   return (
     <View style={{ flex: 1, backgroundColor: C.page }}>
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 120 }}>
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: tabSpace(insets.bottom) }}>
         <Text style={s.h1} accessibilityRole="header">Messages</Text>
         {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
         {rows === null ? <Skeleton kind="rows" /> : rows.length === 0 && ended.length === 0 ? (

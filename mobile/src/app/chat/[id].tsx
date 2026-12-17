@@ -18,7 +18,7 @@ import { sendToFriend } from '../../lib/share';
 import { usePhotoUrls } from '../../lib/photos';
 import { hurtful, scamSignal, SCAM_COPY } from '../../../../lib/safetyText';
 import { starters } from '../../../../lib/starters';
-import { cardOverlap } from '../../../../lib/overlap';
+import { chatLead } from '../../../../lib/overlap';
 import { fmtDate, type Card, type Shared } from '../../../../lib/format';
 import { type Plan, shareText } from '../../../../lib/plans';
 import type { RealtimeChannel } from '@supabase/supabase-js';
@@ -222,7 +222,7 @@ export default function Chat() {
         <ActionMenu open={menuOpen} onClose={() => setMenuOpen(false)} name={ended.first_name} otherId={ended.other_id} startWith="report" />
       </View>);
   }
-  const sub = cardOverlap(shared)?.lead ?? (other.next_shared ? `Same city · ${fmtDate(other.next_shared)}` : 'Matched');
+  const sub = chatLead(shared) ?? (other.next_shared ? `Same city · ${fmtDate(other.next_shared)}` : 'Matched');
   return (
     <KeyboardAvoidingView style={s.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={[s.top, { paddingTop: insets.top + 6 }]}>
@@ -295,8 +295,8 @@ export default function Chat() {
         <View style={s.composer}>
           <TextInput style={s.input} value={text} onChangeText={(t) => { setText(t); setNudge(false); if (t) signalTyping(); }} placeholder={`Message ${who}`}
             multiline maxLength={2000} accessibilityLabel={`Message ${who}`} />
-          <Press accessibilityRole="button" style={[s.send, !text.trim() && { opacity: 0.4 }]} disabled={!text.trim()} onPress={() => send()} accessibilityLabel="Send">
-            <Text style={s.sendText}>Send</Text>
+          <Press accessibilityRole="button" style={[s.send, !text.trim() && { backgroundColor: '#e9eaf0' }]} disabled={!text.trim()} onPress={() => send()} accessibilityLabel="Send">
+            <Text style={[s.sendText, !text.trim() && { color: '#8a8c99' }]}>Send</Text>
           </Press>
         </View>
       </View>

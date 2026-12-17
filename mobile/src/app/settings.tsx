@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import Press from '../components/Press';
-import TabBar from '../components/TabBar';
+import TabBar, { tabSpace } from '../components/TabBar';
 import { SITE_URL } from '../lib/supabase';
 import { CONTACT_EMAIL } from '../../../lib/legal';
 import { router } from 'expo-router';
@@ -11,13 +11,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { buzz, hapticsOn, play, setHaptics, setSound, soundOn } from '../lib/feedback';
 import { phoneReducesMotion, setAppReducedMotion, useReducedMotion } from '../lib/motion';
 import { C } from '../lib/motionTokens';
+import { SWITCH_WEB } from '../lib/switchStyle';
 
 function Row({ title, note, value, onChange, disabled }: { title: string; note: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <View style={s.row}>
       <View style={{ flex: 1, gap: 2 }}><Text style={s.title}>{title}</Text><Text style={s.note}>{note}</Text></View>
       <Switch value={value} onValueChange={onChange} disabled={disabled} accessibilityLabel={title}
-        trackColor={{ true: C.blue, false: C.line }} thumbColor="#fff" />
+        trackColor={{ true: C.blue, false: C.line }} thumbColor="#fff" {...SWITCH_WEB} />
     </View>
   );
 }
@@ -38,7 +39,7 @@ export default function Settings() {
   useEffect(() => { setS(soundOn()); setH(hapticsOn()); }, []);
   return (
     <View style={{ flex: 1, backgroundColor: C.page }}>
-    <ScrollView contentContainerStyle={[s.wrap, { paddingTop: insets.top + 8, paddingBottom: 120 }]}>
+    <ScrollView contentContainerStyle={[s.wrap, { paddingTop: insets.top + 8, paddingBottom: tabSpace(insets.bottom) }]}>
       <Text style={s.h1} accessibilityRole="header">Me</Text>
       <Text style={[s.h, { marginTop: 12 }]}>You</Text>
       <Nav to="/me/profile" title="Edit profile" note="Photos, name, work, home base and My perfect off day." />

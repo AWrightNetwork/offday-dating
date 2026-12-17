@@ -31,6 +31,7 @@ export default function SignIn() {
 
   return (
     <KeyboardAvoidingView style={s.wrap} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Text style={s.brand} accessibilityRole="header">Off Day</Text>
       <Text style={s.h1}>Your next city could change everything.</Text>
       {!sent ? (
         <View style={s.form}>
@@ -55,8 +56,9 @@ export default function SignIn() {
 }
 
 const s = StyleSheet.create({
-  wrap: { flex: 1, padding: 24, justifyContent: 'center', gap: 16 },
-  h1: { fontSize: 28, fontWeight: '700' },
+  wrap: { flex: 1, padding: 24, justifyContent: 'center', gap: 16, backgroundColor: C.page },
+  brand: { fontSize: 22, fontWeight: '800', color: C.blue, letterSpacing: -0.3 },
+  h1: { fontSize: 30, fontWeight: '800', color: C.ink, letterSpacing: -0.6 },
   form: { gap: 10 },
   label: { fontSize: 15, fontWeight: '600' },
   input: { borderWidth: 1, borderColor: '#e6e8f0', borderRadius: 10, padding: 14, fontSize: 17 },

@@ -116,7 +116,7 @@ console.log('nativeParity (profiles and safety): all checks passed');
 {
   const web = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
   const pairs: [string, string, string[]][] = [
-    ['app/(app)/day/[date]/page.tsx', 'app/day/[date].tsx', ['Who', 'No plans for this day yet. Plans you make in a chat show up here.', 'Only you can see this note.', 'Call 911', "from('stops').update({ note"]],
+    ['app/(app)/day/[date]/page.tsx', 'app/day/[date].tsx', ['Who', 'No plans for this day yet. Plans you make in a chat show up here.', 'Only you can see this note.', 'Call {sos}', 'emergencyNumber(stop?.city?.country)', "from('stops').update({ note"]],
     ['components/RoutingEditor.tsx', 'components/RouteEditor.tsx', ['You already have a stop on that date. Change it below.', 'Your travel schedule is private. Others only ever see the days you share a city with them.', 'See who crosses your route']],
     ['components/DiscretionForm.tsx', 'app/me/privacy.tsx', ['Hide me from my own tour, production or team', 'Hide me from my company', 'Reveal my city on the day', "Snooze while I'm home", 'Save privacy settings']],
     ['components/BlockedList.tsx', 'app/me/blocked.tsx', ["rpc('my_blocks')", "rpc('unblock_member'", 'will be able to see you again in Discover and Crossroads']],
@@ -124,7 +124,7 @@ console.log('nativeParity (profiles and safety): all checks passed');
     ['components/SwipeRow.tsx', 'components/SwipeRow.tsx', ['const OPEN = -228', 'READ = 96', 'Mark read', 'Unmatch', 'Report']],
     ['components/PasteSchedule.tsx', 'components/PasteSchedule.tsx', ["rpc('guess_cities'", "onConflict: 'user_id,stop_date'", 'Paste a whole schedule', 'Nothing is saved until you tap Add.', 'replaces your current stop']],
     ['app/onboarding/page.tsx', 'app/onboarding.tsx', ['Welcome to Off Day', 'Dating for people who travel for work. Setup takes about 3 minutes.', "Only your age is shown. You can", 'Who shouldn', 'Add the name above for this to work.', 'Add a photo to continue', 'No dates yet? Skip this and add them later from Crossroads.', "rpc('submit_for_review')", "rpc('my_route_count')", 'adults_only', "mode: 'date'"]],
-    ['app/pending/page.tsx', 'app/pending.tsx', ['Finish your profile', 'Send for review', 'Thanks for applying', "We can't offer membership right now.", 'Apply again', 'Founding beta']],
+    ['app/pending/page.tsx', 'app/pending.tsx', ['Finish your profile', 'Send for review', 'Thanks for applying', "We can't offer membership right now.", 'Apply again', 'Founding beta', 'Profile sent', 'Travel dates added', 'Review by the Off Day team']],
     ['app/account-review/page.tsx', 'app/account-review.tsx', ['Your account has been removed', 'This decision is final.', 'Your account is temporarily restricted']],
     ['components/AccountActions.tsx', 'app/me/account.tsx', ['Type DELETE to confirm', 'Delete my account', 'Could not delete your account. Contact support.', '/api/account/delete']],
     ['components/PlanSheet.tsx', 'components/PlanSheet.tsx', ["rpc('suggest_plan_time'", 'Suggest another time', 'That plan was already answered. Close this and check the chat.', "rpc('propose_plan'", 'You already have 3 open plans in this chat. Wait for an answer first.', 'Pick a busy public place for a first meetup.']],

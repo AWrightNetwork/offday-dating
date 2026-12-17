@@ -43,6 +43,13 @@ export function cardOverlap(shared: SharedDay[], today = localToday()): { lead: 
   return { lead: `${both ? 'Both off · ' : ''}${s.city} · ${fmtDate(s.date)} · ${inDays(daysUntil(s.date, today))}`, more: shared.length - 1 };
 }
 
+/** The chat header's one line: the next shared day without the countdown, so it fits a phone ("Both off · Denver · Sat, Dec 19"). */
+export function chatLead(shared: SharedDay[]): string | null {
+  const s = shared[0];
+  if (!s) return null;
+  return `${s.my_day === 'off' && s.their_day === 'off' ? 'Both off · ' : ''}${s.city} · ${fmtDate(s.date)}`;
+}
+
 /** Role line without repeats: "Camera Operator · Camera" becomes "Camera Operator". */
 export function roleLine(title: string | null | undefined, category: string | null | undefined): string {
   const t = (title ?? '').trim(); const c = (category ?? '').trim();

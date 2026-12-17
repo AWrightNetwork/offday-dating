@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { emergencyNumber } from '@/lib/emergency';
 import Skeleton from '@/components/Skeleton';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -24,6 +25,7 @@ const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'S
 export default function Day() {
   const { date } = useParams<{ date: string }>();
   const [stop, setStop] = useState<MyStop | null | undefined>(undefined);
+  const sos = emergencyNumber(stop?.city?.country);
   const [people, setPeople] = useState<RunStop['people']>([]);
   const [plans, setPlans] = useState<(Plan & { name: string })[]>([]);
   const [liked, setLiked] = useState<Set<string>>(new Set());
@@ -122,7 +124,7 @@ export default function Day() {
       <h2>Safety</h2>
       <div className="day-safety">
         <button type="button" className="btn ghost" onClick={() => (accepted ? sendToFriend(shareText(accepted, accepted.name)) : setShareOpen(true))}>Share My Date</button>
-        <a className="btn danger" href="tel:911">Call 911</a>
+        <a className="btn danger" href={`tel:${sos}`}>Call {sos}</a>
       </div>
       <p className="meta">Share My Date sends where you&apos;ll be to a friend from your own phone. Nothing goes to Off Day or the person you&apos;re meeting.</p>
 

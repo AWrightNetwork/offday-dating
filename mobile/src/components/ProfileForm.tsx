@@ -11,6 +11,7 @@ import DateField from './DateField';
 import { supabase, SITE_URL } from '../lib/supabase';
 import { NO_BACKGROUND_CHECKS } from '../../../lib/legal';
 import { C } from '../lib/motionTokens';
+import { SWITCH_WEB } from '../lib/switchStyle';
 
 export type ProfileValues = { first_name: string; birth_date?: string; role_category_id: number | null; role_title: string; home_city_id: number | null; bio: string; mode: string };
 type Role = { id: number; name: string; industry: string };
@@ -76,7 +77,7 @@ export function Toggle({ title, sub, value, onChange }: { title: string; sub: st
   return (
     <View style={s.toggle}>
       <View style={{ flex: 1 }}><Text style={s.toggleB}>{title}</Text><Text style={s.hint}>{sub}</Text></View>
-      <Switch value={value} onValueChange={onChange} accessibilityLabel={title} trackColor={{ true: C.blue, false: C.line }} thumbColor="#fff" />
+      <Switch value={value} onValueChange={onChange} accessibilityLabel={title} trackColor={{ true: C.blue, false: C.line }} thumbColor="#fff" {...SWITCH_WEB} />
     </View>);
 }
 const s = StyleSheet.create({

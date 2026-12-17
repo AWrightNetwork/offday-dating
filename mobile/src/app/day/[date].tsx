@@ -2,6 +2,7 @@
 // that day, a private note, and safety. Same data: your stop, the `crossroads` people for that date, your
 // proposed and accepted plans, and the note saved to the stop (only you can read it).
 import { useEffect, useState } from 'react';
+import { emergencyNumber } from '../../../../lib/emergency';
 import { Linking, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,6 +29,7 @@ export default function Day() {
   const { date } = useLocalSearchParams<{ date: string }>();
   const insets = useSafeAreaInsets();
   const [stop, setStop] = useState<MyStop | null | undefined>(undefined);
+  const sos = emergencyNumber(stop?.city?.country);
   const [people, setPeople] = useState<RunStop['people']>([]);
   const [plans, setPlans] = useState<(Plan & { name: string })[]>([]);
   const [liked, setLiked] = useState<Set<string>>(new Set());
@@ -118,7 +120,7 @@ export default function Day() {
         <Text style={s.h2}>Safety</Text>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Press onPress={() => (accepted ? sendToFriend(shareText(accepted, accepted.name)) : setShareOpen(true))} accessibilityRole="button" style={[s.btn, s.ghost]}><Text style={s.ghostT}>Share My Date</Text></Press>
-          <Press onPress={() => Linking.openURL('tel:911')} accessibilityRole="button" style={[s.btn, s.danger]}><Text style={s.dangerT}>Call 911</Text></Press>
+          <Press onPress={() => Linking.openURL(`tel:${sos}`)} accessibilityRole="button" style={[s.btn, s.danger]}><Text style={s.dangerT}>Call {sos}</Text></Press>
         </View>
         <Text style={[s.meta, { marginTop: 8 }]}>Share My Date sends where you’ll be to a friend from your own phone. Nothing goes to Off Day or the person you’re meeting.</Text>
       </ScrollView>

@@ -106,9 +106,15 @@ h2 { font-size: 18px; margin: 24px 0 10px; font-weight: 800; letter-spacing: -.0
 .photos .slot img { width: 100%; height: 100%; object-fit: cover; }
 .photos .slot .x { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; }
 
-nav.tabs { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; width: min(444px, calc(100% - 24px)); height: 64px; border-radius: 999px; background: var(--ink); display: flex; align-items: center; justify-content: space-between; padding: 0 8px; box-shadow: 0 16px 40px rgba(27,27,31,.28); z-index: 5; }
-nav.tabs a { height: 48px; border-radius: 999px; color: #d4d4da; display: flex; align-items: center; gap: 8px; padding: 0 14px; font-weight: 700; font-size: 14px; text-decoration: none; position: relative; }
+nav.tabs { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; width: min(444px, calc(100% - 24px)); height: 64px; border-radius: 999px; background: var(--ink); display: flex; align-items: center; justify-content: space-between; padding: 0 6px; box-shadow: 0 16px 40px rgba(27,27,31,.28); z-index: 5; }
+nav.tabs a { flex: 1; height: 52px; margin: 0 2px; border-radius: 999px; color: #b9b9c2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-weight: 600; font-size: 11px; text-decoration: none; position: relative; }
+nav.tabs a[aria-current='page'] { font-weight: 700; }
 nav.tabs a[aria-current='page'] { background: var(--blue); color: #fff; }
+ol.review-steps { list-style: none; padding: 0; margin: 4px 0 8px; display: grid; gap: 10px; }
+ol.review-steps li { display: flex; gap: 10px; align-items: baseline; color: var(--ink); font-size: 16px; }
+ol.review-steps li::before { content: ''; flex: none; width: 18px; height: 18px; border-radius: 9px; border: 2px solid var(--line, #dcdce3); transform: translateY(3px); box-sizing: border-box; }
+ol.review-steps li.done::before { content: '✓'; border-color: var(--blue); background: var(--blue); color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; }
+ol.review-steps li.now::before { border-color: var(--blue); }
 nav.tabs .unread { position: absolute; top: 10px; right: 10px; width: 9px; height: 9px; border-radius: 9px; background: #7f95ff; }
 
 .msgs { display: flex; flex-direction: column; gap: 8px; padding: 8px 0 96px; }

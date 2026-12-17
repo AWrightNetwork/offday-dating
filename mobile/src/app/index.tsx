@@ -15,7 +15,7 @@ import { overlapTag, daysUntil, inDays } from '../../../lib/overlap';
 import { DAY_LABEL } from '../../../lib/format';
 import { limitMessage } from '../../../lib/errors';
 import Avatar from '../components/Avatar';
-import TabBar from '../components/TabBar';
+import TabBar, { tabSpace } from '../components/TabBar';
 import MatchScreen from '../components/MatchScreen';
 import { IconChat, IconHeart } from '../components/Icons';
 import { usePhotoUrls } from '../lib/photos';
@@ -96,7 +96,7 @@ export default function Crossroads() {
       <FlatList
         ref={list}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 120 }}
+        contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: tabSpace(insets.bottom) }}
         onScrollToIndexFailed={(i) => list.current?.scrollToOffset({ offset: i.averageItemLength * i.index, animated: !reducedMotion() })}
         data={rows}
         keyExtractor={(x) => x.r.key}

@@ -59,7 +59,7 @@ export default function TabBar({ userId }: { userId: string }) {
             const on = path.startsWith(href);
             return (
               <Link key={href} href={href} aria-current={on ? 'page' : undefined} aria-label={label}>
-                <Icon />{on && label}
+                <Icon /><span className="tab-label">{label}</span>
                 {href === '/matches' && unread > 0 && !on && <span className="unread" aria-label={`${unread} unread`} />}
                 {href === '/crossroads' && newCross && !on && <span className="unread" aria-label="New crossroads" />}
               </Link>

@@ -19,6 +19,7 @@ export default function Pending() {
   const { session } = useSession();
   const [me, setMe] = useState<Mine>(null);
   const [msg, setMsg] = useState('');
+  const [dates, setDates] = useState<number | null>(null);
   useFocusEffect(useCallback(() => {
     if (!session) return;
     supabase.from('profiles').select('status, reapply_after, reapply_blocked').eq('id', session.user.id).maybeSingle().then(({ data: p }) => {
@@ -26,6 +27,7 @@ export default function Pending() {
       if (p.status === 'approved') return router.replace('/');
       if (p.status === 'suspended' || p.status === 'removed') return router.replace('/account-review');
       setMe(p as Mine);
+      supabase.from('stops').select('id', { count: 'exact', head: true }).eq('user_id', session.user.id).then(({ count }) => setDates(count ?? 0));
     });
   }, [session]));
   async function submit() {
@@ -56,16 +58,34 @@ export default function Pending() {
       </> : <>
         <Text style={s.h1} accessibilityRole="header">We’re reviewing your profile</Text>
         <Text style={s.sub}>Off Day is invite-only while we build with our founding members. You’ll get a notification when you’re in.</Text>
-        <Press onPress={() => router.push('/route')} accessibilityRole="button" style={[s.ghost, { alignSelf: 'flex-start' }]}><Text style={s.ghostT}>Add your travel dates</Text></Press>
+        <View accessibilityLabel="Your progress" style={{ gap: 12, marginBottom: 16 }}>
+          <Step state="done" text="Profile sent" />
+          {dates ? <Step state="done" text="Travel dates added" />
+            : <Step state="todo" text="Add your travel dates so people on your route are ready when you’re in" />}
+          <Step state="now" text="Review by the Off Day team" />
+        </View>
+        {!dates && <Press onPress={() => router.push('/route')} accessibilityRole="button" style={[s.ghost, { alignSelf: 'flex-start' }]}><Text style={s.ghostT}>Add your travel dates</Text></Press>}
       </>}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: 24 }}>
-        <Text style={s.meta}>Questions? Email </Text>
-        <Press onPress={() => Linking.openURL(`mailto:${CONTACT_EMAIL}`)} accessibilityRole="link"><Text style={s.link}>{CONTACT_EMAIL}</Text></Press>
-      </View>
+      <Text style={[s.meta, { marginTop: 24, lineHeight: 20 }]}>Questions? Email{' '}
+        <Text style={s.link} onPress={() => Linking.openURL(`mailto:${CONTACT_EMAIL}`)} accessibilityRole="link">{CONTACT_EMAIL}</Text>.</Text>
       <Press onPress={async () => { await supabase.auth.signOut(); router.replace('/sign-in'); }} accessibilityRole="button" style={{ marginTop: 16, minHeight: 44, justifyContent: 'center' }}><Text style={s.link}>Sign out</Text></Press>
     </ScrollView>
   );
 }
+function Step({ state, text }: { state: 'done' | 'now' | 'todo'; text: string }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }} accessibilityLabel={`${text}${state === 'done' ? ', done' : state === 'now' ? ', in progress' : ''}`}>
+      <View style={[st.dot, state === 'done' && st.dotDone, state === 'now' && st.dotNow]}>{state === 'done' && <Text style={st.tick}>✓</Text>}</View>
+      <Text style={{ flex: 1, fontSize: 16, color: C.ink, lineHeight: 22 }}>{text}</Text>
+    </View>
+  );
+}
+const st = StyleSheet.create({
+  dot: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: C.line, marginTop: 1, alignItems: 'center', justifyContent: 'center' },
+  dotDone: { backgroundColor: C.blue, borderColor: C.blue },
+  dotNow: { borderColor: C.blue },
+  tick: { color: '#fff', fontSize: 11, fontWeight: '800', lineHeight: 13 },
+});
 export const s = StyleSheet.create({
   brand: { fontSize: 20, fontWeight: '800', color: C.blue },
   pill: { fontSize: 12, fontWeight: '800', color: C.blueInk, backgroundColor: C.tint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, overflow: 'hidden' },

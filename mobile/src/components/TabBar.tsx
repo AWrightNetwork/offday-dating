@@ -1,5 +1,6 @@
 // Native twin of components/TabBar.tsx: the floating dark bar with Crossroads, Discover, Messages and Me. The current
-// tab is a blue pill with its name; the others show their icon, with a dot for unread messages or new crossroads.
+// tab is a blue pill; every tab shows its icon and name (design review 17 Dec), with a dot for unread messages or new
+// crossroads. Screens leave TAB_SPACE below their content so the last row scrolls clear of the bar.
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
@@ -16,6 +17,9 @@ const TABS = [
   { href: '/matches', label: 'Messages', Icon: IconChat },
   { href: '/settings', label: 'Me', Icon: IconMe },
 ] as const;
+
+// Space a screen leaves under its content: the bar's height, its gap above the home indicator, and breathing room.
+export const tabSpace = (bottomInset: number) => Math.max(bottomInset, 12) + 6 + 64 + 24;
 
 export default function TabBar() {
   const path = usePathname();
@@ -45,7 +49,7 @@ export default function TabBar() {
         return (
           <Press key={href} onPress={() => { if (!on) router.replace(href); }} accessibilityRole="tab" accessibilityState={{ selected: on }}
             accessibilityLabel={label + (dot ? (href === '/' ? ', new crossroads' : `, ${unread} unread`) : '')} style={[s.tab, on && s.on]}>
-            <View style={s.row}><Icon color={on ? '#fff' : '#d4d4da'} />{on && <Text style={s.label}>{label}</Text>}</View>
+            <View style={s.col}><Icon color={on ? '#fff' : '#d4d4da'} /><Text style={[s.label, !on && s.labelOff]} numberOfLines={1}>{label}</Text></View>
             {dot && !on && <View style={s.dot} />}
           </Press>
         );
@@ -56,10 +60,11 @@ export default function TabBar() {
 
 const s = StyleSheet.create({
   bar: { position: 'absolute', left: 12, right: 12, height: 64, borderRadius: 999, backgroundColor: C.ink, flexDirection: 'row', alignItems: 'center',
-    justifyContent: 'space-between', paddingHorizontal: 8, shadowColor: '#1b1b1f', shadowOpacity: 0.28, shadowRadius: 20, shadowOffset: { width: 0, height: 16 }, elevation: 10 },
-  tab: { height: 48, borderRadius: 999, paddingHorizontal: 14, justifyContent: 'center' },
+    justifyContent: 'space-between', paddingHorizontal: 6, shadowColor: '#1b1b1f', shadowOpacity: 0.28, shadowRadius: 20, shadowOffset: { width: 0, height: 16 }, elevation: 10 },
+  tab: { flex: 1, height: 52, borderRadius: 999, marginHorizontal: 2, justifyContent: 'center', alignItems: 'center' },
   on: { backgroundColor: C.blue },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  label: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  col: { alignItems: 'center', gap: 2 },
+  label: { color: '#fff', fontWeight: '700', fontSize: 11 },
+  labelOff: { color: '#b9b9c2', fontWeight: '600' },
   dot: { position: 'absolute', top: 10, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: '#7f95ff' },
 });

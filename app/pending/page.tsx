@@ -14,6 +14,7 @@ export default function Pending() {
   const [me, setMe] = useState<Mine>(null);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [dates, setDates] = useState<number | null>(null);
   useEffect(() => {
     const sb = createClient();
     sb.auth.getUser().then(async ({ data }) => {
@@ -22,6 +23,8 @@ export default function Pending() {
       if (!p) return router.replace('/onboarding');
       if (p.status === 'approved') return router.replace('/crossroads');
       setMe(p);
+      const { count } = await sb.from('stops').select('id', { count: 'exact', head: true }).eq('user_id', data.user.id);
+      setDates(count ?? 0);
     });
   }, [router]);
   async function submit() {
@@ -57,6 +60,11 @@ export default function Pending() {
         <>
           <h1>We&apos;re reviewing your profile</h1>
           <p className="sub">Off Day is invite-only while we build with our founding members. You&apos;ll get a notification when you&apos;re in.</p>
+          <ol className="review-steps" aria-label="Your progress">
+            <li className="done">Profile sent</li>
+            {dates ? <li className="done">Travel dates added</li> : <li><a href="/me#schedule">Add your travel dates</a> so people on your route are ready when you&apos;re in</li>}
+            <li className="now">Review by the Off Day team</li>
+          </ol>
         </>
       )}
       <p className="meta" style={{ marginTop: 20 }}>Questions? Email <a href="mailto:hello@offdaydating.com">hello@offdaydating.com</a>.</p>

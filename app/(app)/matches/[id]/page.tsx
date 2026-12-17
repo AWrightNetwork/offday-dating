@@ -15,7 +15,7 @@ import PlanSheet from '@/components/PlanSheet';
 import ActionMenu from '@/components/ActionMenu';
 import ShareDateSheet from '@/components/ShareDateSheet';
 import { sendToFriend } from '@/lib/share';
-import { cardOverlap } from '@/lib/overlap';
+import { chatLead } from '@/lib/overlap';
 import { starters } from '@/lib/starters';
 import { type Plan, shareText } from '@/lib/plans';
 
@@ -192,7 +192,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
         <Link className="back" href="/matches" aria-label="Back to matches"><IconBack /></Link>
         <Link className="item" style={{ boxShadow: 'none', padding: 0 }} href={`/people/${other.other_id}`}>
           <Avatar name={other.first_name} url={other.photo_path ? urls[other.photo_path] : undefined} size={40} />
-          <span><b>{other.first_name}</b><small>{cardOverlap(shared)?.lead ?? (other.next_shared ? `Same city · ${fmtDate(other.next_shared)}` : 'Matched')}</small></span>
+          <span><b>{other.first_name}</b><small>{chatLead(shared) ?? (other.next_shared ? `Same city · ${fmtDate(other.next_shared)}` : 'Matched')}</small></span>
         </Link>
         <button className="more" aria-label={`Options for ${other.first_name}`} onClick={() => setMenuOpen(true)}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>

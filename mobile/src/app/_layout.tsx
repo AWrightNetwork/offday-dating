@@ -33,7 +33,7 @@ function RootLayout() {
           <Stack.Screen name="account-review" options={{ title: 'Off Day', headerShown: false }} />
           <Stack.Screen name="settings" options={{ title: 'Settings', headerShown: false }} />
           <Stack.Screen name="chat/[id]" options={{ title: 'Chat', headerShown: false }} />
-          <Stack.Screen name="sign-in" options={{ title: 'Off Day', headerBackVisible: false }} />
+          <Stack.Screen name="sign-in" options={{ title: 'Off Day', headerShown: false }} />
         </Stack>
       </SessionProvider>
     </SafeAreaProvider>

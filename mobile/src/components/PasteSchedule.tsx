@@ -13,6 +13,7 @@ import { supabase } from '../lib/supabase';
 import { parseSchedule, type DayType, type ParseCity } from '../../../lib/parseSchedule';
 import { fmtDate, localToday, DAY_LABEL } from '../../../lib/format';
 import { C } from '../lib/motionTokens';
+import { SWITCH_WEB } from '../lib/switchStyle';
 
 type Row = { date: string; cityId: number | null; dayType: DayType; raw: string; place: string; keep: boolean };
 let cache: ParseCity[] | null = null;
@@ -95,7 +96,7 @@ export default function PasteSchedule({ uid, existing, onDone }: { uid: string; 
             {rows.map((r) => (
               <View key={r.date} style={[s.row, !r.cityId && s.need]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <Switch value={r.keep} onValueChange={(v) => edit(r.date, { keep: v })} accessibilityLabel={`Include ${fmtDate(r.date)}`} trackColor={{ true: C.blue, false: C.line }} thumbColor="#fff" />
+                  <Switch value={r.keep} onValueChange={(v) => edit(r.date, { keep: v })} accessibilityLabel={`Include ${fmtDate(r.date)}`} trackColor={{ true: C.blue, false: C.line }} thumbColor="#fff" {...SWITCH_WEB} />
                   <Text style={s.date}>{fmtDate(r.date)}</Text>
                 </View>
                 <CityPicker label={`City for ${fmtDate(r.date)}`} value={r.cityId} placeholder="Pick nearest city" onChange={(id) => edit(r.date, { cityId: id, keep: !!id })} />
