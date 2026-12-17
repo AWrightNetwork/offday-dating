@@ -20,7 +20,6 @@ jobs:
     # The iPhone/Android app: clean install as the build server does it, then types. Web-vs-native consistency tests
     # (tests/unit/native*.test.ts) already run in `npm run check` above.
     runs-on: ubuntu-latest
-    if: hashFiles('mobile/package.json') != ''
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
