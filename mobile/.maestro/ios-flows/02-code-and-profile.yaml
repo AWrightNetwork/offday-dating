@@ -15,10 +15,13 @@ appId: com.offdaydating.app
           text: "Sign in"
           enabled: true
 - tapOn: "Enter the code we sent to .*"
+- waitForAnimationToEnd
 - tapOn: "Sign in"
 - extendedWaitUntil:
-    visible: "Welcome to Off Day"
+    visible: "Welcome to Off Day|That code didn’t work.*"
     timeout: 30000
+- assertNotVisible: "That code didn’t work.*"
+- assertVisible: "Welcome to Off Day"
 - takeScreenshot: ios-02-onboarding-step-1
 - tapOn:
     id: "first-name"
