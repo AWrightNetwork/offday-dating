@@ -11,9 +11,11 @@ permissions:
 jobs:
   probe:
     runs-on: macos-15-intel
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Which Xcode versions this machine has (the app needs Xcode 26)
+        run: ls -d /Applications/Xcode* ; xcrun simctl list runtimes | tail -5
       - name: Docker through Colima
         run: |
           set -x
@@ -26,8 +28,12 @@ jobs:
         with: { version: 2.122.1 }
       - name: Start the private test backend
         run: |
-          time (supabase start || { echo 'first start failed; retrying with images already pulled'; supabase stop --no-backup || true; supabase start; })
+          # Only what the app needs: database, sign-in, API, live updates, storage, test mailbox.
+          X=studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta
+          time (supabase start -x $X || { echo 'first start failed; retrying'; supabase stop --no-backup || true; supabase start -x $X; })
           supabase status | head -20
+          docker ps --format '{{.Names}} {{.Status}}'
+          curl -s -o /dev/null -w 'realtime %{http_code}\n' http://127.0.0.1:54321/realtime/v1/api/health
       - name: Post result
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
