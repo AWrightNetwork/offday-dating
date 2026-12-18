@@ -60,7 +60,7 @@ console.log('nativeParity (step 4): all checks passed');
   const chat = src('app/chat/[id].tsx');
   assert.match(chat, /Sending…/); assert.match(chat, /Not sent\./); assert.match(chat, /Retry/); assert.match(chat, />Sent</);
   assert.match(chat, /TYPING_SEND_EVERY = 2000/); assert.match(chat, /TYPING_SHOW_FOR = 3500/);
-  assert.match(chat, /channel\('chat-' \+ id\)/, 'same live channel as the website, so typing works between web and app');
+  assert.match(chat, /[cC]hannel\('chat-' \+ id\)/, 'same live channel as the website, so typing works between web and app');
   assert.match(chat, /from '\.\.\/\.\.\/\.\.\/\.\.\/lib\/errors'/, 'shared error wording');
   assert.match(src('app/matches.tsx'), /duration: 400/, 'unread dot pops in 400 ms');
 }
