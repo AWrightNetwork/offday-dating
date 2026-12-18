@@ -1,7 +1,7 @@
 // Same Supabase email sign-in as the website, but the member types the code from the email (8 digits today;
 // 6 to 10 accepted in case the project setting changes), so a link opening in the wrong browser can't break sign-in.
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from 'react-native';
 import ActionButton from '../components/ActionButton';
 import Press from '../components/Press';
 import { C } from '../lib/motionTokens';
@@ -30,7 +30,7 @@ export default function SignIn() {
   }
 
   return (
-    <KeyboardAvoidingView style={s.wrap} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={s.wrap} behavior="padding">
       <Text style={s.brand} accessibilityRole="header">Off Day</Text>
       <Text style={s.h1}>Your next city could change everything.</Text>
       {!sent ? (
