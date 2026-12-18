@@ -1,0 +1,33 @@
+# Probe (temporary): can a private Supabase test backend run on a GitHub macOS machine next to the iPhone simulator?
+# GitHub's macOS machines ship without Docker; this tries Colima on the Intel image, then reports timings.
+name: ios-backend-probe
+on:
+  push:
+    branches: [native-journey]
+    paths: ['.github/workflows/ios-backend-probe.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Docker through Colima
+        run: |
+          set -x
+          sysctl -n machdep.cpu.features | tr ' ' '\n' | grep -i vmx || echo "no VMX flag"
+          brew install colima docker 2>&1 | tail -2
+          time colima start --cpu 3 --memory 8 --disk 30 2>&1 | tail -20
+          docker info | head -20
+      - uses: supabase/setup-cli@v1
+        with: { version: 2.122.1 }
+      - name: Start the private test backend
+        run: time supabase start
+      - name: Post result
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          echo "**iOS backend probe** on macos-15-intel: ${{ job.status }} ($(date -u +%FT%TZ))" > body.md
+          gh api repos/${{ github.repository }}/commits/${{ github.sha }}/comments -F body=@body.md > /dev/null
