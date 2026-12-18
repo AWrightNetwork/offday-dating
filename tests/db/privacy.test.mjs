@@ -408,6 +408,8 @@ await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000900_saf
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261201001100_one_visibility_rule.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261202000100_meet_checkins.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261202000200_banned_emails.sql', import.meta.url), 'utf8'));
+// Phone push tokens (A4). Loaded before the gate, in the same order as the real migrations, so the gate wraps it.
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261210000100_device_push_tokens.sql', import.meta.url), 'utf8'));
 // Private access gate: from here on every test runs with the gate switched on.
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261210000300_private_access_gate.sql', import.meta.url), 'utf8'));
 await db.exec(`insert into public.app_access (email, note) select lower(btrim(email)), 'test team' from auth.users where email not like '%@outsider.test' on conflict do nothing;
@@ -862,7 +864,7 @@ const OWN = {
   admins: 'false', // non-admins only below
   blocks: 'blocker_id = $1', cities: 'true', role_categories: 'true',
   likes: 'liker_id = $1', match_mutes: 'user_id = $1', notifications: 'user_id = $1', passes: 'user_id = $1',
-  photos: 'user_id = $1', meet_checkins: 'user_id = $1', profiles: 'id = $1', push_subscriptions: 'user_id = $1', reports: 'reporter_id = $1', stops: 'user_id = $1',
+  photos: 'user_id = $1', meet_checkins: 'user_id = $1', profiles: 'id = $1', push_subscriptions: 'user_id = $1', device_push_tokens: 'user_id = $1', reports: 'reporter_id = $1', stops: 'user_id = $1',
   matches: '$1 in (user_a, user_b)',
   messages: 'exists (select 1 from public.matches m where m.id = match_id and $1 in (m.user_a, m.user_b))',
   plans: `exists (select 1 from public.matches m where m.id = match_id and $1 in (m.user_a, m.user_b) and m.ended_at is null
@@ -902,7 +904,7 @@ await test('Attacker sweep: members cannot change or delete anyone else\'s rows,
   // WHERE is the real attack: row-level security filters targeted ones through the read rules, but not this.
   // Constant values on purpose: "set x = x" reads x, which the read rules filter; a real attacker writes a value.
   const set = { blocks: 'created_at = now()', likes: 'created_at = now()', match_mutes: 'created_at = now()', notifications: 'read_at = now()',
-    passes: 'created_at = now()', photos: 'position = 5', profiles: "first_name = 'X'", push_subscriptions: "p256dh = 'x'", reports: "status = 'open'",
+    passes: 'created_at = now()', photos: 'position = 5', profiles: "first_name = 'X'", push_subscriptions: "p256dh = 'x'", device_push_tokens: "platform = 'ios'", reports: "status = 'open'",
     stops: "day_type = 'off'", matches: 'ended_at = now()', messages: "body = 'x'", plans: "status = 'cancelled'",
     admins: 'user_id = user_id', invites: "note = 'x'", invite_redemptions: 'user_id = user_id', blocked_terms: "kind = 'slur'", admin_audit: "note = 'x'", meet_checkins: 'met = true', banned_emails: "reason = 'x'", app_access: "note = 'x'", security_events: "detail = 'x'", member_checks: "note = 'x'" };
   const notMine = (t) => (t in OWN && OWN[t] !== 'false' ? `not (${OWN[t]})` : 'true');
@@ -1095,7 +1097,7 @@ await test('Day notes: private to their owner and limited to 500 characters', as
 await test('Attacker sweep: only the listed functions are callable, and none by signed-out visitors', async () => {
   const MEMBER = ['admin_create_invite', 'admin_member_queue', 'admin_resolve_report', 'admin_set_member', 'block_member', 'can_send_in',
     'can_view_photo_owner', 'crossroads', 'discover_feed', 'ended_matches', 'get_profile_card', 'guess_cities', 'is_admin', 'like_member',
-    'mark_crossroads_read', 'mark_match_read', 'my_blocks', 'my_matches', 'my_route_count', 'admin_hold', 'admin_remove_member', 'admin_report_queue', 'admin_audit_log', 'admin_pilot_stats', 'admin_unblock_email', 'admin_banned_summary', 'answer_meet_checkin', 'pass_member', 'propose_plan', 'suggest_plan_time', 'redeem_invite', 'register_push', 'respond_plan',
+    'mark_crossroads_read', 'mark_match_read', 'my_blocks', 'my_matches', 'my_route_count', 'admin_hold', 'admin_remove_member', 'admin_report_queue', 'admin_audit_log', 'admin_pilot_stats', 'admin_unblock_email', 'admin_banned_summary', 'answer_meet_checkin', 'pass_member', 'propose_plan', 'suggest_plan_time', 'redeem_invite', 'register_push', 'register_device_push', 'respond_plan',
     'search_cities', 'unblock_member', 'unmatch', 'has_app_access', 'admin_grant_access', 'admin_revoke_access', 'admin_access_list', 'admin_security_events', 'submit_for_review', 'admin_approve', 'admin_reject', 'admin_request_changes', 'admin_suspend', 'admin_reinstate', 'admin_set_reapply_block', 'admin_set_check', 'admin_member_checks'];
   const callable = async (role) => (await db.query(`select distinct p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prorettype <> 'trigger'::regtype and has_function_privilege($1, p.oid, 'execute') order by 1`, [role])).rows.map((r) => r.proname);
@@ -1511,6 +1513,42 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
       await db.exec(sql);
       assert.doesNotMatch((await db.query("select prosrc from pg_proc where proname = 'admin_grant_access'")).rows[0].prosrc, /public\.profiles p join/);
     } finally { await db.exec('rollback'); }
+  });
+}
+
+// ---------------------------------------------------------------- phone push tokens (A4, 18 Dec 2026)
+{
+  const PA = '00000000-0000-4000-8000-00000000d1a1', PB = '00000000-0000-4000-8000-00000000d1a2', PW = '00000000-0000-4000-8000-00000000d1a3';
+  await db.query("insert into auth.users (id, email) values ($1, null), ($2, null), ($3, 'phone.waiting@outsider.test')", [PA, PB, PW]);
+  await mk(PA, 'Pia'); await mk(PB, 'Pat');
+  const TOK = 'ExponentPushToken[aaaaaaaaaaaaaaaaaaaaaa]', TOK2 = 'ExponentPushToken[bbbbbbbbbbbbbbbbbbbbbb]';
+  await test('Phone push: a member registers their phone and only they can see or remove it', async () => {
+    await as(PA, 'select public.register_device_push($1, $2)', [TOK, 'ios']);
+    assert.deepEqual((await as(PA, 'select token, platform from public.device_push_tokens')).map((r) => [r.token, r.platform]), [[TOK, 'ios']]);
+    assert.equal((await as(PB, 'select 1 from public.device_push_tokens')).length, 0, 'another member sees nothing');
+    await as(PB, 'delete from public.device_push_tokens');
+    assert.equal((await db.query('select count(*)::int n from public.device_push_tokens where user_id = $1', [PA])).rows[0].n, 1, 'another member cannot remove it');
+    await fails(as(PB, "insert into public.device_push_tokens (user_id, token, platform) values ($1, $2, 'ios')", [PA, TOK2]), /permission denied/);
+    await fails(as(PB, 'update public.device_push_tokens set user_id = $1', [PB]), /permission denied/);
+  });
+  await test('Phone push: registering again refreshes the same row; a phone that changes account moves to the new one', async () => {
+    await as(PA, 'select public.register_device_push($1, $2)', [TOK, 'ios']);
+    assert.equal((await db.query('select count(*)::int n from public.device_push_tokens where token = $1', [TOK])).rows[0].n, 1);
+    await as(PB, 'select public.register_device_push($1, $2)', [TOK, 'ios']);
+    const rows = (await db.query('select user_id from public.device_push_tokens where token = $1', [TOK])).rows;
+    assert.deepEqual(rows.map((r) => r.user_id), [PB], 'Pia no longer gets pushes on Pat\'s phone');
+  });
+  await test('Phone push: refuses a malformed token or platform, signed-out visitors and waitlisted accounts', async () => {
+    await fails(as(PA, "select public.register_device_push('https://evil.example/x', 'ios')"), /check constraint/);
+    await fails(as(PA, 'select public.register_device_push($1, $2)', [TOK2, 'windows']), /check constraint/);
+    await fails(as(null, 'select public.register_device_push($1, $2)', [TOK2, 'ios']), /permission denied/);
+    await fails(as(PW, 'select public.register_device_push($1, $2)', [TOK2, 'android']), /private testing/);
+    assert.equal((await db.query('select count(*)::int n from public.device_push_tokens where token = $1', [TOK2])).rows[0].n, 0);
+  });
+  await test('Phone push: the phone is forgotten when the account is deleted', async () => {
+    await as(PA, 'select public.register_device_push($1, $2)', [TOK2, 'android']);
+    await db.query('delete from auth.users where id = $1', [PA]);
+    assert.equal((await db.query('select count(*)::int n from public.device_push_tokens where token = $1', [TOK2])).rows[0].n, 0);
   });
 }
 

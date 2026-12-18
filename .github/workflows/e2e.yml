@@ -37,6 +37,13 @@ jobs:
         run: |
           psql "$DB_URL" -v ON_ERROR_STOP=1 -c "create or replace function public.on_notification_push() returns trigger language plpgsql as \$\$ begin return new; end \$\$;"
           psql "$DB_URL" -tAc "select count(*) from public.cities" | xargs echo "cities in test database:"
+      - name: Test-only push keys, and Expo replaced by a local stand-in (nothing leaves this machine)
+        run: |
+          npx web-push generate-vapid-keys --json > vapid.json
+          echo "NEXT_PUBLIC_VAPID_PUBLIC_KEY=$(node -p 'require("./vapid.json").publicKey')" >> $GITHUB_ENV
+          echo "VAPID_PRIVATE_KEY=$(node -p 'require("./vapid.json").privateKey')" >> $GITHUB_ENV
+          echo "EXPO_PUSH_URL=http://127.0.0.1:4555/send" >> $GITHUB_ENV
+          rm vapid.json
       - name: Build and start the website against the test backend
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ env.SUPABASE_URL }}
@@ -51,6 +58,13 @@ jobs:
           SITE_URL: http://localhost:3000
         shell: bash
         run: set -o pipefail; node tests/e2e/journey.test.mjs | tee e2e.log
+      - name: Phone push notifications (A4)
+        if: "!cancelled()"
+        env:
+          SITE_URL: http://localhost:3000
+          EXPO_STAND_IN_PORT: '4555'
+        shell: bash
+        run: set -o pipefail; node tests/e2e/push.test.mjs | tee push.log
       - name: Admin review in a real browser (E1)
         if: "!cancelled()"
         env:
@@ -65,8 +79,8 @@ jobs:
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          { echo "**e2e journey** ($(date -u +%FT%TZ)) on \`${GITHUB_SHA::7}\`"; echo '```'; tail -80 e2e.log 2>/dev/null || echo "journey did not run"; echo; tail -20 admin-review.log 2>/dev/null || echo "admin review did not run"; echo '```'; } > body.md
+          { echo "**e2e journey** ($(date -u +%FT%TZ)) on \`${GITHUB_SHA::7}\`"; echo '```'; tail -80 e2e.log 2>/dev/null || echo "journey did not run"; echo; tail -20 admin-review.log 2>/dev/null || echo "admin review did not run"; echo; tail -20 push.log 2>/dev/null || echo "push checks did not run"; echo '```'; } > body.md
           gh api repos/${{ github.repository }}/commits/${{ github.sha }}/comments -F body=@body.md > /dev/null
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: e2e-results, path: "e2e-results.json\ne2e.log\nnext.log\nadmin-review.log\nadmin-review-results.json" }
+        with: { name: e2e-results, path: "e2e-results.json\ne2e.log\nnext.log\nadmin-review.log\nadmin-review-results.json\npush.log\npush-results.json" }

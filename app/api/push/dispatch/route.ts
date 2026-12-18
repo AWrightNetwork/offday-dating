@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import webpush from 'web-push';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fmtDate } from '@/lib/format';
+import { expoPushUrl } from '@/lib/pushUrl';
 
 // Called by the database when a notification is created. Carries only an id; everything is re-checked here:
 // the notification must exist, be unread, be recent and not already pushed. Each one is pushed at most once.
@@ -96,6 +97,7 @@ export async function POST(req: Request) {
 }
 
 type Admin = ReturnType<typeof createAdminClient>;
+
 type PushMessage = { title: string; body: string; url: string; tag: string; badge: number };
 
 // iOS and Android apps: Expo push tokens (Apple APNs / Google FCM underneath). Same words as web push, same
@@ -104,7 +106,7 @@ type PushMessage = { title: string; body: string; url: string; tag: string; badg
 async function sendToPhones(db: Admin, userId: string, m: PushMessage): Promise<number> {
   const { data: phones, error } = await db.from('device_push_tokens').select('id, token').eq('user_id', userId);
   if (error || !phones?.length) return 0;
-  const res = await fetch('https://exp.host/--/api/v2/push/send', {
+  const res = await fetch(expoPushUrl(), {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify(phones.map((p) => ({
