@@ -3,8 +3,8 @@
 // 2 Your work (industry, department, role, and who shouldn't see you); 3 Photos (at least one); 4 Where you'll be
 // (the travel schedule editor; can be skipped); 5 Your perfect off day, then the profile goes to the team for review
 // (submit_for_review). The step is remembered on the phone, so leaving and coming back resumes where you were.
-import { useCallback, useEffect, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Linking, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -44,7 +44,9 @@ export default function Onboarding() {
   const [photoCount, setPhotoCount] = useState(0);
   const [bio, setBio] = useState('');
   const [payoff, setPayoff] = useState<{ dates: number; cities: number; people: number | null; approved: boolean } | null>(null);
-  const setStep = useCallback((n: number) => { setStepState(n); setErr(''); AsyncStorage.setItem(KEY, String(n)).catch(() => {}); }, []);
+  const scroller = useRef<ScrollViewInstance>(null);
+  // Each new step starts at its heading, as on the website (the scroll position used to carry over, hiding it).
+  const setStep = useCallback((n: number) => { setStepState(n); setErr(''); AsyncStorage.setItem(KEY, String(n)).catch(() => {}); scroller.current?.scrollTo({ y: 0, animated: false }); }, []);
 
   useEffect(() => { supabase.from('role_categories').select('id, name, industry').order('sort').then(({ data }) => setRoles((data ?? []) as Role[])); }, []);
   useEffect(() => { if (roleCat && !industry) { const r = roles.find((x) => x.id === roleCat); if (r) setIndustry(r.industry); } }, [roles, roleCat, industry]);
@@ -103,7 +105,7 @@ export default function Onboarding() {
   const role = roles.find((r) => r.id === roleCat);
   return (
     <View style={s.page}>
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scroller} contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
         <Text style={s.brand}>Off Day</Text>
         {step < DONE && <>
           <View style={s.steps} accessibilityLabel={`Step ${step + 1} of ${STEPS.length}: ${STEPS[step]}`}>
