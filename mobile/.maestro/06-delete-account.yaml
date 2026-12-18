@@ -1,7 +1,11 @@
 # Me → Account → delete for good. The app returns to sign-in; the harness checks everything is gone.
 appId: com.offdaydating.app
 ---
-- back
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Crossroads"
+    timeout: 60000
 - tapOn: "Me"
 - scrollUntilVisible:
     element: "Sign out, or delete your account."

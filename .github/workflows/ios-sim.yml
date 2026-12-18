@@ -1,0 +1,84 @@
+# iOS: the real app built for the iPhone simulator, installed and driven by Maestro (the same tool as Android).
+# Stage 1 (now): build, install, launch, sign-in screen, and the offline path (no backend reachable: a clear
+# message, no crash). Stage 2: the full journey against a private test backend, once one can run beside the macOS
+# simulator (GitHub's macOS machines have no Docker). Test build only: nothing is signed, submitted or released.
+name: ios-sim
+on:
+  push:
+    branches: [native-journey]
+    paths: ['mobile/src/**', 'mobile/package*.json', 'mobile/app.json', 'mobile/.maestro/ios-flows/**', 'lib/**', '.github/workflows/ios-sim.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: ios-sim-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }   # the app's React Native version needs Xcode 26
+      - name: Xcode version
+        run: xcodebuild -version
+      - name: Install app packages
+        working-directory: mobile
+        run: npm ci --legacy-peer-deps
+      - name: Generate the iOS project (test build)
+        working-directory: mobile
+        env: { CI: '1' }
+        run: npx expo prebuild --platform ios --no-install
+      - uses: actions/cache@v4
+        with:
+          path: mobile/ios/Pods
+          key: pods-${{ runner.os }}-${{ hashFiles('mobile/ios/Podfile.lock', 'mobile/package-lock.json') }}
+      - name: Install native dependencies
+        working-directory: mobile/ios
+        run: pod install
+      - name: Build for the simulator (no signing)
+        working-directory: mobile/ios
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: offline-test-key
+          EXPO_PUBLIC_SITE_URL: http://127.0.0.1:3000
+          SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+        run: |
+          WS=$(ls -d *.xcworkspace | head -1); SCHEME=$(basename "$WS" .xcworkspace)
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO > xcodebuild.log 2>&1 || { grep -E "error:|BUILD FAILED|The following build commands failed" -A2 xcodebuild.log | head -80; exit 1; }
+          tail -5 xcodebuild.log
+          APP=$(find build/Build/Products -name "*.app" -maxdepth 3 | head -1); echo "APP=$PWD/$APP" >> $GITHUB_ENV
+      - name: Install Maestro
+        run: curl -Ls "https://get.maestro.mobile.dev" | bash
+      - name: Boot a simulator, install, run the smoke journey
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="$HOME/.maestro/bin:$PATH"
+          mkdir -p ios-e2e
+          DEV=$(xcrun simctl list devices available -j | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s).devices;for(const k of Object.keys(j).reverse()){const d=j[k].find(x=>/^iPhone \d+$/.test(x.name)||/^iPhone/.test(x.name));if(d){console.log(d.udid);return}}})')
+          echo "Simulator: $DEV"; xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl install "$DEV" "$APP"
+          if maestro --device "$DEV" test --test-output-dir ios-e2e mobile/.maestro/ios-flows/00-smoke-offline.yaml; then
+            echo "✓ iOS simulator: app builds, installs and opens at sign-in; with no backend it says the code couldn't be sent, no crash" | tee ios-e2e/results.txt
+          else
+            echo "✗ iOS smoke failed; screen at the time:" | tee ios-e2e/results.txt
+            maestro --device "$DEV" hierarchy 2>/dev/null | node -e '
+              let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const out=[];const walk=n=>{if(!n)return;const a=n.attributes||{};
+              const t=[a.text,a.accessibilityText,a.hintText,a.title,a.value].filter(Boolean).join(" | ");if(t)out.push(t);
+              (n.children||[]).forEach(walk)};try{walk(JSON.parse(s))}catch(e){out.push("no hierarchy")}console.log([...new Set(out)].slice(0,60).map(x=>"  "+x).join("\n"))})' | tee -a ios-e2e/results.txt
+            echo "app log (errors):" | tee -a ios-e2e/results.txt
+            xcrun simctl spawn "$DEV" log show --last 3m --predicate 'process == "OffDay" AND (messageType == error OR eventMessage CONTAINS "ReactNativeJS")' 2>/dev/null | grep -v XCTAutomation | tail -30 | cut -c1-240 | tee -a ios-e2e/results.txt || true
+            exit 1
+          fi
+      - name: Post results on the commit
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          { echo "**iOS simulator** ($(date -u +%FT%TZ)) on \`${GITHUB_SHA::7}\`"; echo '```'; tail -c 30000 ios-e2e/results.txt 2>/dev/null || echo "did not reach the simulator (see the build step)"; echo '```'; } > body.md
+          gh api repos/${{ github.repository }}/commits/${{ github.sha }}/comments -F body=@body.md > /dev/null

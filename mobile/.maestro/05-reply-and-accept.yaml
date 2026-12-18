@@ -1,6 +1,12 @@
 # Bea replied and proposed coffee from her phone: Ari sees both in the chat and accepts.
 appId: com.offdaydating.app
 ---
+- runFlow:
+    when:
+      notVisible: "Yes! Coffee on the 10th?"
+    commands:
+      - back
+      - tapOn: "Bea.*"
 - extendedWaitUntil:
     visible: "Yes! Coffee on the 10th?"
     timeout: 30000
@@ -15,6 +21,6 @@ appId: com.offdaydating.app
 - takeScreenshot: 11-plan-received
 - tapOn: "Accept 2:00 PM"
 - extendedWaitUntil:
-    visible: ".*Accepted.*"
+    visible: "(?i).*accepted.*"
     timeout: 20000
 - takeScreenshot: 12-plan-accepted

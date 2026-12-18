@@ -2,7 +2,7 @@
 // finger when dragged down and closes on a flick or past a third of its height; tap outside to close. Under reduced
 // motion it fades in and out (120 ms).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, KeyboardAvoidingView, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { C, T_MOVE, T_REDUCED_FADE } from '../lib/motionTokens';
 import { easeEnter, easeExit, reducedMotion } from '../lib/motion';
 
@@ -38,7 +38,7 @@ export default function Sheet({ open, onClose, title, children }: { open: boolea
   if (!shown) return null;
   return (
     <Modal transparent visible animationType="none" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <Animated.View style={[StyleSheet.absoluteFill, s.scrim, { opacity: fade }]}>
           <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" />
         </Animated.View>

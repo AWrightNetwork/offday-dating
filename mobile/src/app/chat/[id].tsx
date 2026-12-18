@@ -4,7 +4,7 @@
 // "Sent"; on failure it stays, marked "Not sent", with Retry and Delete. Replies arrive with a soft rise, after a
 // typing indicator. The typing signal is an empty broadcast: never stored.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Easing, FlatList, KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -224,7 +224,7 @@ export default function Chat() {
   }
   const sub = chatLead(shared) ?? (other.next_shared ? `Same city · ${fmtDate(other.next_shared)}` : 'Matched');
   return (
-    <KeyboardAvoidingView style={s.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={s.page} behavior="padding">
       <View style={[s.top, { paddingTop: insets.top + 6 }]}>
         {back}
         <Press onPress={() => router.push({ pathname: '/people/[id]', params: { id: other.other_id } })} accessibilityRole="button" accessibilityLabel={`Open ${other.first_name}'s profile`} style={s.who}>

@@ -1,0 +1,18 @@
+# Bea proposed a second plan: Ari can't make it and declines from the plan card.
+appId: com.offdaydating.app
+---
+- runFlow:
+    when:
+      notVisible: "Can’t make it|Can't make it"
+    commands:
+      - back
+      - tapOn: "Bea.*"
+- scrollUntilVisible:
+    element: "Can’t make it|Can't make it"
+    timeout: 30000
+- takeScreenshot: 12b-second-plan
+- tapOn: "Can’t make it|Can't make it"
+- extendedWaitUntil:
+    visible: "(?i).*declined.*"
+    timeout: 20000
+- takeScreenshot: 12c-declined

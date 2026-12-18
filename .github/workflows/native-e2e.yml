@@ -6,7 +6,7 @@ name: native-e2e
 on:
   push:
     branches: [native-journey]
-    paths: ['mobile/**', 'lib/**', 'tests/native/**', 'scripts/native-e2e.sh', '.github/workflows/native-e2e.yml', 'supabase/**', 'app/api/**']
+    paths: ['mobile/**', '!mobile/.maestro/ios-flows/**', 'lib/**', 'tests/native/**', 'scripts/native-e2e.sh', '.github/workflows/native-e2e.yml', 'supabase/**', 'app/api/**']
   pull_request:
     branches: [mobile-app]
   workflow_dispatch:
@@ -31,7 +31,8 @@ jobs:
       - uses: supabase/setup-cli@v1
         with: { version: 2.122.1 }
       - name: Start the private test backend (migrations + seed)
-        run: supabase start
+        # Retry once: image pulls from the public registry are sometimes rate-limited when several runs start together.
+        run: supabase start || { sleep 45; supabase stop --no-backup || true; supabase start; }
       - name: Read its local addresses and keys
         run: |
           supabase status -o env > .sb.env

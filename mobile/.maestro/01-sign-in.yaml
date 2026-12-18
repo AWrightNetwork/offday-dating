@@ -1,8 +1,18 @@
 # Ari signs up on the phone with an email code (the code is read from the test mail catcher by the harness).
 appId: com.offdaydating.app
 ---
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Wait"
 - launchApp:
     clearState: true
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Wait"
 - extendedWaitUntil:
     visible: "Your next city could change everything."
     timeout: 60000

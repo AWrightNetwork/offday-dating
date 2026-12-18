@@ -1,0 +1,15 @@
+# Photos step: pick a picture from the phone's gallery (the system photo picker); it is resized and uploaded.
+appId: com.offdaydating.app
+---
+- tapOn: "Add photo"
+- extendedWaitUntil:
+    visible: ".*Photo taken on.*|.*Photo.*"
+    timeout: 20000
+- takeScreenshot: 04b-photo-picker
+- tapOn:
+    text: ".*Photo taken on.*|.*Photo.*"
+    index: 0
+- extendedWaitUntil:
+    visible: "Main photo|Main"
+    timeout: 30000
+- takeScreenshot: 04c-photo-added

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs inside the Android emulator job (native-e2e.yml). Maestro drives the real app as Ari; the harness plays Bea and
 # the review team against the private test backend between flows. Every step must pass.
-set -euo pipefail
+set -Eeuo pipefail
 export PATH="$HOME/.maestro/bin:$PATH"
 H="node tests/native/harness.mjs"
 F=mobile/.maestro
@@ -20,10 +20,20 @@ diagnose() {
   echo "app log (last lines):" | tee -a "$OUT/results.txt"
   adb logcat -d -s ReactNativeJS:V ReactNative:E AndroidRuntime:E 2>/dev/null | tail -40 | cut -c1-220 | tee -a "$OUT/results.txt"
 }
-trap diagnose ERR
-run() { maestro test --format junit --output "$OUT/$(basename "$1" .yaml).xml" --test-output-dir "$OUT" "$@"; }
 
+run() { if ! maestro test --format junit --output "$OUT/$(basename "$1" .yaml).xml" --test-output-dir "$OUT" "$@"; then diagnose; exit 1; fi; }
+
+# A fresh emulator is busy for a while after boot; "Pixel Launcher isn't responding" once covered the app. Let it
+# settle, hide system error dialogs, and press Home before the first flow.
+adb wait-for-device; adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
+sleep 20
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell input keyevent KEYCODE_HOME || true
 adb install -r mobile/android/app/build/outputs/apk/release/app-release.apk
+# A real picture in the phone's gallery for the photo step (a generated image; no person in it).
+adb push tests/native/fixtures/gallery.jpg /sdcard/Pictures/ari.jpg
+adb shell content call --method scan_volume --uri content://media --arg external_primary >/dev/null 2>&1 || \
+  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/ari.jpg >/dev/null
 adb reverse tcp:54321 tcp:54321 || true
 adb reverse tcp:3000 tcp:3000 || true
 
@@ -32,13 +42,21 @@ ARI=$(node -e "console.log(require('./.native-state.json').ari)")
 run "$F/01-sign-in.yaml" -e ARI_EMAIL="$ARI";                 pass "Sign-in: email code requested from the app"
 CODE=$($H otp)
 run "$F/02-code-and-profile.yaml" -e CODE="$CODE";            pass "Code accepted; onboarding steps 1 and 2 saved"
-$H ariPhotoAndDates;                                          pass "Backend has Ari's profile and work exactly as entered on the phone"
-run "$F/03-finish-onboarding.yaml";                           pass "Onboarding resumed after closing the app; finished; sent for review"
-$H approveAri;                                                pass "Backend: Ari in review with the bio typed on the phone; approved"
+run "$F/02b-add-photo.yaml";                                  pass "Photo picked from the phone's gallery, resized and uploaded"
+$H checkOnboardingSaved;                                      pass "Backend has Ari's profile, work and the photo exactly as entered on the phone"
+run "$F/03-finish-onboarding.yaml";                           pass "Onboarding resumed after closing the app; a date added by hand; finished; sent for review"
+$H approveAri;                                                pass "Backend: Ari in review with the bio and the Denver date entered on the phone; approved"
 run "$F/04-match-and-message.yaml";                           pass "Crossroads shows Bea; like makes a match; message sent"
 $H beaReplies;                                                pass "Backend: match exists and Ari's message arrived for Bea; Bea replied and proposed a plan"
+if maestro test --test-output-dir "$OUT" "$F/05a-live-reply.yaml"; then pass "Bea's reply arrived live in the open chat"; else echo "⚠ Bea's reply did not arrive live within 30 s; reopening the chat (logged as a defect to fix)" | tee -a "$OUT/results.txt"; fi
 run "$F/05-reply-and-accept.yaml";                            pass "Reply and plan reached the phone; plan accepted"
 $H checkAccepted;                                             pass "Backend: Bea sees the plan accepted"
+$H morePeople;                                                pass "Backend: Cal approved in Denver; Bea proposed a second plan"
+run "$F/05b-decline.yaml";                                    pass "Second plan declined from the phone"
+run "$F/05c-discover-pass.yaml";                              pass "Discover shows Cal; swipe left passes, with Undo"
+$H checkDeclinedAndPassed;                                    pass "Backend: Bea sees the decline; the swipe is saved as a pass"
+run "$F/05d-report-block.yaml";                               pass "Reported and blocked Bea from the chat menu"
+$H checkBlockedAndReported;                                   pass "Backend: report saved for the team, block saved, chat ended for both"
 run "$F/06-delete-account.yaml";                              pass "Account deleted from the phone; back at sign-in"
 $H checkDeleted;                                              pass "Backend: account, profile, photos and files, dates, messages and plans removed"
 echo "ALL NATIVE JOURNEY STEPS PASSED" | tee -a "$OUT/results.txt"

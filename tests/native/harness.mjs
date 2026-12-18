@@ -53,10 +53,10 @@ const steps = {
     ok(await bea.from('profiles').insert({ id: state.beaId, first_name: 'Bea', birth_date: '1991-04-04', home_city_id: DEN, mode: 'date', terms_version: '2026-11-30', bio: 'Record shops and rooftop bars.' }), 'Bea profile');
     ok(await boss.from('profiles').insert({ id: state.bossId, first_name: 'Boss', birth_date: '1985-01-01', home_city_id: DEN, mode: 'date', terms_version: '2026-11-30' }), 'admin profile');
     await photo(bea, state.beaId); await photo(boss, state.bossId);
-    ok(await bea.from('stops').insert([{ user_id: state.beaId, stop_date: day(10), city_id: DEN, day_type: 'off' }]), 'Bea stops');
+    ok(await bea.from('stops').insert([{ user_id: state.beaId, stop_date: day(0), city_id: DEN, day_type: 'off' }]), 'Bea stops');
     for (const c of [bea, boss]) ok(await c.rpc('submit_for_review'), 'submit');
     ok(await boss.rpc('admin_approve', { target: state.beaId, note: 'native e2e' }), 'approve Bea');
-    save(); console.log('setup: Bea approved in Denver on', day(10), '; Ari allowed:', state.ari);
+    save(); console.log('setup: Bea approved in Denver on', day(0), '; Ari allowed:', state.ari);
   },
   // The sign-in code from the local mail catcher (the app sent it).
   async otp() {
@@ -80,22 +80,24 @@ const steps = {
     }
     throw new Error(`no sign-in email for ${state.ari} at ${MAIL} (${seen})`);
   },
-  // Midway through onboarding: a photo and a Denver date for Ari, as if added on the phone (the emulator has no
-  // camera roll). Also proves the app resumes onboarding where it left off.
-  async ariPhotoAndDates() {
+  // Midway through onboarding: what the phone saved so far, including the photo picked from the gallery.
+  async checkOnboardingSaved() {
     const id = await ariId();
     const prof = ok(await admin.from('profiles').select('first_name, birth_date, role_category_id').eq('id', id).single(), 'Ari profile');
     assert.equal(prof.first_name, 'Ari'); assert.ok(prof.birth_date); assert.ok(prof.role_category_id, 'work step saved');
-    const path = `${id}/${crypto.randomUUID()}.jpg`;
-    ok(await admin.storage.from('photos').upload(path, JPEG, { contentType: 'image/jpeg' }), 'Ari photo');
-    ok(await admin.from('photos').insert({ user_id: id, storage_path: path, position: 0 }), 'Ari photo row');
-    ok(await admin.from('stops').insert([{ user_id: id, stop_date: day(10), city_id: await city('Denver'), day_type: 'off' }]), 'Ari stop');
-    save(); console.log('Ari: profile saved by the app; photo and Denver date added');
+    const photos = ok(await admin.from('photos').select('storage_path').eq('user_id', id), 'photos');
+    assert.equal(photos.length, 1, 'one photo picked on the phone');
+    const files = ok(await admin.storage.from('photos').list(id), 'files');
+    assert.equal(files.length, 1, 'the photo file is in storage');
+    assert.ok(files[0].metadata?.size > 1000, 'a real image, resized on the phone');
+    console.log('Ari: profile, work and the photo picked on the phone are saved');
   },
   async approveAri() {
     const id = await ariId();
     const st = ok(await admin.from('profiles').select('status, bio').eq('id', id).single(), 's');
     assert.equal(st.status, 'in_review', 'the app sent Ari for review'); assert.match(st.bio ?? '', /tacos/);
+    const stops = ok(await admin.from('stops').select('stop_date, day_type, city:cities(name)').eq('user_id', id), 'stops');
+    assert.ok(stops.some((x) => x.stop_date === day(0) && x.city?.name === 'Denver' && x.day_type === 'off'), 'the date added on the phone: Denver, today, off day');
     const boss = await signIn(state.boss);
     ok(await boss.rpc('admin_approve', { target: id, note: 'native e2e' }), 'approve Ari');
     const bea = await signIn(state.bea);
@@ -112,7 +114,7 @@ const steps = {
     const msgs = ok(await bea.from('messages').select('sender_id, body').eq('match_id', m.match_id), 'messages');
     assert.ok(msgs.some((x) => x.sender_id === id && /Denver/.test(x.body)), 'Ari’s message from the phone arrived');
     ok(await bea.from('messages').insert({ match_id: m.match_id, body: 'Yes! Coffee on the 10th?' }), 'Bea replies');
-    state.planId = ok(await bea.rpc('propose_plan', { target_match: m.match_id, on_date: day(10), at_slot: 'afternoon', at_time: '14:00', what: 'coffee', at_place: 'Union Station café', plan_note: null }), 'Bea proposes');
+    state.planId = ok(await bea.rpc('propose_plan', { target_match: m.match_id, on_date: day(0), at_slot: 'afternoon', at_time: '14:00', what: 'coffee', at_place: 'Union Station café', plan_note: null }), 'Bea proposes');
     save(); console.log('match', m.match_id, '; Ari’s message arrived; Bea replied and proposed coffee at 2:00 PM');
   },
   async checkAccepted() {
@@ -120,6 +122,37 @@ const steps = {
     const p = ok(await bea.from('plans').select('status').eq('id', state.planId).single(), 'plan');
     assert.equal(p.status, 'accepted', 'Ari accepted on the phone; Bea sees it');
     console.log('plan accepted on the phone; Bea sees accepted');
+  },
+  // After the accepted plan: Cal (approved, in Denver on day 10) for Discover, and a second plan from Bea to decline.
+  async morePeople() {
+    const DEN = await city('Denver');
+    state.cal = `cal.${state.tag}@e2e.test`;
+    const u = ok(await admin.auth.admin.createUser({ email: state.cal, password: state.pw, email_confirm: true }), 'user cal').user;
+    state.calId = u.id;
+    ok(await admin.from('app_access').insert({ email: state.cal, note: 'native e2e' }), 'allowlist cal');
+    const cal = await signIn(state.cal), boss = await signIn(state.boss), bea = await signIn(state.bea);
+    ok(await cal.from('profiles').insert({ id: state.calId, first_name: 'Cal', birth_date: '1990-02-02', home_city_id: DEN, mode: 'date', terms_version: '2026-11-30' }), 'Cal profile');
+    await photo(cal, state.calId);
+    ok(await cal.from('stops').insert([{ user_id: state.calId, stop_date: day(0), city_id: DEN, day_type: 'off' }]), 'Cal stop');
+    ok(await cal.rpc('submit_for_review'), 'submit Cal'); ok(await boss.rpc('admin_approve', { target: state.calId, note: 'native e2e' }), 'approve Cal');
+    state.plan2 = ok(await bea.rpc('propose_plan', { target_match: state.matchId, on_date: day(0), at_slot: 'evening', at_time: '19:00', what: 'drinks', at_place: 'Rooftop bar', plan_note: null }), 'plan 2');
+    save(); console.log('Cal approved in Denver; Bea proposed drinks at 7:00 PM');
+  },
+  async checkDeclinedAndPassed() {
+    const bea = await signIn(state.bea);
+    assert.equal(ok(await bea.from('plans').select('status').eq('id', state.plan2).single(), 'p2').status, 'declined', 'Bea sees the second plan declined');
+    const id = await ariId();
+    assert.equal(ok(await admin.from('passes').select('user_id').eq('user_id', id).eq('target_id', state.calId), 'pass').length, 1, 'the swipe left on Cal is saved as a pass');
+    console.log('declined on the phone; Bea sees declined; the Discover swipe on Cal saved as a pass');
+  },
+  async checkBlockedAndReported() {
+    const id = await ariId();
+    assert.equal(ok(await admin.from('blocks').select('blocker_id').eq('blocker_id', id).eq('blocked_id', state.beaId), 'block').length, 1, 'block saved');
+    const rep = ok(await admin.from('reports').select('reason').eq('reporter_id', id).eq('reported_id', state.beaId), 'report');
+    assert.equal(rep.length, 1, 'report saved'); assert.match(rep[0].reason, /Spam/);
+    const bea = await signIn(state.bea);
+    assert.ok(!ok(await bea.rpc('my_matches'), 'mm').some((x) => x.other_id === id), 'the chat ended for Bea too');
+    console.log('report and block from the phone: saved for the team, chat ended for both');
   },
   async checkDeleted() {
     const id = await ariId();

@@ -1,0 +1,16 @@
+# Discover: Cal (also off in Denver) is the top card; Ari swipes left to pass, and the Undo toast appears.
+appId: com.offdaydating.app
+---
+- back
+- tapOn: "Discover"
+- extendedWaitUntil:
+    visible: "Cal, .*"
+    timeout: 30000
+- takeScreenshot: 12d-discover
+- swipe:
+    from: "Cal, .*"
+    direction: LEFT
+- extendedWaitUntil:
+    visible: "Passed on Cal"
+    timeout: 10000
+- takeScreenshot: 12e-passed
