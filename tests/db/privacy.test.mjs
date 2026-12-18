@@ -1494,6 +1494,36 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
   });
 }
 
+// ---------------------------------------------------------------- phone push stays gated in production's order (W2, 18 Dec)
+{
+  const M = (f) => readFileSync(new URL(`../../supabase/migrations/${f}`, import.meta.url), 'utf8');
+  const PW2 = '00000000-0000-4000-8000-00000000d1b1';
+  await db.query("insert into auth.users (id, email) values ($1, 'phone.order@outsider.test')", [PW2]);
+  const gateGaps = async () => ({
+    fn: (await db.query("select prosrc from pg_proc where proname = 'register_device_push'")).rows.filter((r) => !r.prosrc.includes('require_app_access')).length,
+    policy: (await db.query("select count(*)::int n from pg_policies where tablename = 'device_push_tokens' and policyname = 'private_access_gate' and permissive = 'RESTRICTIVE'")).rows[0].n,
+  });
+  await test('Phone push in production order: the table and function arriving after the gate are ungated on their own; the companion change gates both', async () => {
+    await db.exec('begin');
+    try {
+      await db.exec(readFileSync(new URL('../../supabase/rollback/20261210_device_push_tokens_rollback.sql', import.meta.url), 'utf8').replace(/^(begin|commit);$/gm, ''));
+      await db.exec(M('20261210000100_device_push_tokens.sql'));   // as production would apply it today: after the gate
+      assert.deepEqual(await gateGaps(), { fn: 1, policy: 0 }, 'the gap this change closes');
+      await db.exec(M('20261218000400_device_push_gate.sql'));
+      assert.deepEqual(await gateGaps(), { fn: 0, policy: 1 });   // the refusal itself is checked in the next test
+    } finally { await db.exec('rollback'); }
+  });
+  await test('Phone push on a fresh database: the companion change replaces the wrapper with one gated function, and phones still register', async () => {
+    await db.exec(M('20261218000400_device_push_gate.sql'));
+    assert.deepEqual(await gateGaps(), { fn: 0, policy: 1 });
+    assert.equal((await db.query("select count(*)::int n from pg_proc where proname = 'register_device_push__core'")).rows[0].n, 0);
+    await fails(as(PW2, "select public.register_device_push('ExponentPushToken[dddddddddddddddddddddd]', 'ios')"), /private testing/);
+    const ok1 = (await db.query("select p.id from public.profiles p where p.removed_at is null and p.status = 'approved' and not exists (select 1 from public.admins a where a.user_id = p.id) limit 1")).rows[0].id;
+    await as(ok1, "select public.register_device_push('ExponentPushToken[eeeeeeeeeeeeeeeeeeeeee]', 'android')");
+    assert.equal((await as(ok1, 'select token from public.device_push_tokens')).length, 1);
+  });
+}
+
 // ---------------------------------------------------------------- pilot dashboard counts people in review (W13, 18 Dec)
 {
   await db.exec(readFileSync(new URL('../../supabase/migrations/20261218000200_pilot_dashboard_in_review.sql', import.meta.url), 'utf8'));
