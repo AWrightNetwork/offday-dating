@@ -54,10 +54,16 @@ with an off day.
    message, and the text isn't lost. Turn the connection back on and send.
 4. **Plans.**
    - Propose a plan, accept it and decline a second one. Both phones show the right status.
+   - On the smaller phone, open "Plan our off day" and scroll to the bottom. "Send plan" can be reached and tapped,
+     also with the keyboard open in "Where". Do the same for Paste schedule. (Fixed 18 Dec after the emulator found
+     the button out of reach.)
    - "Suggest a time" works.
 5. **After a plan is accepted.**
    - Add to calendar: on iPhone, the phone's own New Event screen opens with the right time; on Android, the calendar
      opens.
+   - With the phone set to another time zone (Settings, turn off automatic time zone, pick e.g. New York), add a
+     Denver plan at 7:00 PM. The calendar shows 9:00 PM New York time, which is 7:00 PM in Denver. Set the time zone
+     back afterwards.
    - Share My Date opens the share sheet with the text.
    - Directions open the maps app, and Get a ride opens Uber or its web page.
 6. **Safety.**
