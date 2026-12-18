@@ -58,9 +58,14 @@ jobs:
       - name: Check the tunnels answer
         run: |
           set -a; . ./tunnels.env; set +a
-          for i in $(seq 1 30); do curl -fs -o /dev/null "$T54321/auth/v1/health" -H "apikey: $SUPABASE_ANON_KEY" && break; sleep 4; done
-          curl -fs -o /dev/null "$T54321/auth/v1/health" -H "apikey: $SUPABASE_ANON_KEY"
-          curl -fs -o /dev/null "$T54324/api/v1/messages"; curl -fs -o /dev/null "$T3000/login"; echo tunnels ok
+          # New tunnel names take a minute to appear in DNS, and the machine's own resolver caches a miss, so check
+          # through a public resolver (DNS over HTTPS) and give it up to 5 minutes.
+          c() { curl -fs -o /dev/null --doh-url https://cloudflare-dns.com/dns-query "$@"; }
+          for t in "$T54321/auth/v1/health" "$T54324/api/v1/messages" "$T3000/login"; do
+            for i in $(seq 1 60); do c "$t" -H "apikey: $SUPABASE_ANON_KEY" && break; sleep 5; done
+            c "$t" -H "apikey: $SUPABASE_ANON_KEY" || { echo "tunnel not reachable: $t"; exit 1; }
+          done
+          echo tunnels ok
       - name: Hand the addresses to the Mac job
         uses: actions/upload-artifact@v4
         with: { name: ios-backend, path: backend.env, retention-days: 1 }
