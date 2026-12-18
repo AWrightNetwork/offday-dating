@@ -27,13 +27,24 @@ jobs:
         run: |
           curl -fsSL -o cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
           chmod +x cloudflared
-          for p in 54321 54324 3000; do nohup ./cloudflared tunnel --no-autoupdate --url http://127.0.0.1:$p > tunnel-$p.log 2>&1 & done
-          for p in 54321 54324 3000; do
-            for i in $(seq 1 60); do u=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' tunnel-$p.log | head -1); [ -n "$u" ] && break; sleep 2; done
-            [ -n "$u" ] || { cat tunnel-$p.log; exit 1; }
-            echo "T$p=$u" >> tunnels.env
-          done
-          cat tunnels.env
+          # A quick tunnel sometimes never becomes reachable. Each one must answer at Cloudflare's edge (any HTTP
+          # status; the service behind it isn't running yet) within 2 minutes, checked through a public resolver so a
+          # cached DNS miss can't fool us; otherwise it is replaced with a new one, up to 4 tries.
+          edge() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 --doh-url https://cloudflare-dns.com/dns-query "$1"; }
+          open_tunnel() {
+            local p=$1 try u
+            for try in 1 2 3 4; do
+              nohup ./cloudflared tunnel --no-autoupdate --url http://127.0.0.1:$p > tunnel-$p.log 2>&1 & echo $! > tunnel-$p.pid
+              u=""; for i in $(seq 1 30); do u=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' tunnel-$p.log | head -1); [ -n "$u" ] && break; sleep 2; done
+              if [ -n "$u" ]; then
+                for i in $(seq 1 24); do c=$(edge "$u"); [ "$c" != "000" ] && { echo "T$p=$u" >> tunnels.env; echo "port $p: $u (try $try, edge answered $c)"; return 0; }; sleep 5; done
+              fi
+              echo "port $p: tunnel try $try never answered; replacing it"; tail -5 tunnel-$p.log
+              kill "$(cat tunnel-$p.pid)" 2>/dev/null || true; sleep 3
+            done
+            return 1
+          }
+          for p in 54321 54324 3000; do open_tunnel $p || { echo "could not open a working tunnel for port $p"; exit 1; }; done
       - run: npm ci
       - uses: supabase/setup-cli@v1
         with: { version: 2.122.1 }
@@ -63,7 +74,7 @@ jobs:
           c() { curl -fs -o /dev/null --doh-url https://cloudflare-dns.com/dns-query "$@"; }
           for t in "$T54321/auth/v1/health" "$T54324/api/v1/messages" "$T3000/login"; do
             for i in $(seq 1 60); do c "$t" -H "apikey: $SUPABASE_ANON_KEY" && break; sleep 5; done
-            c "$t" -H "apikey: $SUPABASE_ANON_KEY" || { echo "tunnel not reachable: $t"; exit 1; }
+            c "$t" -H "apikey: $SUPABASE_ANON_KEY" || { echo "not reachable: $t (HTTP $(curl -s -o /dev/null -w "%{http_code}" --doh-url https://cloudflare-dns.com/dns-query "$t"))"; tail -20 tunnel-*.log; exit 1; }
           done
           echo tunnels ok
       - name: Hand the addresses to the Mac job
