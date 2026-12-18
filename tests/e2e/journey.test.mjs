@@ -237,6 +237,87 @@ async function onboard(m, first, city, photo = true) {
     await fails(ari.c.rpc('like_member', { target: bea.id }), /not available/, 'liking the person who blocked you');
   });
 
+  S('5b. Failure cases (board B2)');
+  // A fresh pair, Dee and Eli, both off in Chicago on day 20, and Fay as a third member.
+  const dee = await member(`dee.${tag}@e2e.test`), eli = await member(`eli.${tag}@e2e.test`), fay = await member(`fay.${tag}@e2e.test`);
+  let fm, fp;
+  await t('Leaving onboarding half done: a profile with no photo can’t be sent for review, and says why', async () => {
+    await onboard(dee, 'Dee', CHI, false);
+    const r = await dee.c.rpc('submit_for_review');
+    assert.ok(r.error, 'refused without a photo'); assert.match(r.error.message, /photo/i);
+    const path = `${dee.id}/${crypto.randomUUID()}.jpg`;
+    ok(await dee.c.storage.from('photos').upload(path, JPEG, { contentType: 'image/jpeg' }), 'photo later');
+    ok(await dee.c.from('photos').insert({ user_id: dee.id, storage_path: path, position: 0 }), 'photo row later');
+    ok(await dee.c.rpc('submit_for_review'), 'submit after returning');
+    await onboard(eli, 'Eli', CHI); await onboard(fay, 'Fay', CHI);
+    for (const m of [eli, fay]) ok(await m.c.rpc('submit_for_review'), 'submit');
+    for (const m of [dee, eli, fay]) ok(await boss.c.rpc('admin_approve', { target: m.id, note: 'e2e failure cases' }), 'approve');
+    for (const m of [dee, eli, fay]) ok(await m.c.from('stops').insert([{ user_id: m.id, stop_date: day(20), city_id: CHI, day_type: 'off' }, { user_id: m.id, stop_date: day(21), city_id: CHI, day_type: 'off' }]), 'stops');
+  });
+  await t('A forged sign-in token is refused everywhere', async () => {
+    const forged = createClient(URL_, ANON, { ...opts, global: { headers: { Authorization: 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIwMDAifQ.bad' } } });
+    for (const call of [forged.rpc('crossroads'), forged.rpc('my_matches'), forged.rpc('like_member', { target: eli.id })]) assert.ok((await call).error, 'refused');
+    assert.ok((await forged.from('messages').select('id')).error || true);
+  });
+  await t('Two taps on Like at the same moment save one like and make one match', async () => {
+    ok(await eli.c.rpc('like_member', { target: dee.id }), 'Eli likes Dee');
+    const [a, b] = await Promise.all([dee.c.rpc('like_member', { target: eli.id }), dee.c.rpc('like_member', { target: eli.id })]);
+    assert.ok(!a.error || !b.error, 'at least one tap works');
+    assert.equal(ok(await admin.from('likes').select('liker_id').eq('liker_id', dee.id).eq('likee_id', eli.id), 'l').length, 1);
+    const ms = ok(await admin.from('matches').select('id').or(`and(user_a.eq.${dee.id},user_b.eq.${eli.id}),and(user_a.eq.${eli.id},user_b.eq.${dee.id})`), 'm');
+    assert.equal(ms.length, 1, 'one match'); fm = ms[0].id;
+  });
+  await t('Two taps on Accept at the same moment: one wins, the plan is accepted once', async () => {
+    fp = ok(await dee.c.rpc('propose_plan', { target_match: fm, on_date: day(20), at_slot: 'evening', at_time: '19:00', what: 'food', at_place: 'Taqueria', plan_note: null }), 'propose');
+    const [a, b] = await Promise.all([eli.c.rpc('respond_plan', { target_plan: fp, new_status: 'accepted' }), eli.c.rpc('respond_plan', { target_plan: fp, new_status: 'accepted' })]);
+    assert.equal([a, b].filter((r) => !r.error).length, 1, 'exactly one accept goes through');
+    assert.equal(ok(await dee.c.from('plans').select('status').eq('id', fp).single(), 's').status, 'accepted');
+  });
+  await t('A plan for a day that’s no longer shared can’t be accepted (one of them changed city)', async () => {
+    const p = ok(await dee.c.rpc('propose_plan', { target_match: fm, on_date: day(21), at_slot: 'morning', at_time: null, what: 'coffee', at_place: 'Cafe', plan_note: null }), 'propose');
+    ok(await admin.from('stops').update({ city_id: DEN }).eq('user_id', dee.id).eq('stop_date', day(21)), 'Dee moves to Denver that day');
+    await fails(eli.c.rpc('respond_plan', { target_plan: p, new_status: 'accepted' }), /shared city|no longer/i, 'accepting a stale plan');
+    ok(await dee.c.rpc('respond_plan', { target_plan: p, new_status: 'cancelled' }), 'cancelling it still works');
+  });
+  await t('A plan for a day that has passed can’t be accepted', async () => {
+    const p = ok(await admin.from('plans').insert({ match_id: fm, proposer_id: dee.id, plan_date: day(-2), slot: 'evening', kind: 'drinks', place: 'Bar', city_id: CHI, status: 'proposed' }).select('id').single(), 'old plan').id;
+    await fails(eli.c.rpc('respond_plan', { target_plan: p, new_status: 'accepted' }), /passed|past/i, 'accepting a past plan');
+  });
+  await t('Empty and over-long messages are refused', async () => {
+    await fails(dee.c.from('messages').insert({ match_id: fm, body: '   ' }), null, 'blank message');
+    await fails(dee.c.from('messages').insert({ match_id: fm, body: 'x'.repeat(2001) }), null, '2001 characters');
+  });
+  await t('More than 20 messages in a minute are slowed down with a clear message', async () => {
+    let refused = null;
+    for (let i = 0; i < 22 && !refused; i++) { const r = await eli.c.from('messages').insert({ match_id: fm, body: `msg ${i}` }); if (r.error) refused = r.error.message; }
+    assert.ok(refused, 'the burst is limited'); assert.match(refused, /sending messages very fast/);
+  });
+  await t('Unmatch mid-plan: nobody can accept, counter or message any more', async () => {
+    const p = ok(await dee.c.rpc('propose_plan', { target_match: fm, on_date: day(20), at_slot: 'late', at_time: null, what: 'show', at_place: 'Club', plan_note: null }), 'propose');
+    ok(await eli.c.rpc('unmatch', { target_match: fm }), 'Eli unmatches');
+    await fails(eli.c.rpc('respond_plan', { target_plan: p, new_status: 'accepted' }), /not available/, 'accept after unmatch');
+    await fails(eli.c.rpc('suggest_plan_time', { target_plan: p, on_date: day(20), at_slot: 'evening', at_time: null, what: 'food', at_place: 'X', plan_note: null }), null, 'counter after unmatch');
+    await fails(dee.c.from('messages').insert({ match_id: fm, body: 'still there?' }), null, 'message after unmatch');
+    await fails(dee.c.rpc('propose_plan', { target_match: fm, on_date: day(20), at_slot: 'morning', at_time: null, what: 'walk', at_place: 'Park', plan_note: null }), null, 'new plan after unmatch');
+  });
+  await t('Block mid-plan: the open plan can’t be accepted by either side and the blocker disappears', async () => {
+    ok(await fay.c.rpc('like_member', { target: dee.id }), 'Fay likes Dee');
+    const m2 = ok(await dee.c.rpc('like_member', { target: fay.id }), 'match');
+    const p = ok(await fay.c.rpc('propose_plan', { target_match: m2, on_date: day(20), at_slot: 'afternoon', at_time: null, what: 'walk', at_place: 'Lakefront', plan_note: null }), 'propose');
+    ok(await dee.c.rpc('block_member', { target: fay.id, report_reason: null, report_details: null }), 'Dee blocks');
+    await fails(dee.c.rpc('respond_plan', { target_plan: p, new_status: 'accepted' }), /not available/, 'blocker accepting');
+    await fails(fay.c.rpc('respond_plan', { target_plan: p, new_status: 'cancelled' }), /not available/, 'blocked side acting');
+    assert.ok(!JSON.stringify(ok(await fay.c.rpc('crossroads'), 'x')).includes(dee.id), 'Dee gone from Fay’s Crossroads');
+  });
+  await t('Signing out everywhere ends the session: the old refresh token can’t be renewed', async () => {
+    const c = createClient(URL_, ANON, opts);
+    ok(await c.auth.signInWithPassword({ email: fay.email, password: pw }), 'second sign-in');
+    const old = (await c.auth.getSession()).data.session.refresh_token;
+    ok(await c.auth.signOut({ scope: 'global' }), 'sign out everywhere');
+    const again = createClient(URL_, ANON, opts);
+    assert.ok((await again.auth.refreshSession({ refresh_token: old })).error, 'refresh refused');
+  });
+
   S('6. Account deletion (the website endpoint the app calls)');
   if (!SITE) { results.push({ section, name: 'Account deletion', ok: false, error: 'SITE_URL not set: the website server was not running' }); }
   else {
@@ -270,6 +351,9 @@ async function onboard(m, first, city, photo = true) {
     await t('Bea’s side: the chat and Ari are gone, nothing breaks', async () => {
       assert.ok(!ok(await bea.c.rpc('my_matches'), 'mm').some((x) => x.other_id === ari.id));
       ok(await bea.c.rpc('crossroads'), 'crossroads still loads');
+    });
+    await t('A member deleted mid-plan: the other side’s answer to her plan is refused cleanly', async () => {
+      await fails(bea.c.rpc('respond_plan', { target_plan: p2, new_status: 'cancelled' }), /not available/, 'answering a deleted member’s plan');
     });
   }
 

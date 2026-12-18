@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/client';
 import { sendToFriend } from '@/lib/share';
 import ActionButton from './ActionButton';
 import { DONE_FOR_MS } from '@/lib/actionState';
+import { respondError } from '@/lib/planErrors';
 import { type Plan, when, what, shareText, uberLink, mapsLink, acceptLabel } from '@/lib/plans';
 import { googleCalLink } from '@/lib/calendar';
 import { checkinDue, localToday } from '@/lib/checkin';
@@ -21,7 +22,7 @@ export default function PlanCard({ plan, me, name, answer, onChange, onSuggest }
   const past = plan.plan_date < localToday(plan.city?.timezone);
   async function checkin(didMeet: boolean) {
     const { error } = await createClient().rpc('answer_meet_checkin', { target_plan: plan.id, did_meet: didMeet });
-    if (error) { setMsg('That did not save. Try again.'); return false; }
+    if (error) { setMsg(respondError(error.message)); return false; }
     setTimeout(() => setMet(didMeet), DONE_FOR_MS);
     return true;
   }

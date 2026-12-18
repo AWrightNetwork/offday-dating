@@ -9,6 +9,7 @@ import Press from './Press';
 import { supabase } from '../lib/supabase';
 import { sendToFriend } from '../lib/share';
 import { DONE_FOR_MS } from '../../../lib/actionState';
+import { respondError } from '../../../lib/planErrors';
 import { type Plan, when, what, shareText, uberLink, mapsLink, acceptLabel } from '../../../lib/plans';
 import { googleCalLink } from '../../../lib/calendar';
 import { checkinDue, localToday } from '../../../lib/checkin';
@@ -23,7 +24,7 @@ export default function PlanCard({ plan, me, name, answer, onChange, onSuggest }
   const mine = plan.proposer_id === me;
   async function checkin(didMeet: boolean) {
     const { error } = await supabase.rpc('answer_meet_checkin', { target_plan: plan.id, did_meet: didMeet });
-    if (error) { setMsg('That did not save. Try again.'); return false; }
+    if (error) { setMsg(respondError(error.message)); return false; }
     setTimeout(() => setMet(didMeet), DONE_FOR_MS); return true;
   }
   async function respond(status: 'accepted' | 'declined' | 'cancelled') {
