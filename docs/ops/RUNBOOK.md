@@ -22,7 +22,7 @@ needs to carry on without re-learning: where things are, how to build and test, 
 - No invitations, emails, posts, scheduling (Buffer), paid services, account or access changes.
 
 ## Build and test
-- Web: `npm ci && npm run check && npx next build` at the repo root (check = types, lint, CSS, 148 database
+- Web: `npm ci && npm run check && npx next build` at the repo root (check = types, lint, CSS, 152 database
   privacy tests on PGlite, unit tests incl. nativeParity).
 - App: `cd mobile && npm ci --legacy-peer-deps && npx tsc --noEmit`.
 - Private backend journey: GitHub Actions workflow e2e.yml (local Supabase from our migrations; push hook to
@@ -38,6 +38,12 @@ needs to carry on without re-learning: where things are, how to build and test, 
   `f__core`). A migration that changes a member function must replace `f__core` and restate the wrapper, never
   `create or replace f` with a plain body (that silently drops the gate). The DB test "every member-callable function
   checks access first" fails if this happens. New member functions must call require_app_access() themselves.
+- Held-back migrations dated before what production already has (e.g. 20261210000100 phone push, written before the
+  gate) run AFTER the gate in production, so the gate never wrapped them. Each needs a companion that gates itself
+  (20261218000400 for phone push) and a PGlite test that replays production's order. Every migration must be loaded by
+  tests/db/privacy.test.mjs (only storage_realtime and more_cities are skipped).
+- Another session may work native-journey at the same time: `git fetch` before pushing, and don't redo a fix it just
+  pushed.
 - native-e2e is cancel-in-progress per branch and also triggers on supabase/** and lib/**. To iterate on the backend
   or browser tests without cancelling a running emulator journey, push to a side branch and dispatch e2e there:
   `gh api -X POST repos/AWrightNetwork/offday-dating/actions/workflows/e2e.yml/dispatches -f ref=<branch>`.
