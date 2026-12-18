@@ -15,6 +15,6 @@ appId: com.offdaydating.app
 - takeScreenshot: 11-plan-received
 - tapOn: "Accept 2:00 PM"
 - extendedWaitUntil:
-    visible: ".*Accepted.*"
+    visible: "(?i).*accepted.*"
     timeout: 20000
 - takeScreenshot: 12-plan-accepted
