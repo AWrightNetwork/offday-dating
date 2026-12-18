@@ -6,8 +6,8 @@ appId: com.offdaydating.app
 - extendedWaitUntil:
     visible: "Add your photos"
     timeout: 60000
-- extendedWaitUntil:
-    visible: "Continue"
+- scrollUntilVisible:
+    element: "Continue"
     timeout: 20000
 - takeScreenshot: 05-resumed-with-photo
 - tapOn: "Continue"
@@ -26,12 +26,16 @@ appId: com.offdaydating.app
     id: "bio"
 - inputText: "Long walks and the best tacos in town."
 - hideKeyboard
+- scrollUntilVisible:
+    element: "Finish"
 - tapOn: "Finish"
 - scrollUntilVisible:
     element: "You’re all set, Ari"
     direction: UP
     timeout: 20000
 - takeScreenshot: 06-payoff
+- scrollUntilVisible:
+    element: "Continue"
 - tapOn: "Continue"
 - extendedWaitUntil:
     visible: "We’re reviewing your profile"
