@@ -1,0 +1,84 @@
+# Physical-device test plan (level 6)
+
+What the simulators can't prove, checked on real phones by the internal group only (Aubrey, Krista). Results go in
+the two-phone test log sheet, tab "Native app (two phones)" (Result dropdown, one row per check). A check passes only
+when it works on both phones it applies to.
+
+## Before it can start (approvals)
+
+| Needed | Why | Register |
+|---|---|---|
+| Plan-accept guards, admin fixes, Suggest a time, account deletion live | The phones talk to the real backend; these must be in it | W10, W13, W1, W3 |
+| iPhone build to Aubrey and Krista through TestFlight (internal group only) | The only way to put a test build on an iPhone | W6, W9 |
+| Android test build to the same two phones (installed by hand, internal only) | Same, for Android | W9 |
+| Two team test accounts on the access list | Nobody outside the group can sign in | (Admin → Access list, after W13) |
+
+Everyone else stays on the waitlist. Nothing goes to a store.
+
+## Phones
+
+- 1 iPhone, recent iOS (Aubrey's or Krista's).
+- 1 Android, ideally mid-range and a year or two old. That is where speed problems show.
+- If possible, one small-screen phone (iPhone SE or mini size) for the keyboard and safe-area checks.
+
+## Session 1: one phone each, about 45 minutes
+
+1. **Install and first open.** The app opens at sign-in in under 3 seconds, with no white flash or crash.
+2. **Sign-in with a real email.** The code arrives within a minute. On iPhone, the code is offered above the keyboard
+   from Mail. Close the app and reopen it: you're still signed in.
+3. **Onboarding with your own photos.**
+   - Pick an iPhone photo (HEIC) and a screenshot. Both upload. Location data is removed (the admin checks the
+     stored file).
+   - Choose your birth date on the phone's own picker.
+   - Type a city with the keyboard open. The suggestions stay visible.
+4. **Leave mid-setup.** Leave the app at the Photos step for 5 minutes, or switch apps, then come back. It resumes at
+   the same step.
+5. **Look and feel.**
+   - Turn on the phone's dark mode. The app stays light and readable, including the clock and battery icons.
+   - Set the largest text size. Nothing is cut off on sign-in, Crossroads, a chat or a plan.
+   - Rotate the phone. The app stays upright.
+6. **Screen reader quick pass (VoiceOver or TalkBack).** Sign-in, Like, Send and Report can be reached and each says
+   what it does.
+7. **One-handed use.** The bottom tabs, Like and Send can be reached with the thumb on a large phone.
+
+## Session 2: two phones together, about 60 minutes
+
+The admin approves both profiles in Admin on the website first. Both phones are set to the same city on the same day
+with an off day.
+
+1. **Crossroads.** Each phone sees the other. A like on both makes a match, and both see "It's a match".
+2. **Push notifications** (real phones only).
+   - Phone A messages. Phone B gets a notification when the app is closed and when it is in the background.
+   - Tapping the notification opens that chat.
+3. **Messaging.** The reply shows on the other phone within 2 seconds. Send while in airplane mode: you get a clear
+   message, and the text isn't lost. Turn the connection back on and send.
+4. **Plans.**
+   - Propose a plan, accept it and decline a second one. Both phones show the right status.
+   - "Suggest a time" works.
+5. **After a plan is accepted.**
+   - Add to calendar: on iPhone, the phone's own New Event screen opens with the right time; on Android, the calendar
+     opens.
+   - Share My Date opens the share sheet with the text.
+   - Directions open the maps app, and Get a ride opens Uber or its web page.
+6. **Safety.**
+   - Report from the chat menu. The admin sees the report.
+   - Unmatch: the chat closes on both phones.
+   - Block from a profile: the person is gone from Crossroads and Discover.
+7. **Edit profile and travel dates.** Changes show on the other phone after a refresh.
+8. **Account deletion.**
+   - Delete one test account: you're back at sign-in.
+   - The admin confirms that the profile, photos and messages are gone.
+   - Signing in again with the same email starts fresh, on the access list.
+
+## Things to watch the whole time
+
+- Crashes or freezes. Note the time, so we can find it in Sentry.
+- Battery and heat during a 30-minute session.
+- Anything that feels slow: more than 1 second after a tap, or scrolling that stutters on Android.
+- Wording that is confusing or wrong for touring crews.
+
+## Done when
+
+- Every row is "Pass" on both phones, or a defect is logged and fixed and the row is passed again.
+- The board's Android and iOS rows move to level 6.
+- Any open defect is either fixed or you've accepted it in writing.
