@@ -180,7 +180,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
       </div>
       <div className="composer-wrap ended-bar">
         <button className="btn" onClick={() => setMenuOpen(true)}>Report {ended.first_name}</button>
-        <p className="meta">Reporting also blocks them. If you&apos;re in danger, call 911.</p>
+        <p className="meta">Reporting also blocks them. If you&apos;re in danger, call your local emergency number (911 in the US).</p>
       </div>
       <ActionMenu open={menuOpen} onClose={() => setMenuOpen(false)} name={ended.first_name} otherId={ended.other_id} startWith="report" />
     </>
