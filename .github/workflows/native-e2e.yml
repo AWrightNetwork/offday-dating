@@ -6,7 +6,7 @@ name: native-e2e
 on:
   push:
     branches: [native-journey]
-    paths: ['mobile/**', 'lib/**', 'tests/native/**', 'scripts/native-e2e.sh', '.github/workflows/native-e2e.yml', 'supabase/**', 'app/api/**']
+    paths: ['mobile/**', '!mobile/.maestro/ios-flows/**', 'lib/**', 'tests/native/**', 'scripts/native-e2e.sh', '.github/workflows/native-e2e.yml', 'supabase/**', 'app/api/**']
   pull_request:
     branches: [mobile-app]
   workflow_dispatch:
