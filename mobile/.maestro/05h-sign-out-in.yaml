@@ -7,8 +7,10 @@ appId: com.offdaydating.app
     visible: "Crossroads"
     timeout: 60000
 - tapOn: "Me"
+# Centred before the tap: scrolled only until "visible", the row sat under the tab bar and the tap opened Discover.
 - scrollUntilVisible:
     element: "Sign out, or delete your account."
+    centerElement: true
 - tapOn: "Sign out, or delete your account."
 - scrollUntilVisible:
     element: "Sign out"
