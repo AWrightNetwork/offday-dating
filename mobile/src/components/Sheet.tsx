@@ -1,6 +1,7 @@
 // Native twin of components/Sheet.tsx (approved 1 Dec 2026, "Soft"): slides up from the bottom (260 ms), follows the
 // finger when dragged down and closes on a flick or past a third of its height; tap outside to close. Under reduced
-// motion it fades in and out (120 ms).
+// motion it fades in and out (120 ms). The sheet is the only scroller: content inside must not add its own (a nested
+// scroller couldn't be scrolled on Android, which hid the Send button on phone-sized screens).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, KeyboardAvoidingView, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { C, T_MOVE, T_REDUCED_FADE } from '../lib/motionTokens';
@@ -48,7 +49,7 @@ export default function Sheet({ open, onClose, title, children }: { open: boolea
         <Animated.View style={[s.sheet, { opacity: fade, transform: [{ translateY: y }] }]} onLayout={(e) => { h.current = e.nativeEvent.layout.height; }}
           accessibilityViewIsModal>
           <View {...pan.panHandlers} style={s.grab}><View style={s.handle} /><Text style={s.title} accessibilityRole="header">{title}</Text></View>
-          <RevealContext.Provider value={reveal}><ScrollView ref={scroller} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">{children}</ScrollView></RevealContext.Provider>
+          <RevealContext.Provider value={reveal}><ScrollView ref={scroller} style={{ flexShrink: 1 }} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" nestedScrollEnabled>{children}</ScrollView></RevealContext.Provider>
         </Animated.View>
       </KeyboardAvoidingView>
     </Modal>

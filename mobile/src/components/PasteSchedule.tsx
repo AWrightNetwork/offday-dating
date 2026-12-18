@@ -3,7 +3,7 @@
 // (lib/parseSchedule), the same city list and server guesses (guess_cities), and the same upsert into `stops`.
 // Difference from the web: PDFs can't be read on the phone yet, so the app says to paste the text instead.
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import Sheet from './Sheet';
 import Press from './Press';
@@ -82,7 +82,7 @@ export default function PasteSchedule({ uid, existing, onDone }: { uid: string; 
     <>
       <Press onPress={() => setOpen(true)} accessibilityRole="button" style={s.open}><Text style={s.openT}>Paste a whole schedule</Text></Press>
       <Sheet open={open} onClose={() => setOpen(false)} title="Add your whole schedule">
-        <ScrollView style={{ maxHeight: 640 }} keyboardShouldPersistTaps="handled">
+        <View>
           <Text style={s.h}>Add your whole schedule</Text>
           <Text style={s.meta}>Upload or paste a day sheet, itinerary, call sheet or routing. We’ll find the dates and cities. Nothing is saved until you tap Add.</Text>
           <Press onPress={pickFile} accessibilityRole="button" style={s.upload}>
@@ -111,7 +111,7 @@ export default function PasteSchedule({ uid, existing, onDone }: { uid: string; 
           </> : null}
           {msg ? <Text style={s.warn} accessibilityRole="alert">{msg}</Text> : null}
           <ActionButton label={ready.length ? `Add ${ready.length} date${ready.length === 1 ? '' : 's'}` : 'Add dates'} done="Added" disabled={!ready.length} onAction={save} />
-        </ScrollView>
+        </View>
       </Sheet>
     </>
   );

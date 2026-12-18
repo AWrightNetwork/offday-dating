@@ -2,7 +2,7 @@
 // off day". Used to edit a profile (Me → Edit profile) and, with isNew, in onboarding: there it also asks for date
 // of birth, the 18+ confirmation, the no-background-checks disclosure and the Terms agreement, exactly as the web.
 import { useEffect, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Linking, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import Press from './Press';
 import Sheet from './Sheet';
 import CityPicker from './CityPicker';
@@ -55,7 +55,7 @@ export default function ProfileForm({ initial, isNew, onSave, saveLabel }: { ini
       <ActionButton label={saveLabel ?? (isNew ? 'Create my profile' : 'Save profile')} done={isNew ? undefined : 'Saved'} disabled={!ok} onAction={() => onSave(v)} />
       <Sheet open={rolesOpen} onClose={() => setRolesOpen(false)} title="Industry and department">
         <Text style={s.sheetH}>Industry and department</Text>
-        <ScrollView style={{ maxHeight: 520 }}>
+        <View>
           {industries.map((ind) => (
             <View key={ind}>
               <Text style={s.ind}>{ind}</Text>
@@ -65,7 +65,7 @@ export default function ProfileForm({ initial, isNew, onSave, saveLabel }: { ini
                   {v.role_category_id === r.id && <Text style={{ color: C.blue, fontWeight: '800' }}>✓</Text>}
                 </Press>))}
             </View>))}
-        </ScrollView>
+        </View>
       </Sheet>
     </View>
   );

@@ -65,7 +65,7 @@ export default function PlanSheet({ open, onClose, matchId, name, shared, onSent
 
   return (
     <Sheet open={open} onClose={onClose} title={counter ? 'Suggest another time' : 'Plan our off day'}>
-      <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 620 }}>
+      <View>
         <Text style={f.h}>{counter ? 'Suggest another time' : 'Plan our off day'}</Text>
         <Text style={f.meta}>{counter ? `Change what doesn't work for you. ${name} can accept or suggest another time.` : `Suggest a time and a public place. ${name} can accept or suggest another time.`}</Text>
         <Text style={f.label}>Which day</Text>
@@ -94,7 +94,7 @@ export default function PlanSheet({ open, onClose, matchId, name, shared, onSent
         <Field label="Note (optional)" value={note} onChange={setNote} max={300} placeholder="I'm free after 2" />
         {err ? <Text style={p.warn} accessibilityRole="alert">{err}</Text> : null}
         <ActionButton label={counter ? `Send new time to ${name}` : `Send plan to ${name}`} done="Sent" disabled={!day || place.trim().length < 2} onAction={send} />
-      </ScrollView>
+      </View>
     </Sheet>
   );
 }

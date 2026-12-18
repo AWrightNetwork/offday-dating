@@ -168,10 +168,10 @@ export default function Onboarding() {
           </Nav>
           <Sheet open={deptOpen} onClose={() => setDeptOpen(false)} title="Department">
             <Text style={s.sheetH}>Department</Text>
-            <ScrollView style={{ maxHeight: 480 }}>{roles.filter((r) => r.industry === industry).map((r) => (
+            <View>{roles.filter((r) => r.industry === industry).map((r) => (
               <Press key={r.id} onPress={() => { setRoleCat(r.id); setDeptOpen(false); }} accessibilityRole="radio" accessibilityState={{ checked: roleCat === r.id }} style={s.roleRow}>
                 <Text style={[s.roleT, roleCat === r.id && { color: C.blueInk, fontWeight: '800' }]}>{r.name}</Text>{roleCat === r.id && <Text style={{ color: C.blue, fontWeight: '800' }}>✓</Text>}</Press>))}
-            </ScrollView>
+            </View>
           </Sheet>
         </>}
 
