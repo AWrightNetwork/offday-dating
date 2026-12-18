@@ -25,9 +25,7 @@ appId: com.offdaydating.app
     visible: "Unmatch Dee\\?"
     timeout: 10000
 - takeScreenshot: 12i-unmatch-confirm
-- tapOn:
-    text: "Unmatch"
-    index: 1
+- tapOn: "Unmatch"
 - extendedWaitUntil:
     notVisible: "Unmatch Dee\\?"
     timeout: 20000
