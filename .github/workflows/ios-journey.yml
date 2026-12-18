@@ -1,104 +1,34 @@
-# iOS full journey against a throwaway test backend, without a paid database branch.
-# GitHub's Mac machines can't run Docker, so the backend runs on a Linux machine in the same run (the same local stack
-# the Android journey uses: migrations + seed, Mailpit, the website), and the Mac reaches it through temporary
-# Cloudflare quick tunnels (free, no account). Everything is created for this run and gone when it ends: no production
-# data, no live project, no stored credentials. Test build only: nothing is signed, submitted or released.
+# iOS full journey on the iPhone simulator against a throwaway test backend running on the same Mac.
+# Everything happens inside this one GitHub machine and disappears with it: the same local stack the Android journey
+# uses (migrations + seed, test mailbox, the website), run in Docker through Colima on GitHub's Intel Mac image (the
+# Apple-silicon images can't run Docker). No tunnels, no outside services, no stored credentials, no production data.
+# Test build only: nothing is signed for distribution, submitted or released.
 name: ios-journey
 on:
   workflow_dispatch:
   push:
     branches: [native-journey]
-    paths: ['mobile/.maestro/ios-flows/**', 'scripts/ios-e2e.sh', '.github/workflows/ios-journey.yml']
+    paths: ['mobile/.maestro/ios-flows/**', 'scripts/ios-e2e.sh', 'scripts/ios-backend.sh', '.github/workflows/ios-journey.yml']
 permissions:
   contents: write
-  actions: read
 concurrency:
   group: ios-journey-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  backend:
-    runs-on: ubuntu-latest
-    timeout-minutes: 100
+  ios:
+    runs-on: macos-15-intel
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
-      - name: Open three temporary tunnels (API, test mailbox, website)
-        run: |
-          curl -fsSL -o cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
-          chmod +x cloudflared; ./cloudflared --version
-          # A tunnel counts once it is registered and Cloudflare routes to it (any HTTP status but 530, "tunnel not
-          # connected"; the service behind it isn't running yet). The first DNS lookup waits 30 s after registration so
-          # a too-early "no such name" can't be cached. Not answering within 2 minutes: replaced, up to 4 tries.
-          edge() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$1"; }
-          open_tunnel() {
-            local p=$1 try u
-            for try in 1 2 3 4; do
-              nohup ./cloudflared tunnel --no-autoupdate --url http://127.0.0.1:$p > tunnel-$p.log 2>&1 & echo $! > tunnel-$p.pid
-              u=""; for i in $(seq 1 30); do u=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' tunnel-$p.log | head -1); [ -n "$u" ] && break; sleep 2; done
-              if [ -n "$u" ]; then
-                for i in $(seq 1 30); do grep -q "Registered tunnel connection" tunnel-$p.log && break; sleep 2; done
-                sleep 30
-                seen=""; for i in $(seq 1 24); do c=$(edge "$u"); seen="$seen $c"; [ "$c" != "000" ] && [ "$c" != "530" ] && { echo "T$p=$u" >> tunnels.env; echo "port $p: $u (try $try, edge answered $c)"; return 0; }; sleep 5; done
-                echo "port $p: answers seen:$seen"; getent hosts "${u#https://}" || echo "  (name does not resolve here)"
-              fi
-              echo "port $p: tunnel try $try never answered; replacing it"; cat tunnel-$p.log | cut -c1-200 | tail -25
-              kill "$(cat tunnel-$p.pid)" 2>/dev/null || true; sleep 3
-            done
-            return 1
-          }
-          for p in 54321 54324 3000; do open_tunnel $p || { echo "could not open a working tunnel for port $p"; exit 1; }; done
-      - run: npm ci
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: '26.3' }
       - uses: supabase/setup-cli@v1
         with: { version: 2.122.1 }
-      - name: Start the throwaway test backend (migrations + seed)
-        run: supabase start || { sleep 45; supabase stop --no-backup || true; supabase start; }
-      - name: Read its keys; switch off the push call-out to the live site
-        run: |
-          supabase status -o env > .sb.env
-          set -a; . ./.sb.env; set +a
-          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "create or replace function public.on_notification_push() returns trigger language plpgsql as \$\$ begin return new; end \$\$;"
-          { cat tunnels.env; echo "ANON=$ANON_KEY"; echo "SERVICE=$SERVICE_ROLE_KEY"; } > backend.env
-          echo "SUPABASE_URL=$API_URL" >> $GITHUB_ENV; echo "SUPABASE_ANON_KEY=$ANON_KEY" >> $GITHUB_ENV
-      - name: Build and start the website against the test backend
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ env.SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.SUPABASE_ANON_KEY }}
-        run: |
-          set -a; . ./tunnels.env; set +a
-          NEXT_PUBLIC_SITE_URL=$T3000 npx next build > next-build.log 2>&1 || (tail -50 next-build.log; exit 1)
-          nohup npx next start -p 3000 > next.log 2>&1 &
-          for i in $(seq 1 60); do curl -s -o /dev/null http://localhost:3000/login && break; sleep 1; done
-      - name: Check the tunnels answer
-        run: |
-          set -a; . ./tunnels.env; set +a
-          c() { curl -fs -o /dev/null --max-time 15 "$@"; }
-          for t in "$T54321/auth/v1/health" "$T54324/api/v1/messages" "$T3000/login"; do
-            for i in $(seq 1 60); do c "$t" -H "apikey: $SUPABASE_ANON_KEY" && break; sleep 5; done
-            c "$t" -H "apikey: $SUPABASE_ANON_KEY" || { echo "not reachable: $t (HTTP $(curl -s -o /dev/null -w "%{http_code}" "$t"))"; tail -20 tunnel-*.log; exit 1; }
-          done
-          echo tunnels ok
-      - name: Hand the addresses to the Mac job
-        uses: actions/upload-artifact@v4
-        with: { name: ios-backend, path: backend.env, retention-days: 1 }
-      - name: Stay up until the Mac job is finished
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          for i in $(seq 1 170); do
-            gh api repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts --jq '.artifacts[].name' | grep -qx ios-done && { echo "Mac job finished"; exit 0; }
-            sleep 30
-          done
-          echo "Mac job did not report back within 85 minutes"
-  ios:
-    runs-on: macos-26
-    timeout-minutes: 100
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
-      - uses: maxim-lobanov/setup-xcode@v1
-        with: { xcode-version: latest-stable }
       - run: npm ci
+      - name: Start the throwaway backend in the background (Docker, Supabase, website) while the app builds
+        run: nohup bash scripts/ios-backend.sh > backend.log 2>&1 &
       - name: Install app packages
         working-directory: mobile
         run: npm ci --legacy-peer-deps
@@ -109,52 +39,44 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: mobile/ios/Pods
-          key: pods-${{ runner.os }}-${{ hashFiles('mobile/ios/Podfile.lock', 'mobile/package-lock.json') }}
+          key: pods-intel-${{ hashFiles('mobile/ios/Podfile.lock', 'mobile/package-lock.json') }}
       - name: Install native dependencies
         working-directory: mobile/ios
         run: pod install
-      - name: Wait for the test backend's addresses
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          for i in $(seq 1 60); do
-            id=$(gh api repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts --jq '.artifacts[]|select(.name=="ios-backend")|.id' | head -1)
-            [ -n "$id" ] && break; sleep 20
-          done
-          [ -n "$id" ] || { echo "backend never came up"; exit 1; }
-          gh api repos/${{ github.repository }}/actions/artifacts/$id/zip > b.zip && unzip -o b.zip
-          set -a; . ./backend.env; set +a
-          echo "::add-mask::$SERVICE"
-          { echo "SUPABASE_URL=$T54321"; echo "SUPABASE_ANON_KEY=$ANON"; echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE"; echo "MAILPIT_URL=$T54324"; echo "SITE=$T3000"; } >> $GITHUB_ENV
-      # Signed "to run locally" (no Apple account, simulator only) so the keychain works, as on a real phone; an
-      # unsigned build can't save the sign-in to the keychain.
-      - name: Build for the simulator against the test backend (local signing only)
+      - name: Build for the simulator against the local backend (local signing only)
         working-directory: mobile/ios
         env: { SENTRY_DISABLE_AUTO_UPLOAD: 'true' }
         run: |
-          export EXPO_PUBLIC_SUPABASE_URL=$SUPABASE_URL EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$SUPABASE_ANON_KEY EXPO_PUBLIC_SITE_URL=$SITE
+          # The local backend is plain http on this Mac: allow local networking in this test build only.
+          PLIST=$(ls */Info.plist | grep -v Pods | head -1)
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" "$PLIST" 2>/dev/null || \
+            /usr/libexec/PlistBuddy -c "Set :NSAppTransportSecurity:NSAllowsLocalNetworking true" "$PLIST"
+          export EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 EXPO_PUBLIC_SITE_URL=http://127.0.0.1:3000
+          export EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$(node -e "console.log(require('../../scripts/local-keys.json').anon)")
           WS=$(ls -d *.xcworkspace | head -1); SCHEME=$(basename "$WS" .xcworkspace)
           xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM= \
             COMPILER_INDEX_STORE_ENABLE=NO > xcodebuild.log 2>&1 || { grep -E "error:|BUILD FAILED" -A2 xcodebuild.log | head -80; exit 1; }
           APP=$(find build/Build/Products -name "*.app" -maxdepth 3 | head -1); echo "APP=$PWD/$APP" >> $GITHUB_ENV
+      - name: Wait for the backend
+        run: |
+          for i in $(seq 1 120); do [ -f backend.ready ] && break; [ -f backend.failed ] && break; sleep 10; done
+          tail -40 backend.log
+          [ -f backend.ready ] || { echo "backend did not come up"; exit 1; }
+          cat backend.env >> $GITHUB_ENV
       - name: Install Maestro
         run: curl -Ls "https://get.maestro.mobile.dev" | bash
       - name: iOS journey on the simulator
         shell: bash
         run: |
-          DEV=$(xcrun simctl list devices available -j | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s).devices;for(const k of Object.keys(j).reverse()){const d=j[k].find(x=>/^iPhone/.test(x.name));if(d){console.log(d.udid);return}}})')
-          xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b; xcrun simctl install "$DEV" "$APP"
+          DEV=$(xcrun simctl list devices available -j | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s).devices;const ks=Object.keys(j).filter(k=>/iOS-26/.test(k)).reverse();for(const k of ks){const d=j[k].find(x=>/^iPhone/.test(x.name));if(d){console.log(d.udid);return}}})')
+          echo "Simulator: $DEV"; xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b; xcrun simctl install "$DEV" "$APP"
           export DEV; bash scripts/ios-e2e.sh
-      - name: Tell the backend job it can stop
-        if: always()
-        run: echo done > done.txt
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: ios-done, path: done.txt, retention-days: 1 }
       - name: Post results on the commit
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          { echo "**iOS journey (simulator, throwaway backend)** ($(date -u +%FT%TZ)) on \`${GITHUB_SHA::7}\`"; echo '```'; tail -c 60000 ios-e2e/results.txt 2>/dev/null || echo "journey did not start"; echo '```'; } > body.md
+          { echo "**iOS journey (simulator, local throwaway backend on the same Mac)** ($(date -u +%FT%TZ)) on \`${GITHUB_SHA::7}\`"; echo '```'
+            tail -c 60000 ios-e2e/results.txt 2>/dev/null || { echo "journey did not start; backend log:"; tail -30 backend.log 2>/dev/null; }; echo '```'; } > body.md
           gh api repos/${{ github.repository }}/commits/${{ github.sha }}/comments -F body=@body.md > /dev/null

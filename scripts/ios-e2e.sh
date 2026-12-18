@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Runs on the macOS job of ios-journey.yml. Maestro drives the real iOS app (simulator) as Ari; the harness plays the
-# other members and the review team against the throwaway test backend on the Linux job, reached through tunnels.
+# other members and the review team against the throwaway test backend on the same Mac (scripts/ios-backend.sh).
 set -Eeuo pipefail
-export PATH="$HOME/.maestro/bin:$PATH" E2E_TUNNEL=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=240000 MAESTRO_CLI_NO_ANALYTICS=1
+export PATH="$HOME/.maestro/bin:$PATH" MAESTRO_DRIVER_STARTUP_TIMEOUT=240000 MAESTRO_CLI_NO_ANALYTICS=1
 H="node tests/native/harness.mjs"
 F=mobile/.maestro/ios-flows
 OUT=ios-e2e; mkdir -p "$OUT"

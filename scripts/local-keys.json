@@ -1,0 +1,4 @@
+{
+  "_note": "The Supabase CLI's public demo key for a LOCAL test stack (default local JWT secret). Not a secret, works only against a throwaway local backend. The iOS build needs it before the backend is up; scripts/ios-backend.sh checks it matches.",
+  "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0"
+}
