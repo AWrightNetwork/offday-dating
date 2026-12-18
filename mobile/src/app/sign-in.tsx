@@ -1,7 +1,7 @@
 // Same Supabase email sign-in as the website, but the member types the code from the email (8 digits today;
 // 6 to 10 accepted in case the project setting changes), so a link opening in the wrong browser can't break sign-in.
 import { useState } from 'react';
-import { KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import ActionButton from '../components/ActionButton';
 import Press from '../components/Press';
 import { C } from '../lib/motionTokens';
@@ -16,7 +16,9 @@ export default function SignIn() {
 
   async function sendCode() {
     setError(null);
-    const { error: e } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true } });
+    let e: unknown = null;
+    try { ({ error: e } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true } })); }
+    catch (thrown) { e = thrown; }   // no connection: say so instead of only shaking the button
     if (e) { setError('We couldn’t send the code. Check the email and try again.'); return false; }
     setSent(true); return true;
   }
@@ -30,14 +32,17 @@ export default function SignIn() {
   }
 
   return (
-    <KeyboardAvoidingView style={s.wrap} behavior="padding">
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+    {/* Tapping outside a field closes the keyboard (iPhone's email keyboard has no key for it). */}
+    <Pressable style={s.wrap} onPress={Keyboard.dismiss} accessible={false}>
       <Text style={s.brand} accessibilityRole="header">Off Day</Text>
       <Text style={s.h1}>Your next city could change everything.</Text>
       {!sent ? (
         <View style={s.form}>
           <Text style={s.label}>Email</Text>
           <TextInput style={s.input} value={email} onChangeText={setEmail} accessibilityLabel="Email" testID="email" autoCapitalize="none" autoComplete="email"
-            keyboardType="email-address" textContentType="emailAddress" placeholder="you@example.com" />
+            keyboardType="email-address" textContentType="emailAddress" placeholder="you@example.com"
+            returnKeyType="send" onSubmitEditing={() => { if (email.includes('@')) sendCode(); }} />
           <ActionButton label="Email me a sign-in code" disabled={!email.includes('@')} onAction={sendCode} />
         </View>
       ) : (
@@ -49,8 +54,9 @@ export default function SignIn() {
           <Press onPress={() => { setSent(false); setCode(''); }} style={s.center} accessibilityRole="button"><Text style={s.link}>Use a different email</Text></Press>
         </View>
       )}
-      {error && <Text style={s.error}>{error}</Text>}
+      {error && <Text style={s.error} accessibilityRole="alert">{error}</Text>}
       <Text style={s.meta}>18+ only. By continuing you agree to the Terms and Privacy Policy at offdaydating.com.</Text>
+    </Pressable>
     </KeyboardAvoidingView>
   );
 }
