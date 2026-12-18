@@ -1483,6 +1483,37 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
   });
 }
 
+// ---------------------------------------------------------------- access list: people without a profile yet
+{
+  await db.exec(readFileSync(new URL('../../supabase/migrations/20261218000300_access_audit_no_profile.sql', import.meta.url), 'utf8'));
+  const W = '00000000-0000-4000-8000-00000000c0e9';   // signed up, waitlisted, never made a profile
+  await db.query("insert into auth.users (id, email) values ($1, 'waiting.one@outsider.test')", [W]);
+  await test('Access list: an admin can let in someone who signed up but has no profile yet, and take it back; both logged', async () => {
+    assert.equal((await as(U.admin, "select public.admin_grant_access('Waiting.One@outsider.test', 'pilot member, rigger') ok"))[0].ok, true);
+    let a = (await db.query("select member_id, note from public.admin_audit where action = 'access_granted' order by id desc limit 1")).rows[0];
+    assert.equal(a.member_id, null); assert.match(a.note, /rigger \(waiting\.one@outsider\.test\)/);
+    assert.equal((await as(W, 'select public.has_app_access() ok'))[0].ok, true, 'they can now sign in and set up');
+    assert.equal((await as(U.admin, "select public.admin_revoke_access('waiting.one@outsider.test', 'changed plans') ok"))[0].ok, true);
+    a = (await db.query("select action, note from public.admin_audit where action = 'access_revoked' order by id desc limit 1")).rows[0];
+    assert.match(a.note, /changed plans \(waiting\.one@outsider\.test\)/);
+    assert.equal((await as(W, 'select public.has_app_access() ok'))[0].ok, false);
+  });
+  await test('Access list: for someone with a profile the log still links to them (no email in the note)', async () => {
+    await as(U.admin, "select public.admin_revoke_access('tester.one@team.test', 'end of window')");
+    const a = (await db.query("select member_id, note from public.admin_audit where action = 'access_revoked' order by id desc limit 1")).rows[0];
+    assert.ok(a.member_id, 'linked to the member'); assert.equal(a.note, 'end of window');
+    await as(U.admin, "select public.admin_grant_access('tester.one@team.test', 'back again')");
+  });
+  await test('Access list fix: rollback runs cleanly (in a transaction, then undone)', async () => {
+    const sql = readFileSync(new URL('../../supabase/rollback/20261218_access_audit_no_profile_rollback.sql', import.meta.url), 'utf8');
+    await db.exec('begin');
+    try {
+      await db.exec(sql);
+      assert.doesNotMatch((await db.query("select prosrc from pg_proc where proname = 'admin_grant_access'")).rows[0].prosrc, /public\.profiles p join/);
+    } finally { await db.exec('rollback'); }
+  });
+}
+
 // ---------------------------------------------------------------- report
 const pass = results.filter((r) => r.ok).length;
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : '\n      ' + r.err}`);
