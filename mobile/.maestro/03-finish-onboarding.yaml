@@ -16,6 +16,26 @@ appId: com.offdaydating.app
     direction: UP
     timeout: 20000
 - scrollUntilVisible:
+    element: "Choose a date"
+- tapOn: "Choose a date"
+- tapOn: "OK"
+- tapOn:
+    id: "city-city"
+- inputText: "Denv"
+- extendedWaitUntil:
+    visible: "Denver.*"
+    timeout: 15000
+- tapOn: "Denver.*"
+- hideKeyboard
+- tapOn: "Off day"
+- scrollUntilVisible:
+    element: "\\+ Add stop"
+- tapOn: "\\+ Add stop"
+- extendedWaitUntil:
+    visible: ".*Off day.*Change or remove"
+    timeout: 20000
+- takeScreenshot: 05b-date-added
+- scrollUntilVisible:
     element: "Continue"
 - tapOn: "Continue"
 - scrollUntilVisible:

@@ -30,6 +30,11 @@ sleep 20
 adb shell settings put global hide_error_dialogs 1 || true
 adb shell input keyevent KEYCODE_HOME || true
 adb install -r mobile/android/app/build/outputs/apk/release/app-release.apk
+# A real picture in the phone's gallery for the photo step (a generated image; no person in it).
+convert -size 900x1200 gradient:'#5b8def'-'#1f3b73' -fill white -draw "circle 450,420 450,600" -quality 85 /tmp/ari.jpg
+adb push /tmp/ari.jpg /sdcard/Pictures/ari.jpg
+adb shell content call --method scan_volume --uri content://media --arg external_primary >/dev/null 2>&1 || \
+  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/ari.jpg >/dev/null
 adb reverse tcp:54321 tcp:54321 || true
 adb reverse tcp:3000 tcp:3000 || true
 
@@ -38,9 +43,10 @@ ARI=$(node -e "console.log(require('./.native-state.json').ari)")
 run "$F/01-sign-in.yaml" -e ARI_EMAIL="$ARI";                 pass "Sign-in: email code requested from the app"
 CODE=$($H otp)
 run "$F/02-code-and-profile.yaml" -e CODE="$CODE";            pass "Code accepted; onboarding steps 1 and 2 saved"
-$H ariPhotoAndDates;                                          pass "Backend has Ari's profile and work exactly as entered on the phone"
-run "$F/03-finish-onboarding.yaml";                           pass "Onboarding resumed after closing the app; finished; sent for review"
-$H approveAri;                                                pass "Backend: Ari in review with the bio typed on the phone; approved"
+run "$F/02b-add-photo.yaml";                                  pass "Photo picked from the phone's gallery, resized and uploaded"
+$H checkOnboardingSaved;                                      pass "Backend has Ari's profile, work and the photo exactly as entered on the phone"
+run "$F/03-finish-onboarding.yaml";                           pass "Onboarding resumed after closing the app; a date added by hand; finished; sent for review"
+$H approveAri;                                                pass "Backend: Ari in review with the bio and the Denver date entered on the phone; approved"
 run "$F/04-match-and-message.yaml";                           pass "Crossroads shows Bea; like makes a match; message sent"
 $H beaReplies;                                                pass "Backend: match exists and Ari's message arrived for Bea; Bea replied and proposed a plan"
 if maestro test --test-output-dir "$OUT" "$F/05a-live-reply.yaml"; then pass "Bea's reply arrived live in the open chat"; else echo "⚠ Bea's reply did not arrive live within 30 s; reopening the chat (logged as a defect to fix)" | tee -a "$OUT/results.txt"; fi
