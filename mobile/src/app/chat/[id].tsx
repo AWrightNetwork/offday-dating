@@ -217,7 +217,7 @@ export default function Chat() {
           ListFooterComponent={<Text style={s.sys}>{ended.first_name} ended this chat. It stays here for 30 days in case you need to report something.</Text>} />
         <View style={[s.endedBar, { paddingBottom: insets.bottom + 12 }]}>
           <Press onPress={() => setMenuOpen(true)} accessibilityRole="button" style={s.reportBtn}><Text style={s.reportBtnT}>Report {ended.first_name}</Text></Press>
-          <Text style={s.topS}>Reporting also blocks them. If you’re in danger, call 911.</Text>
+          <Text style={s.topS}>Reporting also blocks them. If you’re in danger, call your local emergency number (911 in the US).</Text>
         </View>
         <ActionMenu open={menuOpen} onClose={() => setMenuOpen(false)} name={ended.first_name} otherId={ended.other_id} startWith="report" />
       </View>);
