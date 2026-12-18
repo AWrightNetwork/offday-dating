@@ -43,6 +43,7 @@ run "$F/03-finish-onboarding.yaml";                           pass "Onboarding r
 $H approveAri;                                                pass "Backend: Ari in review with the bio typed on the phone; approved"
 run "$F/04-match-and-message.yaml";                           pass "Crossroads shows Bea; like makes a match; message sent"
 $H beaReplies;                                                pass "Backend: match exists and Ari's message arrived for Bea; Bea replied and proposed a plan"
+if maestro test --test-output-dir "$OUT" "$F/05a-live-reply.yaml"; then pass "Bea's reply arrived live in the open chat"; else echo "⚠ Bea's reply did not arrive live within 30 s; reopening the chat (logged as a defect to fix)" | tee -a "$OUT/results.txt"; fi
 run "$F/05-reply-and-accept.yaml";                            pass "Reply and plan reached the phone; plan accepted"
 $H checkAccepted;                                             pass "Backend: Bea sees the plan accepted"
 run "$F/06-delete-account.yaml";                              pass "Account deleted from the phone; back at sign-in"

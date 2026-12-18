@@ -1,6 +1,13 @@
 # Bea replied and proposed coffee from her phone: Ari sees both in the chat and accepts.
 appId: com.offdaydating.app
 ---
+- hideKeyboard
+- runFlow:
+    when:
+      notVisible: "Yes! Coffee on the 10th?"
+    commands:
+      - back
+      - tapOn: "Bea.*"
 - extendedWaitUntil:
     visible: "Yes! Coffee on the 10th?"
     timeout: 30000

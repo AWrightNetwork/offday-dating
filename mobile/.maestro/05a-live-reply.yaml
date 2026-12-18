@@ -1,0 +1,8 @@
+# Bea's reply should arrive live while Ari's chat is open (no refresh).
+appId: com.offdaydating.app
+---
+- hideKeyboard
+- extendedWaitUntil:
+    visible: "Yes! Coffee on the 10th?"
+    timeout: 30000
+- takeScreenshot: 11a-live-reply
