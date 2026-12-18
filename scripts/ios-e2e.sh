@@ -2,7 +2,7 @@
 # Runs on the macOS job of ios-journey.yml. Maestro drives the real iOS app (simulator) as Ari; the harness plays the
 # other members and the review team against the throwaway test backend on the Linux job, reached through tunnels.
 set -Eeuo pipefail
-export PATH="$HOME/.maestro/bin:$PATH" E2E_TUNNEL=1
+export PATH="$HOME/.maestro/bin:$PATH" E2E_TUNNEL=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=240000 MAESTRO_CLI_NO_ANALYTICS=1
 H="node tests/native/harness.mjs"
 F=mobile/.maestro/ios-flows
 OUT=ios-e2e; mkdir -p "$OUT"
@@ -20,6 +20,8 @@ diagnose() {
 run() { if ! maestro --device "$DEV" test --test-output-dir "$OUT" "$@"; then diagnose; exit 1; fi; }
 
 xcrun simctl addmedia "$DEV" tests/native/fixtures/gallery.jpg
+# Warm up Maestro's iPhone driver once (a slow Mac can take minutes the first time); retry up to three times.
+for i in 1 2 3; do maestro --device "$DEV" hierarchy >/dev/null 2>&1 && break; echo "driver not ready yet (try $i)"; sleep 20; done
 $H setup;                                    pass "Throwaway backend (via tunnel) ready: Bea approved in Denver, Ari on the access list"
 ARI=$(node -e "console.log(require('./.native-state.json').ari)")
 run "$F/01-sign-in.yaml" -e ARI_EMAIL="$ARI"; pass "iPhone: sign-in code requested from the app"
