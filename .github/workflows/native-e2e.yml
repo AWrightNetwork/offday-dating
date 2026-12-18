@@ -12,7 +12,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-concurrency: { group: native-e2e-${{ github.ref }}, cancel-in-progress: true }
+concurrency:
+  group: native-e2e-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   android:
     runs-on: ubuntu-latest

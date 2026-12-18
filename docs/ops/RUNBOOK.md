@@ -30,6 +30,10 @@ needs to carry on without re-learning: where things are, how to build and test, 
   available in the session container, so anything needing Supabase or an emulator runs in Actions.
 - Job-level `if: hashFiles(...)` is not allowed in workflows: it stops the whole workflow from starting (0 jobs).
   That silently broke CI 10-17 Dec.
+- Before pushing a workflow: `python3 -c "import yaml;yaml.safe_load(open(f))"` on it. A `${{ }}` inside a `{ … }`
+  flow mapping is invalid YAML and the workflow silently never starts (0 jobs).
+- Realtime tests: wait for the channel's `system` message (extension postgres_changes, status ok) before
+  inserting; SUBSCRIBED alone can come before the change feed is attached (flaky 1 in 3 otherwise).
 - Pin action versions (supabase/setup-cli is pinned to 2.122.1: "latest" hit a rate limit).
 - `| tee` in a workflow step needs `set -o pipefail` or failures pass.
 - Browser preview of the app (sample data, level 3 evidence only): copy mobile/src and lib to a scratch folder,
