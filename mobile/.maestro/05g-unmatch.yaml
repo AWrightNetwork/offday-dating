@@ -1,0 +1,46 @@
+# Dee (off in Denver too) already liked Ari. Ari likes her back on Crossroads, then unmatches from the chat menu.
+appId: com.offdaydating.app
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Crossroads"
+    timeout: 60000
+- scrollUntilVisible:
+    element: "Like Dee"
+    timeout: 30000
+- tapOn: "Like Dee"
+- extendedWaitUntil:
+    visible: "It’s a match"
+    timeout: 20000
+- tapOn: "Keep looking"
+- tapOn: "Messages"
+- extendedWaitUntil:
+    visible: "Dee.*"
+    timeout: 20000
+- tapOn: "Dee.*"
+- tapOn: "Options for Dee"
+- tapOn: "Unmatch"
+- extendedWaitUntil:
+    visible: "Unmatch Dee\\?"
+    timeout: 10000
+- takeScreenshot: 12i-unmatch-confirm
+- tapOn:
+    text: "Unmatch"
+    index: 1
+- extendedWaitUntil:
+    notVisible: "Unmatch Dee\\?"
+    timeout: 20000
+- takeScreenshot: 12j-unmatched
+# Android back button from a sub-screen returns inside the app, it doesn't close it.
+- tapOn: "Me"
+- scrollUntilVisible:
+    element: "My travel schedule"
+- tapOn: "My travel schedule"
+- extendedWaitUntil:
+    visible: "Add a date"
+    timeout: 20000
+- back
+- extendedWaitUntil:
+    visible: "My travel schedule"
+    timeout: 10000

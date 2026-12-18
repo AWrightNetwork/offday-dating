@@ -1,0 +1,27 @@
+# Sign out from Me, then back at sign-in request a new code for the same email.
+appId: com.offdaydating.app
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Crossroads"
+    timeout: 60000
+- tapOn: "Me"
+- scrollUntilVisible:
+    element: "Sign out, or delete your account."
+- tapOn: "Sign out, or delete your account."
+- scrollUntilVisible:
+    element: "Sign out"
+- tapOn: "Sign out"
+- extendedWaitUntil:
+    visible: "Email me a sign-in code"
+    timeout: 20000
+- tapOn:
+    id: "email"
+- inputText: ${ARI_EMAIL}
+- tapOn: "Your next city could change everything."
+- tapOn: "Email me a sign-in code"
+- extendedWaitUntil:
+    visible:
+      id: "code"
+    timeout: 30000

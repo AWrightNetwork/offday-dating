@@ -1,0 +1,50 @@
+# Me → My travel schedule: add a work day in Austin on a later date (DAY of this month, or of next month when
+# NEXT_MONTH is true), then change it to an off day.
+# The harness checks the backend has exactly that stop.
+appId: com.offdaydating.app
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Crossroads"
+    timeout: 60000
+- tapOn: "Me"
+- scrollUntilVisible:
+    element: "My travel schedule"
+- tapOn: "My travel schedule"
+- extendedWaitUntil:
+    visible: "Add a date"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "Choose a date"
+- tapOn: "Choose a date"
+- runFlow:
+    when:
+      true: ${NEXT_MONTH == 'true'}
+    commands:
+      - tapOn: "Next month"
+- tapOn:
+    text: "${DAY}|${DAY} .*"
+- tapOn: "OK"
+- tapOn:
+    id: "city-city"
+- inputText: "Austi"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Austin TX"
+    timeout: 15000
+- tapOn: "Austin TX"
+- tapOn: "Work day"
+- scrollUntilVisible:
+    element: "\\+ Add stop"
+- tapOn: "\\+ Add stop"
+- extendedWaitUntil:
+    visible: ".*Work day.*Change or remove"
+    timeout: 20000
+- takeScreenshot: 12g-stop-added
+- tapOn: ".*Work day.*Change or remove"
+- tapOn: "Off day"
+- extendedWaitUntil:
+    visible: ".*Off day.*Change or remove"
+    timeout: 20000
+- takeScreenshot: 12h-stop-changed

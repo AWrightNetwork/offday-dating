@@ -59,6 +59,16 @@ run "$F/05d-report-block.yaml";                               pass "Reported and
 $H checkBlockedAndReported;                                   pass "Backend: report saved for the team, block saved, chat ended for both"
 run "$F/05e-edit-profile.yaml";                               pass "Edited the profile on the phone (role) and saved"
 $H checkProfileEdited;                                        pass "Backend: the new role is saved; verification and birth date untouched"
+$H deeLikesAri;                                               pass "Backend: Dee approved in Denver and has liked Ari"
+run "$F/05g-unmatch.yaml";                                    pass "Liked Dee back (match), unmatched from the chat menu; Android Back stays in the app"
+$H checkUnmatched;                                            pass "Backend: match with Dee ended for both; nobody reported"
+read RDAY RNEXT <<<"$($H pickDay)"
+run "$F/05f-travel-schedule.yaml" -e DAY="$RDAY" -e NEXT_MONTH="$RNEXT"; pass "Me → My travel schedule: added Austin as a work day, changed it to an off day"
+$H checkTravelSchedule;                                       pass "Backend: the Austin stop is saved with the change"
+$H clearMail
+run "$F/05h-sign-out-in.yaml" -e ARI_EMAIL="$ARI";            pass "Signed out; asked for a new code at sign-in"
+CODE=$($H otp)
+run "$F/05i-code-back-in.yaml" -e CODE="$CODE";               pass "Signed back in with the new code; stays signed in after closing and reopening the app"
 run "$F/06-delete-account.yaml";                              pass "Account deleted from the phone; back at sign-in"
 $H checkDeleted;                                              pass "Backend: account, profile, photos and files, dates, messages and plans removed"
 echo "ALL NATIVE JOURNEY STEPS PASSED" | tee -a "$OUT/results.txt"

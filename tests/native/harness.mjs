@@ -37,6 +37,47 @@ async function photo(c, id) {
 }
 
 const steps = {
+  // Before 05g: Dee, also off in Denver today, is approved and has already liked Ari.
+  async deeLikesAri() {
+    const DEN = await city('Denver');
+    state.dee = `dee.${state.tag}@e2e.test`;
+    const u = ok(await admin.auth.admin.createUser({ email: state.dee, password: state.pw, email_confirm: true }), 'user dee').user;
+    state.deeId = u.id;
+    ok(await admin.from('app_access').insert({ email: state.dee, note: 'native e2e' }), 'allowlist dee');
+    const dee = await signIn(state.dee), boss = await signIn(state.boss);
+    ok(await dee.from('profiles').insert({ id: state.deeId, first_name: 'Dee', birth_date: '1993-03-03', home_city_id: DEN, mode: 'date', terms_version: '2026-11-30' }), 'Dee profile');
+    await photo(dee, state.deeId);
+    ok(await dee.from('stops').insert([{ user_id: state.deeId, stop_date: day(0), city_id: DEN, day_type: 'off' }]), 'Dee stop');
+    ok(await dee.rpc('submit_for_review'), 'submit Dee'); ok(await boss.rpc('admin_approve', { target: state.deeId, note: 'native e2e' }), 'approve Dee');
+    ok(await dee.rpc('like_member', { target: await ariId() }), 'Dee likes Ari');
+    save(); console.log('Dee approved in Denver and has liked Ari');
+  },
+  async checkUnmatched() {
+    const id = await ariId();
+    const [a, b] = [id, state.deeId].sort();
+    const m = ok(await admin.from('matches').select('id, ended_at').eq('user_a', a).eq('user_b', b), 'match');
+    assert.equal(m.length, 1, 'Ari and Dee matched from the phone');
+    assert.ok(m[0].ended_at, 'the match is ended after Unmatch');
+    const r = ok(await admin.from('reports').select('id').eq('reporter_id', id).eq('reported_id', state.deeId), 'reports');
+    assert.equal(r.length, 0, 'unmatching reports nobody');
+    console.log('matched, then unmatched from the phone; the match is ended and nobody was reported');
+  },
+  // For 05f: which day to pick in the date picker (three days from now), and whether that is next month.
+  async pickDay() {
+    const now = new Date(), t = new Date(Date.now() + 3 * 864e5);
+    state.routeDay = t.toISOString().slice(0, 10); save();
+    process.stdout.write(`${t.getDate()} ${t.getMonth() !== now.getMonth()}`);
+  },
+  async checkTravelSchedule() {
+    const id = await ariId();
+    const rows = ok(await admin.from('stops').select('stop_date, day_type, cities(name)').eq('user_id', id).eq('stop_date', state.routeDay), 'stops');
+    assert.equal(rows.length, 1, 'the stop added on the phone is saved for ' + state.routeDay);
+    assert.equal(rows[0].cities.name, 'Austin', 'in Austin');
+    assert.equal(rows[0].day_type, 'off', 'changed to an off day');
+    console.log('travel schedule: Austin on', state.routeDay, 'saved and changed to an off day');
+  },
+  // Before signing in again: empty the test mailbox so the next code read is the new one, not the first.
+  async clearMail() { await fetch(MAIL + '/api/v1/messages', { method: 'DELETE' }).catch(() => null); console.log('test mailbox emptied'); },
   // Before the app starts: Ari's email on the access list; Bea and an admin exist, Bea approved and in Denver on day 10.
   async setup() {
     const tag = Date.now().toString(36);

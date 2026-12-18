@@ -1,0 +1,17 @@
+# Enter the new code: an approved member lands straight on Crossroads; the app is then closed and reopened and stays
+# signed in (the saved, encrypted session is read back).
+appId: com.offdaydating.app
+---
+- tapOn:
+    id: "code"
+- inputText: ${CODE}
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Crossroads"
+    timeout: 60000
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Crossroads"
+    timeout: 60000
+- takeScreenshot: 12k-signed-back-in
