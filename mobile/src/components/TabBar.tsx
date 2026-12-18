@@ -6,6 +6,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
+import { ownChannel } from '../lib/realtime';
 import { useSession } from '../lib/session';
 import Press from './Press';
 import { IconCards, IconChat, IconCross, IconMe } from './Icons';
@@ -37,7 +38,7 @@ export default function TabBar() {
         .then(({ count }) => setNewCross((count ?? 0) > 0));
     };
     load();
-    const ch = supabase.channel('notif-' + uid)
+    const ch = ownChannel('notif-' + uid)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${uid}` }, load).subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [uid]);

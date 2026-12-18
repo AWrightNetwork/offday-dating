@@ -26,7 +26,7 @@ export default function TabBar({ userId }: { userId: string }) {
         .then(({ count }) => setNewCross((count ?? 0) > 0));
     };
     load();
-    const ch = sb.channel('notif-' + userId)
+    const ch = sb.channel(`notif-${userId}:${Math.random().toString(36).slice(2, 10)}`)   // unique: two tab bars must never share a channel
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` }, load)
       .subscribe();
     return () => { sb.removeChannel(ch); };

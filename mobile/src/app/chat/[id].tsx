@@ -23,6 +23,7 @@ import { fmtDate, type Card, type Shared } from '../../../../lib/format';
 import { type Plan, shareText } from '../../../../lib/plans';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '../../lib/supabase';
+import { ownChannel, sharedChannel } from '../../lib/realtime';
 import Press from '../../components/Press';
 import { useSession } from '../../lib/session';
 import { limitMessage } from '../../../../lib/errors';
@@ -117,7 +118,7 @@ export default function Chat() {
       setOther(live);
     });
     loadPlans();
-    const ch = supabase.channel('plans-' + id)
+    const ch = ownChannel('plans-' + id)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'plans', filter: `match_id=eq.${id}` }, () => loadPlans()).subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [id, loadPlans]);
@@ -141,7 +142,7 @@ export default function Chat() {
         setLoaded(true);
       });
     supabase.rpc('mark_match_read', { target_match: id });
-    const ch = supabase.channel('chat-' + id)
+    const ch = sharedChannel('chat-' + id)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `match_id=eq.${id}` }, (p) => {
         const m = p.new as Msg;
         setMsgs((all) => (all.some((x) => x.id === m.id) ? all : [...all, m]));

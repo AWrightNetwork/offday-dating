@@ -6,7 +6,7 @@ name: ios-sim
 on:
   push:
     branches: [native-journey]
-    paths: ['mobile/src/**', 'mobile/package*.json', 'mobile/app.json', 'mobile/.maestro/ios-flows/**', 'lib/**', '.github/workflows/ios-sim.yml']
+    paths: ['mobile/src/**', 'mobile/package*.json', 'mobile/app.json', 'mobile/.maestro/ios-flows/00-smoke-offline.yaml', 'lib/**', '.github/workflows/ios-sim.yml']
   workflow_dispatch:
 permissions:
   contents: write
