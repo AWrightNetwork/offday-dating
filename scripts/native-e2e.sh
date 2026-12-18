@@ -9,6 +9,18 @@ OUT=native-e2e; mkdir -p "$OUT"
 log() { echo "::group::$1"; }
 end() { echo "::endgroup::"; }
 pass() { echo "✓ $1" | tee -a "$OUT/results.txt"; }
+# On any failure: what the screen showed (visible text and labels) and the app's JavaScript log, into the job log
+# and the results comment, because the build agent can't download artifacts.
+diagnose() {
+  echo "✗ failed; screen at the time:" | tee -a "$OUT/results.txt"
+  maestro hierarchy 2>/dev/null | node -e '
+    let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const out=[];const walk=n=>{if(!n)return;const a=n.attributes||{};
+    const t=[a.text,a["accessibilityText"],a["hintText"]].filter(Boolean).join(" | ");if(t)out.push((a.enabled==="false"?"[disabled] ":"")+(a.checked==="true"?"[on] ":"")+t);
+    (n.children||[]).forEach(walk)};try{walk(JSON.parse(s))}catch(e){out.push("no hierarchy")}console.log(out.slice(0,80).map(x=>"  "+x).join("\n"))})' | tee -a "$OUT/results.txt"
+  echo "app log (last lines):" | tee -a "$OUT/results.txt"
+  adb logcat -d -s ReactNativeJS:V ReactNative:E AndroidRuntime:E 2>/dev/null | tail -40 | cut -c1-220 | tee -a "$OUT/results.txt"
+}
+trap diagnose ERR
 run() { maestro test --format junit --output "$OUT/$(basename "$1" .yaml).xml" --test-output-dir "$OUT" "$@"; }
 
 adb install -r mobile/android/app/build/outputs/apk/release/app-release.apk
