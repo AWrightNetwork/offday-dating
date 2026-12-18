@@ -153,8 +153,9 @@ const lastAudit = async (id) => ok(await admin.from('admin_audit').select('actio
     await page.locator(`tr[data-email="${email}"]`).filter({ hasText: 'Signed up' }).waitFor({ timeout: 10000 });
     assert.equal(ok(await c.rpc('has_app_access'), 'access after'), true, 'access granted');
     ok(await c.from('profiles').insert({ id: u.user.id, first_name: 'Nia', birth_date: '1992-02-02', home_city_id: DEN, mode: 'date', terms_version: '2026-11-30' }), 'newcomer creates a profile');
-    const a = ok(await admin.from('admin_audit').select('action, note').eq('member_id', u.user.id).order('at', { ascending: false }).limit(1).single(), 'audit');
-    assert.equal(a.action, 'access_granted'); assert.match(a.note, /lighting/);
+    // No profile existed when access was given, so the log names the email instead of linking a profile.
+    const a = ok(await admin.from('admin_audit').select('action, member_id, note').eq('action', 'access_granted').order('at', { ascending: false }).limit(1).single(), 'audit');
+    assert.match(a.note, /lighting/); assert.ok(a.note.includes(email), 'the email is in the log note'); assert.equal(a.member_id, null);
     state.newcomer = { email, c };
   });
   await t('Access list: removing access needs a reason and cuts the person off at once', async () => {
