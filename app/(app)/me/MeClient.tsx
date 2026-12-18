@@ -13,15 +13,15 @@ import MotionToggle from '@/components/MotionToggle';
 import FeedbackSettings from '@/components/FeedbackSettings';
 import { createClient } from '@/lib/supabase/client';
 import { limitMessage } from '@/lib/errors';
+import { profileEditPatch } from '@/lib/profileEdit';
 
 export default function MeClient({ uid, profile, discretion, verification, founding = false }: { uid: string; profile: ProfileValues; discretion: Discretion; verification: string; founding?: boolean }) {
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
   async function save(v: ProfileValues) {
     setSaving(true);
-    // Birth date can't be changed after sign-up, so it's left out of the update.
-    const rest: Partial<ProfileValues> = { ...v }; delete rest.birth_date;
-    const { error } = await createClient().from('profiles').update({ ...rest, first_name: v.first_name.trim() }).eq('id', uid);
+    // Only the fields a member may change (birth date, status and verification never go out).
+    const { error } = await createClient().from('profiles').update(profileEditPatch(v)).eq('id', uid);
     setSaving(false); setMsg(error ? (limitMessage(error) ?? 'Could not save.') : 'Profile saved.');
   }
   return (

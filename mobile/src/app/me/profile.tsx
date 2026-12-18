@@ -8,6 +8,7 @@ import Skeleton from '../../components/Skeleton';
 import { supabase } from '../../lib/supabase';
 import { useSession } from '../../lib/session';
 import { limitMessage } from '../../../../lib/errors';
+import { profileEditPatch } from '../../../../lib/profileEdit';
 
 export default function EditProfile() {
   const { session } = useSession();
@@ -21,8 +22,8 @@ export default function EditProfile() {
   }, [uid]);
   useEffect(() => { load(); }, [load]);
   async function save(v: ProfileValues) {
-    const rest: Partial<ProfileValues> = { ...v }; delete rest.birth_date;
-    const { error } = await supabase.from('profiles').update({ ...rest, first_name: v.first_name.trim() }).eq('id', uid!);
+    // Only the fields a member may change. Sending the loaded `verification` back made every save fail.
+    const { error } = await supabase.from('profiles').update(profileEditPatch(v)).eq('id', uid!);
     setMsg(error ? { ok: false, t: limitMessage(error) ?? 'Could not save.' } : { ok: true, t: 'Profile saved.' });
     return !error;
   }

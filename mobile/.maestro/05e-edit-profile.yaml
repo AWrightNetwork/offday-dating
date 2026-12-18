@@ -1,0 +1,29 @@
+# Me → Edit profile: change the role and save. The harness checks the change reached the backend and that nothing the
+# member may not change (verification, birth date) was touched. (Every save used to fail with "Could not save.")
+appId: com.offdaydating.app
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Crossroads"
+    timeout: 60000
+- tapOn: "Me"
+- scrollUntilVisible:
+    element: "Edit profile"
+- tapOn: "Edit profile"
+- scrollUntilVisible:
+    element:
+      id: "role-title"
+    timeout: 20000
+- tapOn:
+    id: "role-title"
+- eraseText: 80
+- inputText: "Stage manager"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Save profile"
+- tapOn: "Save profile"
+- extendedWaitUntil:
+    visible: "Profile saved."
+    timeout: 20000
+- takeScreenshot: 12b-profile-saved

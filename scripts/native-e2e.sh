@@ -57,6 +57,8 @@ run "$F/05c-discover-pass.yaml";                              pass "Discover sho
 $H checkDeclinedAndPassed;                                    pass "Backend: Bea sees the decline; the swipe is saved as a pass"
 run "$F/05d-report-block.yaml";                               pass "Reported and blocked Bea from the chat menu"
 $H checkBlockedAndReported;                                   pass "Backend: report saved for the team, block saved, chat ended for both"
+run "$F/05e-edit-profile.yaml";                               pass "Edited the profile on the phone (role) and saved"
+$H checkProfileEdited;                                        pass "Backend: the new role is saved; verification and birth date untouched"
 run "$F/06-delete-account.yaml";                              pass "Account deleted from the phone; back at sign-in"
 $H checkDeleted;                                              pass "Backend: account, profile, photos and files, dates, messages and plans removed"
 echo "ALL NATIVE JOURNEY STEPS PASSED" | tee -a "$OUT/results.txt"

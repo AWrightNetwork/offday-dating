@@ -7,6 +7,7 @@ const files = readdirSync(dir).filter((f) => f.endsWith('.test.ts')).sort();
 // Newer Node versions read TypeScript on their own; older ones need the flag.
 const flags = process.features?.typescript ? ['--no-warnings'] : ['--experimental-strip-types', '--no-warnings'];
 for (const f of files) {
-  execFileSync(process.execPath, [...flags, new URL(f, dir).pathname], { stdio: 'inherit' });
+  const resolver = new URL('./ts-resolve.mjs', import.meta.url).pathname;   // "./format" → "./format.ts" in shared lib files
+  execFileSync(process.execPath, [...flags, '--import', resolver, new URL(f, dir).pathname], { stdio: 'inherit' });
 }
 console.log(`unit tests: ${files.length} files passed`);

@@ -42,7 +42,7 @@ export default function ProfileForm({ initial, isNew, onSave, saveLabel }: { ini
         <Press onPress={() => setRolesOpen(true)} accessibilityRole="button" accessibilityLabel={`Industry and department, ${role ? role.name : 'choose'}`} style={[s.input, { justifyContent: 'center' }]}>
           <Text style={{ fontSize: 16, color: role ? C.ink : '#9a9db0' }}>{role ? `${role.industry} · ${role.name}` : 'Choose'}</Text></Press>
       </Field>
-      <Field label="Your role"><TextInput style={s.input} maxLength={60} placeholder="Monitor engineer, 1st AD, stage manager" placeholderTextColor="#9a9db0" value={v.role_title} onChangeText={(t) => set('role_title', t)} accessibilityLabel="Your role" /></Field>
+      <Field label="Your role"><TextInput style={s.input} maxLength={60} placeholder="Monitor engineer, 1st AD, stage manager" placeholderTextColor="#9a9db0" value={v.role_title} onChangeText={(t) => set('role_title', t)} accessibilityLabel="Your role" testID="role-title" /></Field>
       <CityPicker label="Home base" value={v.home_city_id} onChange={(id) => set('home_city_id', id)} />
       <Field label="My perfect off day"><TextInput style={[s.input, s.area]} multiline maxLength={500} placeholder="Sleep past call time, find the best tacos in town…" placeholderTextColor="#9a9db0" value={v.bio} onChangeText={(t) => set('bio', t)} accessibilityLabel="My perfect off day" /></Field>
       {isNew && <>

@@ -154,6 +154,14 @@ const steps = {
     assert.ok(!ok(await bea.rpc('my_matches'), 'mm').some((x) => x.other_id === id), 'the chat ended for Bea too');
     console.log('report and block from the phone: saved for the team, chat ended for both');
   },
+  async checkProfileEdited() {
+    const id = await ariId();
+    const p = ok(await admin.from('profiles').select('role_title, verification, birth_date, status').eq('id', id).single(), 'Ari profile');
+    assert.equal(p.role_title, 'Stage manager', 'the role edited on the phone is saved');
+    assert.equal(p.verification, 'unverified', 'verification untouched'); assert.equal(p.status, 'approved', 'still approved');
+    assert.ok(p.birth_date, 'birth date kept');
+    console.log('profile edited on the phone: role saved; verification, status and birth date untouched');
+  },
   async checkDeleted() {
     const id = await ariId();
     const u = await admin.auth.admin.getUserById(id);
