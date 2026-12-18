@@ -113,14 +113,17 @@ jobs:
           set -a; . ./backend.env; set +a
           echo "::add-mask::$SERVICE"
           { echo "SUPABASE_URL=$T54321"; echo "SUPABASE_ANON_KEY=$ANON"; echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE"; echo "MAILPIT_URL=$T54324"; echo "SITE=$T3000"; } >> $GITHUB_ENV
-      - name: Build for the simulator against the test backend (no signing)
+      # Signed "to run locally" (no Apple account, simulator only) so the keychain works, as on a real phone; an
+      # unsigned build can't save the sign-in to the keychain.
+      - name: Build for the simulator against the test backend (local signing only)
         working-directory: mobile/ios
         env: { SENTRY_DISABLE_AUTO_UPLOAD: 'true' }
         run: |
           export EXPO_PUBLIC_SUPABASE_URL=$SUPABASE_URL EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$SUPABASE_ANON_KEY EXPO_PUBLIC_SITE_URL=$SITE
           WS=$(ls -d *.xcworkspace | head -1); SCHEME=$(basename "$WS" .xcworkspace)
           xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM= \
             COMPILER_INDEX_STORE_ENABLE=NO > xcodebuild.log 2>&1 || { grep -E "error:|BUILD FAILED" -A2 xcodebuild.log | head -80; exit 1; }
           APP=$(find build/Build/Products -name "*.app" -maxdepth 3 | head -1); echo "APP=$PWD/$APP" >> $GITHUB_ENV
       - name: Install Maestro

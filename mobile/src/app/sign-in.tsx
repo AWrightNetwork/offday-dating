@@ -26,7 +26,13 @@ export default function SignIn() {
   const codeOk = digits.length >= 6 && digits.length <= 10;
   async function verify() {
     setError(null);
-    const { error: e } = await supabase.auth.verifyOtp({ email: email.trim(), token: digits, type: 'email' });
+    let e: unknown = null;
+    try { ({ error: e } = await supabase.auth.verifyOtp({ email: email.trim(), token: digits, type: 'email' })); }
+    catch (thrown) {
+      // Not the code: the connection dropped or the phone couldn't save the sign-in. Say so instead of doing nothing.
+      console.warn('sign-in failed', thrown);
+      setError('We couldn’t sign you in. Check your connection and try again.'); return false;
+    }
     if (e) { setError('That code didn’t work. Codes expire after an hour; send a new one if needed.'); return false; }
     router.replace('/'); return true;
   }

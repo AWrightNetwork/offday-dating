@@ -14,7 +14,7 @@ diagnose() {
     const t=[a.text,a.accessibilityText,a.hintText,a.title,a.value].filter(Boolean).join(" | ");if(t)out.push((a.enabled==="false"?"[disabled] ":"")+t);
     (n.children||[]).forEach(walk)};try{walk(JSON.parse(s))}catch(e){out.push("no hierarchy")}console.log([...new Set(out)].slice(0,80).map(x=>"  "+x).join("\n"))})' | tee -a "$OUT/results.txt"
   echo "app log (errors):" | tee -a "$OUT/results.txt"
-  xcrun simctl spawn "$DEV" log show --last 3m --predicate 'process == "OffDay" AND (messageType == error OR eventMessage CONTAINS "ReactNativeJS")' 2>/dev/null \
+  xcrun simctl spawn "$DEV" log show --last 3m --predicate 'process == "OffDay" AND (subsystem == "com.facebook.react.log" OR eventMessage CONTAINS "ReactNativeJS" OR eventMessage CONTAINS "sign-in failed" OR eventMessage CONTAINS[c] "keychain")' 2>/dev/null \
     | grep -v -e XCTAutomation -e CHHaptic -e UIKBFeedback | tail -25 | cut -c1-240 | tee -a "$OUT/results.txt" || true
 }
 run() { if ! maestro --device "$DEV" test --test-output-dir "$OUT" "$@"; then diagnose; exit 1; fi; }
