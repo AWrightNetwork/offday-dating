@@ -1,0 +1,13 @@
+import { strict as assert } from 'node:assert';
+import { randomBytes } from 'node:crypto';
+import { encryptWith, decryptWith, keyToHex, isLegacyPlain } from '../../mobile/src/lib/sessionCrypto.ts';
+const session = JSON.stringify({ access_token: 'eyJ.secret.part', refresh_token: 'r3fr3sh', user: { email: 'a@b.c' } });
+const key = new Uint8Array(randomBytes(32));
+const enc = encryptWith(key, session);
+assert.ok(!enc.includes('secret') && !enc.includes('r3fr3sh') && /^[0-9a-f]+$/.test(enc), 'nothing readable at rest');
+assert.equal(decryptWith(keyToHex(key), enc), session, 'round trip');
+assert.notEqual(decryptWith(keyToHex(new Uint8Array(randomBytes(32))), enc), session, 'another key cannot read it');
+const key2 = new Uint8Array(randomBytes(32));
+assert.notEqual(encryptWith(key2, session), enc, 'a fresh key each write gives a different value');
+assert.ok(isLegacyPlain(session) && !isLegacyPlain(enc), 'old plain sessions are recognised for migration');
+console.log('nativeSessionCrypto: ok');
