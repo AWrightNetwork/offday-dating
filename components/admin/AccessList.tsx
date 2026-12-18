@@ -27,14 +27,14 @@ export default function AccessList({ onMessage }: { onMessage: (m: string) => vo
     const who = email.trim().toLowerCase();
     const { error } = await createClient().rpc('admin_grant_access', { member_email: who, note: why.trim() });
     setBusy(false);
-    if (error) { onMessage(error.message === 'add a short reason' ? 'Add a short reason (it goes in the decision log).' : 'Could not add that email. Check it and try again.'); return; }
+    if (error) { onMessage(error.message === 'add a short reason' ? 'Add a short reason (it goes in the decision log).' : `Could not add that email (${error.message}).`); return; }
     onMessage(`${who} can now sign in. Approve their profile once they send it.`); setEmail(''); setWhy(''); load();
   };
   const remove = async (r: Row) => {
     const note = window.prompt(`Remove access for ${r.email}? They are signed out of everything at once.\n\nReason (goes in the decision log):`);
     if (note === null) return;
     const { data, error } = await createClient().rpc('admin_revoke_access', { member_email: r.email, note: note.trim() });
-    onMessage(error ? (error.message === 'add a short reason' ? 'Add a short reason (at least 5 characters).' : 'Could not remove access. Try again.')
+    onMessage(error ? (error.message === 'add a short reason' ? 'Add a short reason (at least 5 characters).' : `Could not remove access (${error.message}).`)
       : data ? `${r.email} no longer has access. Logged.` : `${r.email} had no access to remove.`);
     load();
   };

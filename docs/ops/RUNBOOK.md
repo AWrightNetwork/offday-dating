@@ -34,6 +34,16 @@ needs to carry on without re-learning: where things are, how to build and test, 
   flow mapping is invalid YAML and the workflow silently never starts (0 jobs).
 - Realtime tests: wait for the channel's `system` message (extension postgres_changes, status ok) before
   inserting; SUBSCRIBED alone can come before the change feed is attached (flaky 1 in 3 otherwise).
+- Access gate trap: since 20261210000300 every member function `f` is a wrapper (require_app_access, then
+  `f__core`). A migration that changes a member function must replace `f__core` and restate the wrapper, never
+  `create or replace f` with a plain body (that silently drops the gate). The DB test "every member-callable function
+  checks access first" fails if this happens. New member functions must call require_app_access() themselves.
+- native-e2e is cancel-in-progress per branch and also triggers on supabase/** and lib/**. To iterate on the backend
+  or browser tests without cancelling a running emulator journey, push to a side branch and dispatch e2e there:
+  `gh api -X POST repos/AWrightNetwork/offday-dating/actions/workflows/e2e.yml/dispatches -f ref=<branch>`.
+- e2e.yml also runs tests/e2e/admin-review.web.mjs (Playwright 1.63.0, Chromium) after the journey: Admin in a real
+  browser. Sign-in there uses admin.generateLink's hashed_token through /auth/confirm, so no email is sent.
+- Unit tests can import shared lib files with extensionless imports (scripts/ts-resolve.mjs, test-only).
 - Pin action versions (supabase/setup-cli is pinned to 2.122.1: "latest" hit a rate limit).
 - `| tee` in a workflow step needs `set -o pipefail` or failures pass.
 - Browser preview of the app (sample data, level 3 evidence only): copy mobile/src and lib to a scratch folder,
@@ -47,6 +57,10 @@ needs to carry on without re-learning: where things are, how to build and test, 
 - Every board status change carries its evidence (test name and count, run link or commit).
 
 ## Known gaps (update as they close)
-- Emulator journey (board A1) not built yet: plan is Maestro flows on an Android emulator in Actions, app built
-  pointing at the private Supabase from e2e.yml (host 10.0.2.2), the second member driven by the test harness.
+- Android emulator journey (A1) runs in native-e2e.yml: Maestro flows in mobile/.maestro, harness in
+  tests/native/harness.mjs, driver scripts/native-e2e.sh. Never press hideKeyboard when no keyboard is open (it is
+  Back on Android and leaves the app).
+- iOS full journey needs a test database beside the Mac simulator (W12).
+- Production Supabase read-only checks: the Supabase connector refused list_migrations on the production project on
+  18 Dec (no permission), so which migrations are live can't be confirmed from a session.
 - CI on mobile-app has the same hashFiles bug; it is fixed when native-journey is merged into it at release.
