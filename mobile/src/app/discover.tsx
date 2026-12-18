@@ -84,7 +84,8 @@ export default function Discover() {
         : <View style={s.end}>
             <Text style={s.endB}>You’ve seen everyone for now</Text>
             <Text style={s.endT}>Add more dates to your route to meet people in more cities. New members show up here as soon as they’re approved.</Text>
-            <Text style={s.endT}>Add travel dates at app.offdaydating.com for now.</Text>
+            <Press onPress={() => router.push('/route')} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>
+              <Text style={[s.endT, { color: C.blueInk, fontWeight: '800' }]}>Add travel dates →</Text></Press>
           </View>}
       {undo && (
         <Animated.View style={[s.toast, { opacity: toast, transform: reducedMotion() ? [] : [{ translateY: toast.interpolate({ inputRange: [0, 1], outputRange: [-12, 0] }) }] }]}
