@@ -10,6 +10,7 @@ appId: com.offdaydating.app
 - tapOn: "Me"
 - scrollUntilVisible:
     element: "Edit profile"
+    centerElement: true   # not behind the floating tab bar
 - tapOn: "Edit profile"
 - scrollUntilVisible:
     element:

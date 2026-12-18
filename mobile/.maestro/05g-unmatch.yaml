@@ -34,6 +34,7 @@ appId: com.offdaydating.app
 - tapOn: "Me"
 - scrollUntilVisible:
     element: "My travel schedule"
+    centerElement: true   # not behind the floating tab bar
 - tapOn: "My travel schedule"
 - extendedWaitUntil:
     visible: "Add a date"
