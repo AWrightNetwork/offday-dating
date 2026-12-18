@@ -2,7 +2,9 @@
 # Everything happens inside this one GitHub machine and disappears with it: the same local stack the Android journey
 # uses (migrations + seed, test mailbox, the website), run in Docker through Colima on GitHub's Intel Mac image (the
 # Apple-silicon images can't run Docker). No tunnels, no outside services, no stored credentials, no production data.
-# Test build only: nothing is signed for distribution, submitted or released.
+# The app is compiled on an Apple-silicon Mac (it needs Xcode 26.6; the Intel image tops out at 26.3) for the Intel
+# simulator and handed over as a GitHub artifact of this run. Test build only: nothing is signed for distribution,
+# submitted or released.
 name: ios-journey
 on:
   workflow_dispatch:
@@ -11,24 +13,20 @@ on:
     paths: ['mobile/.maestro/ios-flows/**', 'scripts/ios-e2e.sh', 'scripts/ios-backend.sh', '.github/workflows/ios-journey.yml']
 permissions:
   contents: write
+  actions: read
 concurrency:
   group: ios-journey-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  ios:
-    runs-on: macos-15-intel
-    timeout-minutes: 150
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
+        with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
       - uses: maxim-lobanov/setup-xcode@v1
-        with: { xcode-version: '26.3' }
-      - uses: supabase/setup-cli@v1
-        with: { version: 2.122.1 }
-      - run: npm ci
-      - name: Start the throwaway backend in the background (Docker, Supabase, website) while the app builds
-        run: nohup bash scripts/ios-backend.sh > backend.log 2>&1 &
+        with: { xcode-version: latest-stable }
       - name: Install app packages
         working-directory: mobile
         run: npm ci --legacy-peer-deps
@@ -39,15 +37,15 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: mobile/ios/Pods
-          key: pods-intel-${{ hashFiles('mobile/ios/Podfile.lock', 'mobile/package-lock.json') }}
+          key: pods-${{ runner.os }}-${{ hashFiles('mobile/ios/Podfile.lock', 'mobile/package-lock.json') }}
       - name: Install native dependencies
         working-directory: mobile/ios
         run: pod install
-      - name: Build for the simulator against the local backend (local signing only)
+      - name: Build for the Intel simulator against the local backend (local signing only)
         working-directory: mobile/ios
         env: { SENTRY_DISABLE_AUTO_UPLOAD: 'true' }
         run: |
-          # The local backend is plain http on this Mac: allow local networking in this test build only.
+          # The local backend is plain http on the test Mac: allow local networking in this test build only.
           PLIST=$(ls */Info.plist | grep -v Pods | head -1)
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" "$PLIST" 2>/dev/null || \
             /usr/libexec/PlistBuddy -c "Set :NSAppTransportSecurity:NSAllowsLocalNetworking true" "$PLIST"
@@ -55,13 +53,42 @@ jobs:
           export EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$(node -e "console.log(require('../../scripts/local-keys.json').anon)")
           WS=$(ls -d *.xcworkspace | head -1); SCHEME=$(basename "$WS" .xcworkspace)
           xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM= \
             COMPILER_INDEX_STORE_ENABLE=NO > xcodebuild.log 2>&1 || { grep -E "error:|BUILD FAILED" -A2 xcodebuild.log | head -80; exit 1; }
-          APP=$(find build/Build/Products -name "*.app" -maxdepth 3 | head -1); echo "APP=$PWD/$APP" >> $GITHUB_ENV
+          APP=$(find build/Build/Products -name "*.app" -maxdepth 3 | head -1)
+          lipo -info "$APP/$(basename "$APP" .app)"
+          ditto -c -k --keepParent "$APP" "$GITHUB_WORKSPACE/OffDay-sim.zip"
+      - uses: actions/upload-artifact@v4
+        with: { name: ios-sim-app, path: OffDay-sim.zip, retention-days: 1 }
+  journey:
+    runs-on: macos-15-intel
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: supabase/setup-cli@v1
+        with: { version: 2.122.1 }
+      - run: npm ci
+      - name: Start the throwaway backend in the background (Docker, Supabase, website)
+        run: nohup bash scripts/ios-backend.sh > backend.log 2>&1 &
+      - name: Wait for the app build from the other Mac
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          for i in $(seq 1 120); do
+            id=$(gh api repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts --jq '.artifacts[]|select(.name=="ios-sim-app")|.id' | head -1)
+            [ -n "$id" ] && break
+            st=$(gh api repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs --jq '.jobs[]|select(.name=="build")|.conclusion')
+            [ "$st" = failure ] && { echo "the app build failed"; exit 1; }
+            sleep 20
+          done
+          [ -n "$id" ] || { echo "no app build arrived"; exit 1; }
+          gh api repos/${{ github.repository }}/actions/artifacts/$id/zip > a.zip && unzip -oq a.zip && unzip -oq OffDay-sim.zip -d sim-app
+          echo "APP=$PWD/$(ls -d sim-app/*.app | head -1)" >> $GITHUB_ENV
       - name: Wait for the backend
         run: |
-          for i in $(seq 1 120); do [ -f backend.ready ] && break; [ -f backend.failed ] && break; sleep 10; done
+          for i in $(seq 1 150); do [ -f backend.ready ] && break; [ -f backend.failed ] && break; sleep 10; done
           tail -40 backend.log
           [ -f backend.ready ] || { echo "backend did not come up"; exit 1; }
           cat backend.env >> $GITHUB_ENV
@@ -70,7 +97,8 @@ jobs:
       - name: iOS journey on the simulator
         shell: bash
         run: |
-          DEV=$(xcrun simctl list devices available -j | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s).devices;const ks=Object.keys(j).filter(k=>/iOS-26/.test(k)).reverse();for(const k of ks){const d=j[k].find(x=>/^iPhone/.test(x.name));if(d){console.log(d.udid);return}}})')
+          xcrun simctl list runtimes | tail -4
+          DEV=$(xcrun simctl list devices available -j | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s).devices;const ks=Object.keys(j).filter(k=>/iOS/.test(k)).sort().reverse();for(const k of ks){const d=j[k].find(x=>/^iPhone/.test(x.name));if(d){console.log(d.udid);return}}})')
           echo "Simulator: $DEV"; xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b; xcrun simctl install "$DEV" "$APP"
           export DEV; bash scripts/ios-e2e.sh
       - name: Post results on the commit
