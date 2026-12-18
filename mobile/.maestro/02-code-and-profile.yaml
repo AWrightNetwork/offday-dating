@@ -43,7 +43,7 @@ appId: com.offdaydating.app
 - scrollUntilVisible:
     element: "Choose"
 - tapOn: "Choose"
-- tapOn: "Film and TV crew"
+- tapOn: "Film and TV production"
 - scrollUntilVisible:
     element: "Continue"
 - tapOn: "Continue"
