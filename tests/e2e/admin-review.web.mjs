@@ -21,6 +21,7 @@ const opts = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = createClient(URL_, SERVICE, opts);
 const ok = (r, what) => { if (r.error) throw new Error(`${what}: ${r.error.message}`); return r.data; };
 const results = [];
+const state = {};
 async function t(name, fn) {
   try { await fn(); results.push({ name, ok: true }); console.log(`  ✓ ${name}`); }
   catch (e) { results.push({ name, ok: false, error: String(e?.message ?? e).slice(0, 400) }); console.log(`  ✗ ${name}\n      ${String(e?.message ?? e).split('\n')[0]}`); }
@@ -125,6 +126,37 @@ const lastAudit = async (id) => ok(await admin.from('admin_audit').select('actio
     assert.equal(await h.getByRole('button', { name: 'Apply again' }).count(), 0, 'no Apply again before 90 days');
     const r = await hal.c.rpc('submit_for_review');
     assert.ok(r.error && /reapply from/.test(r.error.message), 'early reapply refused by the database');
+  });
+  await t('Access list: the admin gives a new email access without SQL; that person can then set up a profile', async () => {
+    const email = `newcomer.${tag}@e2e.test`;
+    const { data: u, error } = await admin.auth.admin.createUser({ email, password: pw, email_confirm: true });
+    if (error) throw error;
+    const c = createClient(URL_, ANON, opts);
+    ok(await c.auth.signInWithPassword({ email, password: pw }), 'newcomer signs in');
+    assert.equal(ok(await c.rpc('has_app_access'), 'access before'), false, 'no access before');
+    const form = page.getByRole('form', { name: 'Give access' });
+    await form.getByLabel('Email').fill(email);
+    await form.getByLabel('Reason (goes in the decision log)').fill('ok');
+    assert.equal(await form.getByRole('button', { name: 'Give access' }).isDisabled(), true, 'a reason is required');
+    await form.getByLabel('Reason (goes in the decision log)').fill('Pilot member, lighting tech on a touring show');
+    await form.getByRole('button', { name: 'Give access' }).click();
+    await page.getByRole('status').filter({ hasText: `${email} can now sign in.` }).waitFor({ timeout: 15000 });
+    await page.locator(`tr[data-email="${email}"]`).filter({ hasText: 'Signed up' }).waitFor({ timeout: 10000 });
+    assert.equal(ok(await c.rpc('has_app_access'), 'access after'), true, 'access granted');
+    ok(await c.from('profiles').insert({ id: u.user.id, first_name: 'Nia', birth_date: '1992-02-02', home_city_id: DEN, mode: 'date', terms_version: '2026-11-30' }), 'newcomer creates a profile');
+    const a = ok(await admin.from('admin_audit').select('action, note').eq('member_id', u.user.id).order('at', { ascending: false }).limit(1).single(), 'audit');
+    assert.equal(a.action, 'access_granted'); assert.match(a.note, /lighting/);
+    state.newcomer = { email, c };
+  });
+  await t('Access list: removing access needs a reason and cuts the person off at once', async () => {
+    const { email, c } = state.newcomer;
+    page.once('dialog', (d) => d.accept('End of the pilot test window'));
+    await page.locator(`tr[data-email="${email}"]`).getByRole('button', { name: 'Remove access' }).click();
+    await page.getByRole('status').filter({ hasText: `${email} no longer has access.` }).waitFor({ timeout: 15000 });
+    assert.equal(await page.locator(`tr[data-email="${email}"]`).count(), 0, 'gone from the active list');
+    assert.equal(ok(await c.rpc('has_app_access'), 'access'), false, 'cut off at once');
+    const r = await c.rpc('crossroads');
+    assert.ok(r.error, 'member functions refused');
   });
   await t('A member who is not an admin sees nothing on Admin', async () => {
     const g = await signIn(browser, gil.email);

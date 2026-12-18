@@ -9,6 +9,7 @@ import SetupTools from '@/components/admin/SetupTools';
 import PilotDashboard from '@/components/admin/PilotDashboard';
 import PilotInvites from '@/components/admin/PilotInvites';
 import PilotMembers from '@/components/admin/PilotMembers';
+import AccessList from '@/components/admin/AccessList';
 import type { Ask, Decision, Entry, Member, Report } from '@/components/admin/types';
 
 /** Admin: loads the data and holds the shared state; each section is its own component. */
@@ -54,6 +55,7 @@ export default function Admin() {
       <PilotDashboard key={`d${tick}`} />
       <PilotInvites onMessage={(m) => { setMsg(m); load(); }} />
       <PilotMembers key={`m${tick}`} onChanged={(m) => { setMsg(m); load(); }} />
+      <AccessList key={`a${tick}`} onMessage={(m) => { setMsg(m); load(); }} />
       <MemberTable members={members} ask={ask} setMember={setMember} />
       <DecisionLog log={log} />
       <SetupTools onMessage={(m) => { setMsg(m); load(); }} />
