@@ -1,0 +1,16 @@
+# From the chat menu, Ari reports and blocks Bea; the confirmation shows.
+appId: com.offdaydating.app
+---
+- tapOn: "Messages"
+- tapOn: "Bea.*"
+- tapOn: "Options for Bea"
+- tapOn: "Report Bea"
+- tapOn: "Spam or scam"
+- scrollUntilVisible:
+    element: "Report and block"
+- tapOn: "Report and block"
+- extendedWaitUntil:
+    visible: "Thanks for telling us"
+    timeout: 20000
+- takeScreenshot: 12f-reported
+- tapOn: "Done"

@@ -46,6 +46,12 @@ $H beaReplies;                                                pass "Backend: mat
 if maestro test --test-output-dir "$OUT" "$F/05a-live-reply.yaml"; then pass "Bea's reply arrived live in the open chat"; else echo "⚠ Bea's reply did not arrive live within 30 s; reopening the chat (logged as a defect to fix)" | tee -a "$OUT/results.txt"; fi
 run "$F/05-reply-and-accept.yaml";                            pass "Reply and plan reached the phone; plan accepted"
 $H checkAccepted;                                             pass "Backend: Bea sees the plan accepted"
+$H morePeople;                                                pass "Backend: Cal approved in Denver; Bea proposed a second plan"
+run "$F/05b-decline.yaml";                                    pass "Second plan declined from the phone"
+run "$F/05c-discover-pass.yaml";                              pass "Discover shows Cal; swipe left passes, with Undo"
+$H checkDeclinedAndPassed;                                    pass "Backend: Bea sees the decline; the swipe is saved as a pass"
+run "$F/05d-report-block.yaml";                               pass "Reported and blocked Bea from the chat menu"
+$H checkBlockedAndReported;                                   pass "Backend: report saved for the team, block saved, chat ended for both"
 run "$F/06-delete-account.yaml";                              pass "Account deleted from the phone; back at sign-in"
 $H checkDeleted;                                              pass "Backend: account, profile, photos and files, dates, messages and plans removed"
 echo "ALL NATIVE JOURNEY STEPS PASSED" | tee -a "$OUT/results.txt"

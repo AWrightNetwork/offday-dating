@@ -121,6 +121,37 @@ const steps = {
     assert.equal(p.status, 'accepted', 'Ari accepted on the phone; Bea sees it');
     console.log('plan accepted on the phone; Bea sees accepted');
   },
+  // After the accepted plan: Cal (approved, in Denver on day 10) for Discover, and a second plan from Bea to decline.
+  async morePeople() {
+    const DEN = await city('Denver');
+    state.cal = `cal.${state.tag}@e2e.test`;
+    const u = ok(await admin.auth.admin.createUser({ email: state.cal, password: state.pw, email_confirm: true }), 'user cal').user;
+    state.calId = u.id;
+    ok(await admin.from('app_access').insert({ email: state.cal, note: 'native e2e' }), 'allowlist cal');
+    const cal = await signIn(state.cal), boss = await signIn(state.boss), bea = await signIn(state.bea);
+    ok(await cal.from('profiles').insert({ id: state.calId, first_name: 'Cal', birth_date: '1990-02-02', home_city_id: DEN, mode: 'date', terms_version: '2026-11-30' }), 'Cal profile');
+    await photo(cal, state.calId);
+    ok(await cal.from('stops').insert([{ user_id: state.calId, stop_date: day(10), city_id: DEN, day_type: 'off' }]), 'Cal stop');
+    ok(await cal.rpc('submit_for_review'), 'submit Cal'); ok(await boss.rpc('admin_approve', { target: state.calId, note: 'native e2e' }), 'approve Cal');
+    state.plan2 = ok(await bea.rpc('propose_plan', { target_match: state.matchId, on_date: day(10), at_slot: 'evening', at_time: '19:00', what: 'drinks', at_place: 'Rooftop bar', plan_note: null }), 'plan 2');
+    save(); console.log('Cal approved in Denver; Bea proposed drinks at 7:00 PM');
+  },
+  async checkDeclinedAndPassed() {
+    const bea = await signIn(state.bea);
+    assert.equal(ok(await bea.from('plans').select('status').eq('id', state.plan2).single(), 'p2').status, 'declined', 'Bea sees the second plan declined');
+    const id = await ariId();
+    assert.equal(ok(await admin.from('passes').select('user_id').eq('user_id', id).eq('target_id', state.calId), 'pass').length, 1, 'the swipe left on Cal is saved as a pass');
+    console.log('declined on the phone; Bea sees declined; the Discover swipe on Cal saved as a pass');
+  },
+  async checkBlockedAndReported() {
+    const id = await ariId();
+    assert.equal(ok(await admin.from('blocks').select('blocker_id').eq('blocker_id', id).eq('blocked_id', state.beaId), 'block').length, 1, 'block saved');
+    const rep = ok(await admin.from('reports').select('reason').eq('reporter_id', id).eq('reported_id', state.beaId), 'report');
+    assert.equal(rep.length, 1, 'report saved'); assert.match(rep[0].reason, /Spam/);
+    const bea = await signIn(state.bea);
+    assert.ok(!ok(await bea.rpc('my_matches'), 'mm').some((x) => x.other_id === id), 'the chat ended for Bea too');
+    console.log('report and block from the phone: saved for the team, chat ended for both');
+  },
   async checkDeleted() {
     const id = await ariId();
     const u = await admin.auth.admin.getUserById(id);
