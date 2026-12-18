@@ -11,3 +11,9 @@ export type Decision = { kind: DecisionKind; report?: Report; memberId: string |
 export type Ask = (kind: DecisionKind, memberId: string | null, name: string, report?: Report) => void;
 
 export const when = (iso: string) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+// Waiting for a decision first, newest first within each group. The database still orders by the retired 'pending'
+// status only, so people in review were buried among approved members; sorting here needs no database change.
+const waiting = (m: Pick<Member, 'status'>) => (m.status === 'in_review' || m.status === 'pending' ? 0 : 1);
+export const reviewOrder = (a: Pick<Member, 'status' | 'created_at'>, b: Pick<Member, 'status' | 'created_at'>) =>
+  waiting(a) - waiting(b) || Date.parse(b.created_at) - Date.parse(a.created_at);
