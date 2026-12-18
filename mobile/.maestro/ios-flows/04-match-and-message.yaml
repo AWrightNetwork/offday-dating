@@ -1,0 +1,31 @@
+# iOS journey: approved; Crossroads shows Bea; Ari likes her back (match) and messages her.
+appId: com.offdaydating.app
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Crossroads"
+    timeout: 60000
+- scrollUntilVisible:
+    element: "Like Bea"
+    centerElement: true
+    timeout: 30000
+- tapOn: "Like Bea"
+- extendedWaitUntil:
+    visible: "It’s a match"
+    timeout: 20000
+- takeScreenshot: ios-08-match
+- tapOn: "Keep looking"
+- tapOn: "Messages"
+- extendedWaitUntil:
+    visible: "Bea.*"
+    timeout: 20000
+- tapOn: "Bea.*"
+- tapOn:
+    id: "chat-input"
+- inputText: "Hi Bea! Both off in Denver, any plans?"
+- waitForAnimationToEnd
+- tapOn: "Send"
+- extendedWaitUntil:
+    visible: "Hi Bea! Both off in Denver, any plans?"
+    timeout: 20000

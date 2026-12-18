@@ -1,0 +1,29 @@
+# iOS journey: Me → Account → delete for good; back at sign-in. The harness checks everything is gone.
+appId: com.offdaydating.app
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Crossroads"
+    timeout: 60000
+- tapOn: "Me"
+- scrollUntilVisible:
+    element: "Sign out, or delete your account."
+    centerElement: true
+- tapOn: "Sign out, or delete your account."
+- scrollUntilVisible:
+    element:
+      id: "delete-confirm"
+    centerElement: true
+- tapOn:
+    id: "delete-confirm"
+- inputText: "DELETE"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Delete my account"
+    centerElement: true
+- tapOn: "Delete my account"
+- extendedWaitUntil:
+    visible: "Your next city could change everything."
+    timeout: 30000
+- takeScreenshot: ios-11-deleted

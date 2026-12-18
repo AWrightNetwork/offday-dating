@@ -1,0 +1,16 @@
+# iOS journey: Bea's reply arrives live in the open chat; her plan shows; Ari accepts.
+appId: com.offdaydating.app
+---
+- extendedWaitUntil:
+    visible: "Yes! Coffee on the 10th?"
+    timeout: 30000
+- takeScreenshot: ios-09-live-reply
+- scrollUntilVisible:
+    element: "Accept 2:00 PM"
+    centerElement: true
+    timeout: 30000
+- tapOn: "Accept 2:00 PM"
+- extendedWaitUntil:
+    visible: "(?i).*accepted.*"
+    timeout: 20000
+- takeScreenshot: ios-10-accepted

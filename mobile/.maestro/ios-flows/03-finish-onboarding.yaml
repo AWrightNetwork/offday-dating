@@ -1,0 +1,73 @@
+# iOS journey: the app is closed mid-onboarding and reopened; it resumes at Photos, then a date added by hand
+# (today, in the inline calendar), bio, review.
+appId: com.offdaydating.app
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Add your photos"
+    timeout: 60000
+- scrollUntilVisible:
+    element: "Continue"
+    centerElement: true
+- tapOn: "Continue"
+- scrollUntilVisible:
+    element: "Where you’ll be"
+    direction: UP
+    timeout: 20000
+- scrollUntilVisible:
+    element: "Choose a date"
+    centerElement: true
+- tapOn: "Choose a date"
+- waitForAnimationToEnd
+# Today in the inline calendar (the day the other test members are in Denver).
+- tapOn: ".*\\b${TODAY}\\b.*"
+- waitForAnimationToEnd
+- assertNotVisible: "Choose a date"
+- tapOn:
+    id: "city-city"
+- inputText: "Denv"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Denver CO|Denver.*CO"
+    timeout: 15000
+- tapOn: "Denver CO|Denver.*CO"
+- waitForAnimationToEnd
+- tapOn: "Where you’ll be"
+- tapOn: "Off day"
+- scrollUntilVisible:
+    element: "\\+ Add stop"
+    centerElement: true
+- tapOn: "\\+ Add stop"
+- extendedWaitUntil:
+    visible: ".*Off day.*Change or remove"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "Continue"
+    centerElement: true
+- tapOn: "Continue"
+- scrollUntilVisible:
+    element: "Your perfect off day"
+    direction: UP
+    timeout: 20000
+- tapOn:
+    id: "bio"
+- inputText: "Long walks and the best tacos in town."
+- waitForAnimationToEnd
+- tapOn: "Your perfect off day"
+- scrollUntilVisible:
+    element: "Finish"
+    centerElement: true
+- tapOn: "Finish"
+- scrollUntilVisible:
+    element: "You’re all set, Ari"
+    direction: UP
+    timeout: 20000
+- scrollUntilVisible:
+    element: "Continue"
+    centerElement: true
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "We’re reviewing your profile"
+    timeout: 20000
+- takeScreenshot: ios-07-waiting-for-review
