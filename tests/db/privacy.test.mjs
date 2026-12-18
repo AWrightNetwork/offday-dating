@@ -408,6 +408,9 @@ await db.exec(readFileSync(new URL('../../supabase/migrations/20261201000900_saf
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261201001100_one_visibility_rule.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261202000100_meet_checkins.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261202000200_banned_emails.sql', import.meta.url), 'utf8'));
+// Pilot tools (invites, dashboard) and the waitlist, in migration order, so the gate and the sweeps see them too.
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261209000100_pilot_invites_dashboard.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261210000250_waitlist.sql', import.meta.url), 'utf8'));
 // Phone push tokens (A4). Loaded before the gate, in the same order as the real migrations, so the gate wraps it.
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261210000100_device_push_tokens.sql', import.meta.url), 'utf8'));
 // Private access gate: from here on every test runs with the gate switched on.
@@ -870,7 +873,7 @@ const OWN = {
   plans: `exists (select 1 from public.matches m where m.id = match_id and $1 in (m.user_a, m.user_b) and m.ended_at is null
           and not exists (select 1 from public.blocks b where (b.blocker_id, b.blocked_id) in ((m.user_a, m.user_b), (m.user_b, m.user_a))))`,
 };
-const CLOSED = ['invites', 'invite_redemptions', 'blocked_terms', 'admin_audit', 'banned_emails', 'app_access', 'security_events', 'member_checks']; // nobody but the server
+const CLOSED = ['invites', 'invite_redemptions', 'blocked_terms', 'admin_audit', 'banned_emails', 'app_access', 'security_events', 'member_checks', 'pilot_settings', 'waitlist']; // nobody but the server
 const tables = (await db.query("select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and relkind = 'r' order by 1")).rows.map((r) => r.relname);
 const members = (await db.query('select p.id from public.profiles p where not exists (select 1 from public.admins a where a.user_id = p.id)')).rows.map((r) => r.id);
 // Give every member something in each personal table, so the sweep has other people's rows to try.
@@ -906,7 +909,7 @@ await test('Attacker sweep: members cannot change or delete anyone else\'s rows,
   const set = { blocks: 'created_at = now()', likes: 'created_at = now()', match_mutes: 'created_at = now()', notifications: 'read_at = now()',
     passes: 'created_at = now()', photos: 'position = 5', profiles: "first_name = 'X'", push_subscriptions: "p256dh = 'x'", device_push_tokens: "platform = 'ios'", reports: "status = 'open'",
     stops: "day_type = 'off'", matches: 'ended_at = now()', messages: "body = 'x'", plans: "status = 'cancelled'",
-    admins: 'user_id = user_id', invites: "note = 'x'", invite_redemptions: 'user_id = user_id', blocked_terms: "kind = 'slur'", admin_audit: "note = 'x'", meet_checkins: 'met = true', banned_emails: "reason = 'x'", app_access: "note = 'x'", security_events: "detail = 'x'", member_checks: "note = 'x'" };
+    admins: 'user_id = user_id', invites: "note = 'x'", invite_redemptions: 'user_id = user_id', blocked_terms: "kind = 'slur'", admin_audit: "note = 'x'", meet_checkins: 'met = true', banned_emails: "reason = 'x'", app_access: "note = 'x'", security_events: "detail = 'x'", member_checks: "note = 'x'", pilot_settings: 'invites_paused = true', waitlist: "note = 'x'" };
   const notMine = (t) => (t in OWN && OWN[t] !== 'false' ? `not (${OWN[t]})` : 'true');
   let tried = 0;
   for (const m of members.slice(0, 5)) {
@@ -1098,7 +1101,8 @@ await test('Attacker sweep: only the listed functions are callable, and none by 
   const MEMBER = ['admin_create_invite', 'admin_member_queue', 'admin_resolve_report', 'admin_set_member', 'block_member', 'can_send_in',
     'can_view_photo_owner', 'crossroads', 'discover_feed', 'ended_matches', 'get_profile_card', 'guess_cities', 'is_admin', 'like_member',
     'mark_crossroads_read', 'mark_match_read', 'my_blocks', 'my_matches', 'my_route_count', 'admin_hold', 'admin_remove_member', 'admin_report_queue', 'admin_audit_log', 'admin_pilot_stats', 'admin_unblock_email', 'admin_banned_summary', 'answer_meet_checkin', 'pass_member', 'propose_plan', 'suggest_plan_time', 'redeem_invite', 'register_push', 'register_device_push', 'respond_plan',
-    'search_cities', 'unblock_member', 'unmatch', 'has_app_access', 'admin_grant_access', 'admin_revoke_access', 'admin_access_list', 'admin_security_events', 'submit_for_review', 'admin_approve', 'admin_reject', 'admin_request_changes', 'admin_suspend', 'admin_reinstate', 'admin_set_reapply_block', 'admin_set_check', 'admin_member_checks'];
+    'search_cities', 'unblock_member', 'unmatch', 'has_app_access', 'admin_grant_access', 'admin_revoke_access', 'admin_access_list', 'admin_security_events', 'submit_for_review', 'admin_approve', 'admin_reject', 'admin_request_changes', 'admin_suspend', 'admin_reinstate', 'admin_set_reapply_block', 'admin_set_check', 'admin_member_checks',
+    'admin_create_pilot_invite', 'admin_pilot_dashboard', 'admin_pilot_invites', 'admin_pilot_members', 'admin_pilot_settings', 'admin_revoke_invite', 'admin_set_invite_allowance', 'admin_set_invites_paused', 'admin_set_test_account'];
   const callable = async (role) => (await db.query(`select distinct p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prorettype <> 'trigger'::regtype and has_function_privilege($1, p.oid, 'execute') order by 1`, [role])).rows.map((r) => r.proname);
   const auth = await callable('authenticated');
@@ -1111,6 +1115,11 @@ await test('Attacker sweep: admin functions refuse non-admins', async () => {
   await fails(as(m, "select public.admin_resolve_report(gen_random_uuid(), 'dismissed', 'x')"), /admins only/);
   await fails(as(m, "select public.admin_set_member($1, 'approved')", [members[1]]), /admins only/);
   await fails(as(m, "select public.admin_create_invite('ATTACK1')"), /admins only/);
+  // Pilot tools (invites, dashboard, test accounts): admin only.
+  for (const sql of ["select public.admin_create_pilot_invite('x')", 'select public.admin_pilot_dashboard()', 'select public.admin_pilot_settings()', "select public.admin_revoke_invite('ABCDEFGH')",
+    'select public.admin_set_invite_allowance(5)', 'select public.admin_set_invites_paused(true)', `select public.admin_set_test_account('${members[1]}', true)`])
+    await fails(as(m, sql), /admins only/);
+  for (const f of ['admin_pilot_invites', 'admin_pilot_members']) assert.equal((await as(m, `select * from public.${f}()`)).length, 0, `${f} is empty for non-admins`);
 });
 
 await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside a transaction, then undone)', async () => {
@@ -1482,6 +1491,24 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
       const core = (await db.query("select prosrc from pg_proc where proname = 'respond_plan__core'")).rows[0].prosrc;
       assert.doesNotMatch(core, /no longer in the same city/, 'old body back');
     } finally { await db.exec('rollback'); }
+  });
+}
+
+// ---------------------------------------------------------------- pilot dashboard counts people in review (W13, 18 Dec)
+{
+  await db.exec(readFileSync(new URL('../../supabase/migrations/20261218000200_pilot_dashboard_in_review.sql', import.meta.url), 'utf8'));
+  await db.exec('alter table auth.users add column if not exists created_at timestamptz not null default now()'); // as in Supabase
+  await test('Pilot dashboard: "waiting for approval" counts people in review; admins only', async () => {
+    const want = (await db.query("select count(*) filter (where not is_test)::int n from public.profiles where removed_at is null and status in ('in_review', 'pending')")).rows[0].n;
+    const d = (await as(U.admin, 'select public.admin_pilot_dashboard() d'))[0].d;
+    assert.equal(d.pending.pilot, want);
+    const anyone = (await db.query("select id from public.profiles p where not exists (select 1 from public.admins a where a.user_id = p.id) and removed_at is null limit 1")).rows[0].id;
+    await fails(as(anyone, 'select public.admin_pilot_dashboard()'), /admins only/);
+  });
+  await test('Pilot dashboard fix: rollback runs cleanly (in a transaction, then undone)', async () => {
+    await db.exec('begin');
+    try { await db.exec(readFileSync(new URL('../../supabase/rollback/20261218_pilot_dashboard_in_review_rollback.sql', import.meta.url), 'utf8')); }
+    finally { await db.exec('rollback'); }
   });
 }
 

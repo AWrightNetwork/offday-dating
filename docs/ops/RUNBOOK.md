@@ -22,7 +22,7 @@ needs to carry on without re-learning: where things are, how to build and test, 
 - No invitations, emails, posts, scheduling (Buffer), paid services, account or access changes.
 
 ## Build and test
-- Web: `npm ci && npm run check && npx next build` at the repo root (check = types, lint, CSS, 138 database
+- Web: `npm ci && npm run check && npx next build` at the repo root (check = types, lint, CSS, 148 database
   privacy tests on PGlite, unit tests incl. nativeParity).
 - App: `cd mobile && npm ci --legacy-peer-deps && npx tsc --noEmit`.
 - Private backend journey: GitHub Actions workflow e2e.yml (local Supabase from our migrations; push hook to
@@ -43,6 +43,14 @@ needs to carry on without re-learning: where things are, how to build and test, 
   `gh api -X POST repos/AWrightNetwork/offday-dating/actions/workflows/e2e.yml/dispatches -f ref=<branch>`.
 - e2e.yml also runs tests/e2e/admin-review.web.mjs (Playwright 1.63.0, Chromium) after the journey: Admin in a real
   browser. Sign-in there uses admin.generateLink's hashed_token through /auth/confirm, so no email is sent.
+- e2e.yml also runs tests/e2e/push.test.mjs (A4): it calls /api/push/dispatch the way the database trigger would and
+  captures every phone push in a local Expo stand-in on 127.0.0.1:4555. The website only honours EXPO_PUSH_URL for a
+  plain-http localhost address (lib/pushUrl.ts). Test-only VAPID keys are generated in the run; NEXT_PUBLIC_* keys are
+  baked in at build time, so they must be set before `next build`.
+- The database keeps one unread message notification per chat: a test that sends several messages must mark the
+  previous one read (as opening the chat does) or no new notification is made.
+- Signing out must go through signOutHere (web lib/signOutHere.ts, app mobile/src/lib/push.ts), which forgets the
+  device for push first. nativeParity fails on any other auth.signOut() in the app.
 - Unit tests can import shared lib files with extensionless imports (scripts/ts-resolve.mjs, test-only).
 - Pin action versions (supabase/setup-cli is pinned to 2.122.1: "latest" hit a rate limit).
 - `| tee` in a workflow step needs `set -o pipefail` or failures pass.
