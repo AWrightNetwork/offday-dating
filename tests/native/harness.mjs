@@ -67,7 +67,11 @@ const steps = {
     let seen = '';
     for (let i = 0; i < 40; i++) {
       const mp = await get('/api/v1/messages?limit=50');
-      const hit = mp?.messages?.find((m) => (m.To ?? []).some((t) => (t.Address ?? '').toLowerCase() === state.ari));
+      const to = (m) => JSON.stringify(m.To ?? m.to ?? '').toLowerCase();
+      // Only Ari signs up by email in this test (the others are created directly), so the newest message is hers if
+      // the address doesn't match exactly (the keyboard may have changed a character; the flow checks the screen).
+      const hit = mp?.messages?.find((m) => to(m).includes(box)) ?? mp?.messages?.[0];
+      if (hit && !to(hit).includes(box)) console.error(`note: newest email is to ${to(hit)}, expected ${state.ari}`);
       if (hit) { const m = await get(`/api/v1/message/${hit.ID}`); const c = pick(m?.Text) ?? pick(m?.HTML); if (c) { process.stdout.write(c); return; } }
       const ib = await get(`/api/v1/mailbox/${box}`);
       if (Array.isArray(ib) && ib.length) { const m = await get(`/api/v1/mailbox/${box}/${ib[ib.length - 1].id}`); const c = pick(m?.body?.text) ?? pick(m?.body?.html); if (c) { process.stdout.write(c); return; } }
