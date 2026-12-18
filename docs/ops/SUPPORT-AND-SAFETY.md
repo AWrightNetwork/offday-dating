@@ -81,6 +81,10 @@ If you are in danger, call your local emergency number."
 ## Escalation
 - Anything involving violence, a minor, or a police request: tell Aubrey the same day.
 - If no admin can make a first look within the deadline, put the reported person on hold first, then review.
+- Someone says they are in danger right now: reply at once telling them to call the local emergency number (911 in
+  the US), then follow up. The team does not contact emergency services on a member's behalf unless Aubrey decides to.
+- A police or legal request for member data: acknowledge receipt only, share nothing, and pass it to Aubrey the same
+  day. Nothing is handed over without legal advice (see W4).
 
 ## Not yet in place (tracked on the execution board)
 - Email to members is manual (no automatic decline or changes email).
