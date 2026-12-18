@@ -63,7 +63,7 @@ jobs:
         with: { name: ios-sim-app, path: OffDay-sim.zip, retention-days: 1 }
   journey:
     runs-on: macos-15-intel
-    timeout-minutes: 150
+    timeout-minutes: 170
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -88,8 +88,10 @@ jobs:
           echo "APP=$PWD/$(ls -d sim-app/*.app | head -1)" >> $GITHUB_ENV
       - name: Wait for the backend
         run: |
-          for i in $(seq 1 150); do [ -f backend.ready ] && break; [ -f backend.failed ] && break; sleep 10; done
-          tail -40 backend.log
+          # On the Intel Mac, Docker plus Supabase's first start (image downloads) take about 35 minutes.
+          for i in $(seq 1 360); do [ -f backend.ready ] && break; [ -f backend.failed ] && break; sleep 10; done
+          echo "backend stages:"; grep -E '^\[[0-9]+s\]' backend.log || true
+          [ -f backend.ready ] || tail -40 backend.log
           [ -f backend.ready ] || { echo "backend did not come up"; exit 1; }
           cat backend.env >> $GITHUB_ENV
       - name: Install Maestro
