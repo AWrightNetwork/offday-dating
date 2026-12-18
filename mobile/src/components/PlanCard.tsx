@@ -1,9 +1,10 @@
 // Native twin of components/PlanCard.tsx: a plan inside the chat. Accept / can't make it, then Share My Date,
 // add to calendar, a ride and directions; on the day (and up to 14 days after) "Did you meet?". Same database
-// calls (respond_plan, answer_meet_checkin) and wording as the web. Add to calendar opens Google Calendar on
-// both platforms (the web's Apple calendar file needs the website's sign-in cookie).
+// calls (respond_plan, answer_meet_checkin) and wording as the web. Add to calendar: on iPhone the phone's own
+// "New Event" screen, filled in (no calendar permission needed; nothing is read); on Android, Google Calendar.
 import { useEffect, useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import { createEventInCalendarAsync } from 'expo-calendar/legacy';
 import ActionButton from './ActionButton';
 import Press from './Press';
 import { supabase } from '../lib/supabase';
@@ -11,9 +12,18 @@ import { sendToFriend } from '../lib/share';
 import { DONE_FOR_MS } from '../../../lib/actionState';
 import { respondError } from '../../../lib/planErrors';
 import { type Plan, when, what, shareText, uberLink, mapsLink, acceptLabel } from '../../../lib/plans';
-import { googleCalLink } from '../../../lib/calendar';
+import { googleCalLink, planEvent } from '../../../lib/calendar';
 import { checkinDue, localToday } from '../../../lib/checkin';
 import { C } from '../lib/motionTokens';
+
+function addToCalendar(plan: Plan, name: string) {
+  if (Platform.OS === 'ios') {
+    // The phone's own form; the member checks it and taps Add. If it can't open, fall back to the web calendar.
+    createEventInCalendarAsync(planEvent(plan, name)).catch(() => Linking.openURL(googleCalLink(plan, name)));
+    return;
+  }
+  Linking.openURL(googleCalLink(plan, name));
+}
 
 export default function PlanCard({ plan, me, name, answer, onChange, onSuggest }: { plan: Plan; me: string | null | undefined; name: string; answer?: boolean; onChange: () => void; onSuggest?: (p: Plan) => void }) {
   const [msg, setMsg] = useState('');
@@ -57,7 +67,7 @@ export default function PlanCard({ plan, me, name, answer, onChange, onSuggest }
       {plan.status === 'accepted' && !past && (
         <View style={c.actions}>
           <Link t="Share My Date" solid onPress={() => sendToFriend(shareText(plan, name))} />
-          <Link t="Add to calendar" onPress={() => Linking.openURL(googleCalLink(plan, name))} />
+          <Link t="Add to calendar" onPress={() => addToCalendar(plan, name)} />
           <Link t="Get a ride" onPress={() => Linking.openURL(uberLink(plan))} />
           <Link t="Directions" onPress={() => Linking.openURL(mapsLink(plan))} />
         </View>)}

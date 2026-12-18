@@ -17,7 +17,11 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSPhotoLibraryUsageDescription": "Choose photos for your Off Day profile.",
-        "NSCalendarsWriteOnlyAccessUsageDescription": "Add a plan you've made to your calendar."
+        "NSCalendarsWriteOnlyAccessUsageDescription": "Add a plan you've made to your calendar.",
+        "NSCalendarsUsageDescription": "Off Day only adds plans you choose to your calendar. It never reads your calendar.",
+        "NSCalendarsFullAccessUsageDescription": "Off Day only adds plans you choose to your calendar. It never reads your calendar.",
+        "NSRemindersUsageDescription": "Off Day doesn't use your reminders.",
+        "NSRemindersFullAccessUsageDescription": "Off Day doesn't use your reminders."
       }
     },
     "android": {
@@ -32,7 +36,9 @@
       "blockedPermissions": [
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_BACKGROUND_LOCATION"
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.READ_CALENDAR",
+        "android.permission.WRITE_CALENDAR"
       ],
       "intentFilters": [
         {

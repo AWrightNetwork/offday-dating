@@ -39,3 +39,25 @@ export function planIcs(p: Plan, otherName: string, now = new Date()) {
     'END:VEVENT', 'END:VCALENDAR', '',
   ].join('\r\n');
 }
+
+/** The moment a wall-clock time in a time zone happens (e.g. 19:00 in America/Denver), as a real Date. */
+export function zonedInstant(y: number, mo: number, d: number, h: number, mi: number, tz?: string | null): Date {
+  const guess = Date.UTC(y, mo - 1, d, h, mi);
+  if (!tz) return new Date(y, mo - 1, d, h, mi);   // no zone known: the phone's own clock time
+  const offset = (t: number) => {
+    const f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' });
+    const p = Object.fromEntries(f.formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+    return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - t;
+  };
+  let t = guess - offset(guess);
+  t = guess - offset(t);   // second pass settles days when the clocks change
+  return new Date(t);
+}
+
+/** What the phone's own "new event" screen is filled with (iPhone): title, real start and end, place, note. */
+export function planEvent(p: Plan, otherName: string) {
+  const [y, mo, d] = p.plan_date.split('-').map(Number);
+  const [h, mi] = (p.start_time ?? SLOT_START[p.slot]).split(':').map(Number);
+  const startDate = zonedInstant(y, mo, d, h, mi, p.city?.timezone);
+  return { title: calTitle(p, otherName), startDate, endDate: new Date(startDate.getTime() + 2 * 3600_000), location: where(p), notes: calDetails, timeZone: p.city?.timezone ?? undefined };
+}
