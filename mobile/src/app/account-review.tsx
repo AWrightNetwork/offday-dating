@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Press from '../components/Press';
 import { supabase } from '../lib/supabase';
+import { signOutHere } from '../lib/push';
 import { useSession } from '../lib/session';
 import { s } from './pending';
 import { C } from '../lib/motionTokens';
@@ -36,7 +37,7 @@ export default function AccountReview() {
         <Text style={s.meta}>Questions? Email </Text>
         <Press onPress={() => Linking.openURL('mailto:hello@offdaydating.com')} accessibilityRole="link"><Text style={s.link}>hello@offdaydating.com</Text></Press>
       </View>
-      <Press onPress={async () => { await supabase.auth.signOut(); router.replace('/sign-in'); }} accessibilityRole="button" style={[s.ghost, { marginTop: 20, alignItems: 'center' }]}><Text style={s.ghostT}>Sign out</Text></Press>
+      <Press onPress={async () => { await signOutHere(); router.replace('/sign-in'); }} accessibilityRole="button" style={[s.ghost, { marginTop: 20, alignItems: 'center' }]}><Text style={s.ghostT}>Sign out</Text></Press>
     </ScrollView>
   );
 }

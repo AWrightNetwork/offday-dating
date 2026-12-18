@@ -1,12 +1,13 @@
 'use client';
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { signOutHere } from '@/lib/signOutHere';
 
 export default function AccountActions() {
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  async function signOut() { await createClient().auth.signOut(); window.location.href = '/'; }
+  async function signOut() { await signOutHere(); window.location.href = '/'; }
   async function del() {
     setBusy(true); setErr('');
     const res = await fetch('/api/account/delete', { method: 'POST' });

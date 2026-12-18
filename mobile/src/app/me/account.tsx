@@ -7,7 +7,8 @@ import { router } from 'expo-router';
 import SubScreen, { sub } from '../../components/SubScreen';
 import ActionButton from '../../components/ActionButton';
 import Press from '../../components/Press';
-import { supabase, SITE_URL } from '../../lib/supabase';
+import { SITE_URL } from '../../lib/supabase';
+import { signOutHere } from '../../lib/push';
 import { useSession } from '../../lib/session';
 import { C } from '../../lib/motionTokens';
 
@@ -21,11 +22,11 @@ export default function Account() {
       const res = await fetch(`${SITE_URL}/api/account/delete`, { method: 'POST', headers: { Authorization: `Bearer ${session?.access_token}` } });
       if (!res.ok) throw new Error(String(res.status));
     } catch { setErr('Could not delete your account. Contact support.'); return false; }
-    await supabase.auth.signOut(); router.replace('/sign-in'); return true;
+    await signOutHere(); router.replace('/sign-in'); return true;
   }
   return (
     <SubScreen title="Account">
-      <Press onPress={async () => { await supabase.auth.signOut(); router.replace('/sign-in'); }} accessibilityRole="button" style={s.ghost}><Text style={s.ghostT}>Sign out</Text></Press>
+      <Press onPress={async () => { await signOutHere(); router.replace('/sign-in'); }} accessibilityRole="button" style={s.ghost}><Text style={s.ghostT}>Sign out</Text></Press>
       <Text style={sub.h2}>Delete account</Text>
       <Text style={sub.meta}>This permanently deletes your profile, photos, travel dates, likes, matches and messages. It can’t be undone.</Text>
       {err ? <Text style={[sub.warn, { marginTop: 10 }]} accessibilityRole="alert">{err}</Text> : null}

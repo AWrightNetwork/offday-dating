@@ -9,6 +9,7 @@ import Press from '../components/Press';
 import ActionButton from '../components/ActionButton';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
+import { signOutHere } from '../lib/push';
 import { ONBOARDING_STEP_KEY } from '../../../lib/onboardingStep';
 import { useSession } from '../lib/session';
 import { fmtDate } from '../../../lib/format';
@@ -75,7 +76,7 @@ export default function Pending() {
       </>}
       <Text style={[s.meta, { marginTop: 24, lineHeight: 20 }]}>Questions? Email{' '}
         <Text style={s.link} onPress={() => Linking.openURL(`mailto:${CONTACT_EMAIL}`)} accessibilityRole="link">{CONTACT_EMAIL}</Text>.</Text>
-      <Press onPress={async () => { await supabase.auth.signOut(); router.replace('/sign-in'); }} accessibilityRole="button" style={{ marginTop: 16, minHeight: 44, justifyContent: 'center' }}><Text style={s.link}>Sign out</Text></Press>
+      <Press onPress={async () => { await signOutHere(); router.replace('/sign-in'); }} accessibilityRole="button" style={{ marginTop: 16, minHeight: 44, justifyContent: 'center' }}><Text style={s.link}>Sign out</Text></Press>
     </ScrollView>
   );
 }

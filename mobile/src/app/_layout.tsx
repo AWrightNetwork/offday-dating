@@ -1,4 +1,7 @@
-import { Stack } from 'expo-router';
+import { useEffect } from 'react';
+import { Stack, router } from 'expo-router';
+import * as Notifications from 'expo-notifications';
+import { routeForPush } from '../lib/pushRoute';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SessionProvider } from '../lib/session';
 import { startMonitoring, wrap } from '../lib/monitoring';
@@ -7,8 +10,22 @@ import { T_QUICK, T_REDUCED_FADE } from '../lib/motionTokens';
 
 startMonitoring();
 
+// Tapping a push opens the screen it is about (also when the tap started the app).
+function usePushTaps() {
+  useEffect(() => {
+    const open = (r: Notifications.NotificationResponse | null) => {
+      const to = routeForPush(r?.notification.request.content.data?.url);
+      if (to) router.push(to as never);
+    };
+    Notifications.getLastNotificationResponseAsync().then(open).catch(() => {});
+    const sub = Notifications.addNotificationResponseReceivedListener(open);
+    return () => sub.remove();
+  }, []);
+}
+
 function RootLayout() {
   const reduced = useReducedMotion();
+  usePushTaps();
   // Soft transitions (approved 1 Dec 2026): screens cross-fade in 160 ms; 120 ms under reduced motion.
   return (
     <SafeAreaProvider>

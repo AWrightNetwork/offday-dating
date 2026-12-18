@@ -156,3 +156,26 @@ console.log('nativeParity (day, route, me, plans): all checks passed');
   assert.match(src('lib/reveal.ts'), /scrollResponderScrollNativeHandleToKeyboard\(node, REVEAL_GAP, true\)/, 'scrolls only as far as needed, never past the top');
 }
 console.log('nativeParity (city suggestions above the keyboard): all checks passed');
+
+// Push on phones and browsers (A4, 18 Dec): turned on by the member, same promise about the lock screen, and signing
+// out forgets the device first on both, so a shared or handed-on device stops getting this member's notifications.
+{
+  const webToggle = readFileSync(new URL('../../components/PushToggle.tsx', import.meta.url), 'utf8');
+  const promise = 'Message text never shows on your lock screen.';
+  assert.ok(webToggle.includes(promise) && src('app/settings.tsx').includes(promise), 'same lock-screen promise on web and app');
+  assert.match(src('app/settings.tsx'), /enablePush\(\)/, 'the app can turn push on (it was never called before)');
+  assert.match(src('lib/push.ts'), /from\('device_push_tokens'\)\.delete\(\)\.eq\('token', token\)/, 'turning off removes this phone');
+  assert.ok(src('lib/push.ts').indexOf('await disablePush()') < src('lib/push.ts').indexOf('auth.signOut()'), 'app forgets the phone before signing out');
+  for (const [f, t] of all) {
+    if (f === 'lib/push.ts') continue;
+    assert.doesNotMatch(t, /auth\.signOut\(/, `${f}: sign out through signOutHere so the phone is forgotten for push`);
+  }
+  const webSignOut = readFileSync(new URL('../../lib/signOutHere.ts', import.meta.url), 'utf8');
+  assert.ok(webSignOut.indexOf("from('push_subscriptions').delete()") < webSignOut.indexOf('auth.signOut()'), 'web forgets the browser before signing out');
+  for (const w of ['components/SignOutButton.tsx', 'components/AccountActions.tsx']) {
+    const t = readFileSync(new URL(`../../${w}`, import.meta.url), 'utf8');
+    assert.match(t, /signOutHere\(\)/, `${w} signs out through signOutHere`);
+  }
+  assert.match(src('app/_layout.tsx'), /addNotificationResponseReceivedListener/, 'tapping a push opens its screen');
+}
+console.log('nativeParity (push on, push off at sign-out): all checks passed');

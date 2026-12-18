@@ -12,6 +12,7 @@ import { buzz, hapticsOn, play, setHaptics, setSound, soundOn } from '../lib/fee
 import { phoneReducesMotion, setAppReducedMotion, useReducedMotion } from '../lib/motion';
 import { C } from '../lib/motionTokens';
 import { SWITCH_WEB } from '../lib/switchStyle';
+import { disablePush, enablePush, pushState, type PushState } from '../lib/push';
 
 function Row({ title, note, value, onChange, disabled }: { title: string; note: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
@@ -36,7 +37,12 @@ export default function Settings() {
   const reduced = useReducedMotion();
   const phone = phoneReducesMotion();
   const insets = useSafeAreaInsets();
-  useEffect(() => { setS(soundOn()); setH(hapticsOn()); }, []);
+  const [push, setPush] = useState<PushState | null>(null);
+  useEffect(() => { setS(soundOn()); setH(hapticsOn()); pushState().then(setPush).catch(() => setPush('unavailable')); }, []);
+  async function togglePush(v: boolean) {
+    if (v) { setPush(await enablePush().catch(() => 'unavailable' as const)); }
+    else { await disablePush(); setPush('off'); }
+  }
   return (
     <View style={{ flex: 1, backgroundColor: C.page }}>
     <ScrollView contentContainerStyle={[s.wrap, { paddingTop: insets.top + 8, paddingBottom: tabSpace(insets.bottom) }]}>
@@ -47,6 +53,10 @@ export default function Settings() {
       <Nav to="/me/privacy" title="Privacy" note="Hide from your tour or company, reveal your city on the day, snooze." />
       <Nav to="/me/blocked" title="Blocked people" note="See who you blocked and unblock them." />
       <Text style={[s.h, { marginTop: 18 }]}>Notifications and feel</Text>
+      {push && <Row title="Notifications" value={push === 'on'} disabled={push === 'denied' || push === 'unavailable'} onChange={togglePush}
+        note={push === 'denied' ? 'Notifications are blocked for Off Day. Turn them on in your phone’s settings.'
+          : push === 'unavailable' ? 'Notifications aren’t available on this phone yet.'
+          : 'Matches, messages and off-day plans. Message text never shows on your lock screen.'} />}
       <Row title="Sounds" note="Soft sounds for likes, messages and saves, and a chime when you match. Follows your phone’s silent switch."
         value={snd} onChange={(v) => { setS(v); setSound(v); if (v) play('match', true); }} />
       {snd && <View style={s.try}><Text style={s.note}>Hear them:</Text>

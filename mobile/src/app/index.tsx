@@ -10,6 +10,7 @@ import RouteStrip from '../components/RouteStrip';
 import Skeleton from '../components/Skeleton';
 import { reducedMotion } from '../lib/motion';
 import { supabase } from '../lib/supabase';
+import { signOutHere } from '../lib/push';
 import { cityRuns, heroLine, runDates, type CityRun, type RunStop } from '../../../lib/cityRuns';
 import { overlapTag, daysUntil, inDays } from '../../../lib/overlap';
 import { DAY_LABEL } from '../../../lib/format';
@@ -63,7 +64,7 @@ export default function Crossroads() {
 
   if (loading) return <Skeleton kind="runs" />;
   if (!session) return <Redirect href="/sign-in" />;
-  if (access === false) return <Note title="You’re on the waitlist" body="Off Day is in private testing. We’ll email you when your city opens." action={<Press onPress={() => supabase.auth.signOut()} accessibilityRole="button" style={s.tap}><Text style={s.link}>Sign out</Text></Press>} />;
+  if (access === false) return <Note title="You’re on the waitlist" body="Off Day is in private testing. We’ll email you when your city opens." action={<Press onPress={() => { signOutHere(); }} accessibilityRole="button" style={s.tap}><Text style={s.link}>Sign out</Text></Press>} />;
   if (access === null) return <Skeleton kind="runs" />;
   // Same routing as the website's requireMember: no profile → onboarding; suspended or removed → account review;
   // anything else that isn't approved → the waiting screen.
