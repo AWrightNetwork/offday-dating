@@ -7,10 +7,16 @@ appId: com.offdaydating.app
     visible: "Cal, .*"
     timeout: 30000
 - takeScreenshot: 12d-discover
-- swipe:
-    from: "Cal, .*"
-    direction: LEFT
-- extendedWaitUntil:
-    visible: "Passed on Cal"
-    timeout: 10000
+# A swipe gesture is occasionally dropped by the emulator right after the screen opens: one retry.
+- retry:
+    maxRetries: 1
+    commands:
+      - waitForAnimationToEnd
+      - swipe:
+          from: "Cal, .*"
+          direction: LEFT
+          duration: 600
+      - extendedWaitUntil:
+          visible: "Passed on Cal"
+          timeout: 10000
 - takeScreenshot: 12e-passed
