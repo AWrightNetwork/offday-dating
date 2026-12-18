@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs inside the Android emulator job (native-e2e.yml). Maestro drives the real app as Ari; the harness plays Bea and
 # the review team against the private test backend between flows. Every step must pass.
-set -euo pipefail
+set -Eeuo pipefail
 export PATH="$HOME/.maestro/bin:$PATH"
 H="node tests/native/harness.mjs"
 F=mobile/.maestro
@@ -20,8 +20,8 @@ diagnose() {
   echo "app log (last lines):" | tee -a "$OUT/results.txt"
   adb logcat -d -s ReactNativeJS:V ReactNative:E AndroidRuntime:E 2>/dev/null | tail -40 | cut -c1-220 | tee -a "$OUT/results.txt"
 }
-trap diagnose ERR
-run() { maestro test --format junit --output "$OUT/$(basename "$1" .yaml).xml" --test-output-dir "$OUT" "$@"; }
+
+run() { if ! maestro test --format junit --output "$OUT/$(basename "$1" .yaml).xml" --test-output-dir "$OUT" "$@"; then diagnose; exit 1; fi; }
 
 adb install -r mobile/android/app/build/outputs/apk/release/app-release.apk
 adb reverse tcp:54321 tcp:54321 || true
