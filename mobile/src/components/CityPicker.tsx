@@ -30,7 +30,7 @@ export default function CityPicker({ value, onChange, label, placeholder = 'Sear
   return (
     <View style={s.wrap}>
       <Text style={s.label}>{label}</Text>
-      <TextInput style={s.input} value={text} onChangeText={search} placeholder={placeholder} placeholderTextColor="#9a9db0" accessibilityLabel={label} autoCorrect={false} selectTextOnFocus />
+      <TextInput style={s.input} value={text} onChangeText={search} placeholder={placeholder} placeholderTextColor="#9a9db0" accessibilityLabel={label} autoCorrect={false} selectTextOnFocus testID={`city-${label.toLowerCase().replace(/[^a-z]+/g, '-')}`} />
       {hits.length > 0 && (
         <View style={s.list} accessibilityRole="list">
           {hits.map((h) => (

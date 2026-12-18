@@ -36,14 +36,14 @@ export default function SignIn() {
       {!sent ? (
         <View style={s.form}>
           <Text style={s.label}>Email</Text>
-          <TextInput style={s.input} value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email"
+          <TextInput style={s.input} value={email} onChangeText={setEmail} accessibilityLabel="Email" testID="email" autoCapitalize="none" autoComplete="email"
             keyboardType="email-address" textContentType="emailAddress" placeholder="you@example.com" />
           <ActionButton label="Email me a sign-in code" disabled={!email.includes('@')} onAction={sendCode} />
         </View>
       ) : (
         <View style={s.form}>
           <Text style={s.label}>Enter the code we sent to {email.trim()}</Text>
-          <TextInput style={s.input} value={code} onChangeText={(t) => setCode(t.replace(/\D/g, ''))} keyboardType="number-pad"
+          <TextInput style={s.input} testID="code" value={code} onChangeText={(t) => setCode(t.replace(/\D/g, ''))} keyboardType="number-pad"
             textContentType="oneTimeCode" autoComplete="one-time-code" maxLength={10} placeholder="8-digit code" accessibilityLabel="Sign-in code from your email" />
           <ActionButton label="Sign in" disabled={!codeOk} onAction={verify} />
           <Press onPress={() => { setSent(false); setCode(''); }} style={s.center} accessibilityRole="button"><Text style={s.link}>Use a different email</Text></Press>

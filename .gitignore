@@ -9,3 +9,5 @@ next-env.d.ts
 .DS_Store
 supabase/.temp/
 .sb.env
+.native-state.json
+native-e2e/

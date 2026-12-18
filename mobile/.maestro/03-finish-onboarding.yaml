@@ -1,0 +1,36 @@
+# The app is closed mid-onboarding and reopened: it must resume at Photos (now one photo), then dates, bio, review.
+appId: com.offdaydating.app
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Add your photos"
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "Continue"
+    timeout: 20000
+- takeScreenshot: 05-resumed-with-photo
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Where you’ll be"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "Continue"
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Your perfect off day"
+    timeout: 20000
+- tapOn:
+    id: "bio"
+- inputText: "Long walks and the best tacos in town."
+- hideKeyboard
+- tapOn: "Finish"
+- extendedWaitUntil:
+    visible: "You’re all set, Ari"
+    timeout: 20000
+- takeScreenshot: 06-payoff
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "We’re reviewing your profile"
+    timeout: 20000
+- takeScreenshot: 07-waiting-for-review

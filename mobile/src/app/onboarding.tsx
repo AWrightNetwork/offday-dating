@@ -117,14 +117,14 @@ export default function Onboarding() {
           <Text style={s.h1} accessibilityRole="header">Welcome to Off Day</Text>
           <Text style={s.sub}>Dating for people who travel for work. Setup takes about 3 minutes.</Text>
           <Text style={s.label}>First name</Text>
-          <TextInput style={s.input} maxLength={40} autoComplete="given-name" value={first} onChangeText={setFirst} accessibilityLabel="First name" />
+          <TextInput style={s.input} maxLength={40} autoComplete="given-name" value={first} onChangeText={setFirst} accessibilityLabel="First name" testID="first-name" />
           <Text style={s.label}>Date of birth</Text>
           <DateField value={dob} onChange={setDob} min="1920-01-01" max={maxBirth} />
           <Text style={s.hint}>Only your age is shown. You can’t change this later.</Text>
           <CityPicker label="Home base" value={home} onChange={setHome} />
-          <Toggle title="I’m 18 or older" sub="Off Day is for adults only" value={adult} onChange={setAdult} />
+          <Toggle title="I’m 18 or older" sub="Off Day is for adults only" value={adult} onChange={setAdult} testID="adult" />
           <Text style={s.disclosure}>{NO_BACKGROUND_CHECKS}</Text>
-          <Toggle title="I agree to the Terms and Privacy Policy" sub="I’ve read the Terms, Privacy Policy and Safety tips." value={terms} onChange={setTerms} />
+          <Toggle title="I agree to the Terms and Privacy Policy" sub="I’ve read the Terms, Privacy Policy and Safety tips." value={terms} onChange={setTerms} testID="terms" />
           <View style={s.links}>{(['terms', 'privacy', 'safety'] as const).map((p) => (
             <Press key={p} onPress={() => Linking.openURL(`${SITE_URL}/${p}`)} accessibilityRole="link"><Text style={s.link}>{p === 'terms' ? 'Terms' : p === 'privacy' ? 'Privacy Policy' : 'Safety tips'}</Text></Press>))}</View>
           <ActionButton label="Continue" disabled={!first.trim() || !dob || dob > maxBirth || !adult || !terms} onAction={createProfile} />
@@ -193,7 +193,7 @@ export default function Onboarding() {
           <Text style={s.h1} accessibilityRole="header">Your perfect off day</Text>
           <Text style={s.sub}>What people read first. You can change it any time.</Text>
           <Text style={s.label}>My perfect off day</Text>
-          <TextInput style={[s.input, s.area]} multiline maxLength={500} placeholder="Sleep in, find the best tacos in town, catch someone else's show…" placeholderTextColor="#9a9db0" value={bio} onChangeText={setBio} accessibilityLabel="My perfect off day" />
+          <TextInput style={[s.input, s.area]} multiline maxLength={500} placeholder="Sleep in, find the best tacos in town, catch someone else's show…" placeholderTextColor="#9a9db0" value={bio} onChangeText={setBio} accessibilityLabel="My perfect off day" testID="bio" />
           <Text style={s.hint}>The part people read first.</Text>
           <Nav back={() => setStep(3)}><ActionButton label="Finish" style={{ flex: 1 }} onAction={toPayoff} /></Nav>
         </>}

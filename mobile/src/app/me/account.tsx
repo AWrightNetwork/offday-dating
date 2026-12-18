@@ -30,7 +30,7 @@ export default function Account() {
       <Text style={sub.meta}>This permanently deletes your profile, photos, travel dates, likes, matches and messages. It can’t be undone.</Text>
       {err ? <Text style={[sub.warn, { marginTop: 10 }]} accessibilityRole="alert">{err}</Text> : null}
       <Text style={s.label}>Type DELETE to confirm</Text>
-      <TextInput style={s.input} value={confirm} onChangeText={setConfirm} autoCapitalize="characters" autoCorrect={false} accessibilityLabel="Type DELETE to confirm" />
+      <TextInput style={s.input} testID="delete-confirm" value={confirm} onChangeText={setConfirm} autoCapitalize="characters" autoCorrect={false} accessibilityLabel="Type DELETE to confirm" />
       <ActionButton label="Delete my account" variant="danger" disabled={confirm !== 'DELETE'} onAction={del} />
     </SubScreen>);
 }

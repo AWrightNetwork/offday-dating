@@ -1,0 +1,17 @@
+# Me → Account → delete for good. The app returns to sign-in; the harness checks everything is gone.
+appId: com.offdaydating.app
+---
+- back
+- tapOn: "Me"
+- scrollUntilVisible:
+    element: "Sign out, or delete your account."
+- tapOn: "Sign out, or delete your account."
+- tapOn:
+    id: "delete-confirm"
+- inputText: "DELETE"
+- hideKeyboard
+- tapOn: "Delete my account"
+- extendedWaitUntil:
+    visible: "Your next city could change everything."
+    timeout: 30000
+- takeScreenshot: 13-deleted-back-at-sign-in

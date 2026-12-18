@@ -293,7 +293,7 @@ export default function Chat() {
             </View>
           </View>)}
         <View style={s.composer}>
-          <TextInput style={s.input} value={text} onChangeText={(t) => { setText(t); setNudge(false); if (t) signalTyping(); }} placeholder={`Message ${who}`}
+          <TextInput style={s.input} testID="chat-input" value={text} onChangeText={(t) => { setText(t); setNudge(false); if (t) signalTyping(); }} placeholder={`Message ${who}`}
             multiline maxLength={2000} accessibilityLabel={`Message ${who}`} />
           <Press accessibilityRole="button" style={[s.send, !text.trim() && { backgroundColor: '#e9eaf0' }]} disabled={!text.trim()} onPress={() => send()} accessibilityLabel="Send">
             <Text style={[s.sendText, !text.trim() && { color: '#8a8c99' }]}>Send</Text>

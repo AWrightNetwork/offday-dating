@@ -1,0 +1,17 @@
+# Ari signs up on the phone with an email code (the code is read from the test mail catcher by the harness).
+appId: com.offdaydating.app
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Your next city could change everything."
+    timeout: 60000
+- takeScreenshot: 01-sign-in
+- tapOn:
+    id: "email"
+- inputText: ${ARI_EMAIL}
+- hideKeyboard
+- tapOn: "Email me a sign-in code"
+- extendedWaitUntil:
+    visible: "Enter the code we sent to.*"
+    timeout: 20000

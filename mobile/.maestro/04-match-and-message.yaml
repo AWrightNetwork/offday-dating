@@ -1,0 +1,30 @@
+# Approved: Crossroads shows Bea (both off in Denver). Ari likes her back (match), then messages her.
+appId: com.offdaydating.app
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Crossroads"
+    timeout: 60000
+- scrollUntilVisible:
+    element: "Like Bea"
+- takeScreenshot: 08-crossroads
+- tapOn: "Like Bea"
+- extendedWaitUntil:
+    visible: "It’s a match"
+    timeout: 20000
+- takeScreenshot: 09-match
+- tapOn: "Keep looking"
+- tapOn: "Messages"
+- extendedWaitUntil:
+    visible: "Bea.*"
+    timeout: 20000
+- tapOn: "Bea.*"
+- tapOn:
+    id: "chat-input"
+- inputText: "Hi Bea! Both off in Denver, any plans?"
+- tapOn: "Send"
+- extendedWaitUntil:
+    visible: "Hi Bea! Both off in Denver, any plans?"
+    timeout: 20000
+- takeScreenshot: 10-message-sent

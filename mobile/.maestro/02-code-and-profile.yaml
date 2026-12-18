@@ -1,0 +1,50 @@
+# Code, then onboarding steps 1 (You) and 2 (Your work). Stops at Photos.
+appId: com.offdaydating.app
+---
+- tapOn:
+    id: "code"
+- inputText: ${CODE}
+- hideKeyboard
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Welcome to Off Day"
+    timeout: 30000
+- takeScreenshot: 02-onboarding-step-1
+- tapOn:
+    id: "first-name"
+- inputText: "Ari"
+- hideKeyboard
+- tapOn: "Choose a date"
+- tapOn: "OK"
+- tapOn:
+    id: "city-home-base"
+- inputText: "Denv"
+- extendedWaitUntil:
+    visible: "Denver.*"
+    timeout: 15000
+- tapOn: "Denver.*"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "terms"
+- tapOn:
+    id: "adult"
+- tapOn:
+    id: "terms"
+- scrollUntilVisible:
+    element: "Continue"
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Your work"
+    timeout: 20000
+- takeScreenshot: 03-onboarding-work
+- tapOn: "Film and TV"
+- tapOn: "Choose"
+- tapOn: "Film and TV crew"
+- scrollUntilVisible:
+    element: "Continue"
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Add your photos"
+    timeout: 20000
+- takeScreenshot: 04-onboarding-photos

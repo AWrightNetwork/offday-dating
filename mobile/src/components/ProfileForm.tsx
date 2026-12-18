@@ -73,11 +73,11 @@ export default function ProfileForm({ initial, isNew, onSave, saveLabel }: { ini
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return <View style={s.field}><Text style={s.label}>{label}</Text>{children}{hint ? <Text style={s.hint}>{hint}</Text> : null}</View>;
 }
-export function Toggle({ title, sub, value, onChange }: { title: string; sub: string; value: boolean; onChange: (v: boolean) => void }) {
+export function Toggle({ title, sub, value, onChange, testID }: { title: string; sub: string; value: boolean; onChange: (v: boolean) => void; testID?: string }) {
   return (
     <View style={s.toggle}>
       <View style={{ flex: 1 }}><Text style={s.toggleB}>{title}</Text><Text style={s.hint}>{sub}</Text></View>
-      <Switch value={value} onValueChange={onChange} accessibilityLabel={title} trackColor={{ true: C.blue, false: C.line }} thumbColor="#fff" {...SWITCH_WEB} />
+      <Switch value={value} onValueChange={onChange} accessibilityLabel={title} testID={testID} trackColor={{ true: C.blue, false: C.line }} thumbColor="#fff" {...SWITCH_WEB} />
     </View>);
 }
 const s = StyleSheet.create({
