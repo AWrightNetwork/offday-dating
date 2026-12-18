@@ -18,13 +18,16 @@ jobs:
         run: |
           set -x
           sysctl -n machdep.cpu.features | tr ' ' '\n' | grep -i vmx || echo "no VMX flag"
-          brew install colima docker 2>&1 | tail -2
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          time brew install colima docker 2>&1 | tail -2
           time colima start --cpu 3 --memory 8 --disk 30 2>&1 | tail -20
           docker info | head -20
       - uses: supabase/setup-cli@v1
         with: { version: 2.122.1 }
       - name: Start the private test backend
-        run: time supabase start
+        run: |
+          time (supabase start || { echo 'first start failed; retrying with images already pulled'; supabase stop --no-backup || true; supabase start; })
+          supabase status | head -20
       - name: Post result
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
