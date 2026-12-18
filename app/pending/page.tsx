@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import Brand from '@/components/Brand';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate } from '@/lib/format';
+import { ONBOARDING_STEP_KEY } from '@/lib/onboardingStep';
 
 type Mine = { status: string; reapply_after: string | null; reapply_blocked: boolean } | null;
 
@@ -22,6 +23,11 @@ export default function Pending() {
       const { data: p } = await sb.from('profiles').select('status, reapply_after, reapply_blocked').eq('id', data.user.id).maybeSingle();
       if (!p) return router.replace('/onboarding');
       if (p.status === 'approved') return router.replace('/crossroads');
+      // Left part-way through setup in this browser: carry on with the guided steps, not this page.
+      if (p.status === 'profile_setup') {
+        let step = NaN; try { step = Number(localStorage.getItem(ONBOARDING_STEP_KEY)); } catch {}
+        if (Number.isFinite(step) && step >= 1) return router.replace('/onboarding');
+      }
       setMe(p);
       const { count } = await sb.from('stops').select('id', { count: 'exact', head: true }).eq('user_id', data.user.id);
       setDates(count ?? 0);

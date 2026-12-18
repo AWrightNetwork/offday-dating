@@ -7,7 +7,9 @@ import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Press from '../components/Press';
 import ActionButton from '../components/ActionButton';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
+import { ONBOARDING_STEP_KEY } from '../../../lib/onboardingStep';
 import { useSession } from '../lib/session';
 import { fmtDate } from '../../../lib/format';
 import { CONTACT_EMAIL } from '../../../lib/legal';
@@ -22,10 +24,15 @@ export default function Pending() {
   const [dates, setDates] = useState<number | null>(null);
   useFocusEffect(useCallback(() => {
     if (!session) return;
-    supabase.from('profiles').select('status, reapply_after, reapply_blocked').eq('id', session.user.id).maybeSingle().then(({ data: p }) => {
+    supabase.from('profiles').select('status, reapply_after, reapply_blocked').eq('id', session.user.id).maybeSingle().then(async ({ data: p }) => {
       if (!p) return router.replace('/onboarding');
       if (p.status === 'approved') return router.replace('/');
       if (p.status === 'suspended' || p.status === 'removed') return router.replace('/account-review');
+      // Left part-way through setup on this phone: carry on with the guided steps, not this page.
+      if (p.status === 'profile_setup') {
+        const step = Number(await AsyncStorage.getItem(ONBOARDING_STEP_KEY).catch(() => null));
+        if (Number.isFinite(step) && step >= 1) return router.replace('/onboarding');
+      }
       setMe(p as Mine);
       supabase.from('stops').select('id', { count: 'exact', head: true }).eq('user_id', session.user.id).then(({ count }) => setDates(count ?? 0));
     });

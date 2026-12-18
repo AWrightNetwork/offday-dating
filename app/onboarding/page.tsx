@@ -13,7 +13,7 @@ import { TERMS_VERSION, NO_BACKGROUND_CHECKS } from '@/lib/legal';
 
 const STEPS = ['You', 'Your work', 'Photos', 'Where you’ll be', 'Here for'] as const;
 const DONE = STEPS.length; // the payoff screen after the last step
-const KEY = 'od-onboarding-step';
+import { ONBOARDING_STEP_KEY as KEY } from '@/lib/onboardingStep';
 
 export default function Onboarding() {
   const router = useRouter();

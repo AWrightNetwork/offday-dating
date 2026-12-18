@@ -24,7 +24,7 @@ import { C } from '../lib/motionTokens';
 
 const STEPS = ['You', 'Your work', 'Photos', 'Where you’ll be', 'Here for'] as const;   // labels as on the web
 const DONE = STEPS.length;
-const KEY = 'od-onboarding-step';
+import { ONBOARDING_STEP_KEY as KEY } from '../../../lib/onboardingStep';
 type Role = { id: number; name: string; industry: string };
 
 export default function Onboarding() {
