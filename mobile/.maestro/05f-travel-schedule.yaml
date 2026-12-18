@@ -44,6 +44,7 @@ appId: com.offdaydating.app
 - takeScreenshot: 12g-stop-added
 - tapOn: ".*Work day.*Change or remove"
 - tapOn: "Off day"
+- tapOn: "Close"
 - extendedWaitUntil:
     visible: ".*Off day.*Change or remove"
     timeout: 20000
