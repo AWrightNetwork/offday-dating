@@ -40,6 +40,8 @@ appId: com.offdaydating.app
     timeout: 20000
 - takeScreenshot: 03-onboarding-work
 - tapOn: "Film and TV"
+- scrollUntilVisible:
+    element: "Choose"
 - tapOn: "Choose"
 - tapOn: "Film and TV crew"
 - scrollUntilVisible:
