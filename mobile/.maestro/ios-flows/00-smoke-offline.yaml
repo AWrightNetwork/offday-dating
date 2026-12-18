@@ -1,0 +1,18 @@
+# iOS stage 1: the app opens at sign-in and, with no backend reachable, says so clearly instead of hanging or crashing.
+appId: com.offdaydating.app
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Your next city could change everything."
+    timeout: 90000
+- takeScreenshot: ios-01-sign-in
+- tapOn:
+    id: "email"
+- inputText: "smoke@e2e.test"
+- hideKeyboard
+- tapOn: "Email me a sign-in code"
+- extendedWaitUntil:
+    visible: "We couldn’t send the code. Check the email and try again."
+    timeout: 30000
+- takeScreenshot: ios-02-offline-message

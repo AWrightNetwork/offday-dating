@@ -6,7 +6,7 @@ name: ios-sim
 on:
   push:
     branches: [native-journey]
-    paths: ['mobile/src/**', 'mobile/package*.json', 'mobile/app.json', 'mobile/.maestro/ios/**', 'lib/**', '.github/workflows/ios-sim.yml']
+    paths: ['mobile/src/**', 'mobile/package*.json', 'mobile/app.json', 'mobile/.maestro/ios-flows/**', 'lib/**', '.github/workflows/ios-sim.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -64,7 +64,7 @@ jobs:
           DEV=$(xcrun simctl list devices available -j | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s).devices;for(const k of Object.keys(j).reverse()){const d=j[k].find(x=>/^iPhone \d+$/.test(x.name)||/^iPhone/.test(x.name));if(d){console.log(d.udid);return}}})')
           echo "Simulator: $DEV"; xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b
           xcrun simctl install "$DEV" "$APP"
-          if maestro --device "$DEV" test --test-output-dir ios-e2e mobile/.maestro/ios/00-smoke-offline.yaml; then
+          if maestro --device "$DEV" test --test-output-dir ios-e2e mobile/.maestro/ios-flows/00-smoke-offline.yaml; then
             echo "✓ iOS simulator: app builds, installs and opens at sign-in; with no backend it says the code couldn't be sent, no crash" | tee ios-e2e/results.txt
           else
             echo "✗ iOS smoke failed" | tee ios-e2e/results.txt
