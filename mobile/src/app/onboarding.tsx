@@ -3,7 +3,7 @@
 // 2 Your work (industry, department, role, and who shouldn't see you); 3 Photos (at least one); 4 Where you'll be
 // (the travel schedule editor; can be skipped); 5 Your perfect off day, then the profile goes to the team for review
 // (submit_for_review). The step is remembered on the phone, so leaving and coming back resumes where you were.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -21,6 +21,7 @@ import { useSession } from '../lib/session';
 import { limitMessage } from '../../../lib/errors';
 import { TERMS_VERSION, NO_BACKGROUND_CHECKS } from '../../../lib/legal';
 import { C } from '../lib/motionTokens';
+import { RevealContext, revealAboveKeyboard } from '../lib/reveal';
 
 const STEPS = ['You', 'Your work', 'Photos', 'Where you’ll be', 'Here for'] as const;   // labels as on the web
 const DONE = STEPS.length;
@@ -45,6 +46,7 @@ export default function Onboarding() {
   const [bio, setBio] = useState('');
   const [payoff, setPayoff] = useState<{ dates: number; cities: number; people: number | null; approved: boolean } | null>(null);
   const scroller = useRef<ScrollViewInstance>(null);
+  const reveal = useMemo(() => revealAboveKeyboard(scroller), []);
   // Each new step starts at its heading, as on the website (the scroll position used to carry over, hiding it).
   const setStep = useCallback((n: number) => { setStepState(n); setErr(''); AsyncStorage.setItem(KEY, String(n)).catch(() => {}); scroller.current?.scrollTo({ y: 0, animated: false }); }, []);
 
@@ -105,7 +107,8 @@ export default function Onboarding() {
   const role = roles.find((r) => r.id === roleCat);
   return (
     <View style={s.page}>
-      <ScrollView ref={scroller} contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
+      <RevealContext.Provider value={reveal}>
+      <ScrollView ref={scroller} contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <Text style={s.brand}>Off Day</Text>
         {step < DONE && <>
           <View style={s.steps} accessibilityLabel={`Step ${step + 1} of ${STEPS.length}: ${STEPS[step]}`}>
@@ -214,6 +217,7 @@ export default function Onboarding() {
           <ActionButton label={payoff.approved ? 'See your Crossroads' : 'Continue'} onAction={finish} />
         </>}
       </ScrollView>
+      </RevealContext.Provider>
     </View>
   );
 }

@@ -1,16 +1,19 @@
 // Native twin of components/Sheet.tsx (approved 1 Dec 2026, "Soft"): slides up from the bottom (260 ms), follows the
 // finger when dragged down and closes on a flick or past a third of its height; tap outside to close. Under reduced
 // motion it fades in and out (120 ms).
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, KeyboardAvoidingView, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Animated, KeyboardAvoidingView, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { C, T_MOVE, T_REDUCED_FADE } from '../lib/motionTokens';
 import { easeEnter, easeExit, reducedMotion } from '../lib/motion';
+import { RevealContext, revealAboveKeyboard } from '../lib/reveal';
 
 export default function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const [shown, setShown] = useState(open);
   const y = useRef(new Animated.Value(600)).current;
   const fade = useRef(new Animated.Value(0)).current;
   const h = useRef(400);
+  const scroller = useRef<ScrollViewInstance>(null);
+  const reveal = useMemo(() => revealAboveKeyboard(scroller), []);   // fields in a sheet scroll the sheet, not the page
   useEffect(() => {
     const calm = reducedMotion();
     if (open) {
@@ -45,7 +48,7 @@ export default function Sheet({ open, onClose, title, children }: { open: boolea
         <Animated.View style={[s.sheet, { opacity: fade, transform: [{ translateY: y }] }]} onLayout={(e) => { h.current = e.nativeEvent.layout.height; }}
           accessibilityViewIsModal>
           <View {...pan.panHandlers} style={s.grab}><View style={s.handle} /><Text style={s.title} accessibilityRole="header">{title}</Text></View>
-          <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+          <RevealContext.Provider value={reveal}><ScrollView ref={scroller} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">{children}</ScrollView></RevealContext.Provider>
         </Animated.View>
       </KeyboardAvoidingView>
     </Modal>

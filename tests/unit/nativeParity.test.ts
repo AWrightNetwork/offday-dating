@@ -140,3 +140,19 @@ console.log('nativeParity (profiles and safety): all checks passed');
   }
 }
 console.log('nativeParity (day, route, me, plans): all checks passed');
+
+// City suggestions stay in view when they open (they used to open under the phone's keyboard), web and app alike.
+{
+  const web = readFileSync(new URL('../../components/CityPicker.tsx', import.meta.url), 'utf8');
+  assert.match(web, /scrollIntoView\?\.\(\{ block: 'nearest'/, 'web city suggestions scroll into view');
+  const nat = src('components/CityPicker.tsx');
+  assert.match(nat, /useReveal\(\)/, 'app city suggestions ask their screen to reveal them');
+  assert.match(nat, /reveal\(wrap\.current\)/, 'app reveals the field together with its suggestions');
+  // Every scrolling screen or sheet that holds a city field provides the reveal, so it is never a silent no-op.
+  for (const f of ['app/onboarding.tsx', 'components/Sheet.tsx', 'components/RouteEditor.tsx']) {
+    assert.match(src(f), /<RevealContext\.Provider value=\{reveal\}>/, `${f} provides reveal-above-keyboard`);
+    assert.match(src(f), /revealAboveKeyboard\(scroller\)/, `${f} reveals within its own scroller`);
+  }
+  assert.match(src('lib/reveal.ts'), /scrollResponderScrollNativeHandleToKeyboard\(node, REVEAL_GAP, true\)/, 'scrolls only as far as needed, never past the top');
+}
+console.log('nativeParity (city suggestions above the keyboard): all checks passed');

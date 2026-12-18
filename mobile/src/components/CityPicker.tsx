@@ -1,9 +1,11 @@
 // Native twin of components/CityPicker.tsx: type-ahead search over the world city list (search_cities), same
-// labels and "Counts as" metro note as the web.
+// labels and "Counts as" metro note as the web. When suggestions open, the field and the list are scrolled above the
+// keyboard (on a small phone the list used to open under it).
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View, type HostInstance } from 'react-native';
 import Press from './Press';
 import { supabase } from '../lib/supabase';
+import { useReveal } from '../lib/reveal';
 import { cityLabel } from '../../../lib/cityLabel';
 import { C } from '../lib/motionTokens';
 
@@ -14,6 +16,13 @@ export default function CityPicker({ value, onChange, label, placeholder = 'Sear
   const [text, setText] = useState('');
   const [hits, setHits] = useState<Hit[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const wrap = useRef<HostInstance>(null);
+  const reveal = useReveal();
+  useEffect(() => {
+    if (hits.length === 0) return;
+    const f = requestAnimationFrame(() => reveal(wrap.current));   // after the list has been laid out
+    return () => cancelAnimationFrame(f);
+  }, [hits.length, reveal]);
   useEffect(() => {
     if (!value) { setText(''); return; }
     supabase.from('cities').select('id, name, region, country').eq('id', value).maybeSingle()
@@ -28,7 +37,7 @@ export default function CityPicker({ value, onChange, label, placeholder = 'Sear
     }, 160);
   }
   return (
-    <View style={s.wrap}>
+    <View style={s.wrap} ref={wrap} collapsable={false}>
       <Text style={s.label}>{label}</Text>
       <TextInput style={s.input} value={text} onChangeText={search} placeholder={placeholder} placeholderTextColor="#9a9db0" accessibilityLabel={label} autoCorrect={false} selectTextOnFocus testID={`city-${label.toLowerCase().replace(/[^a-z]+/g, '-')}`} />
       {hits.length > 0 && (

@@ -15,6 +15,12 @@ export default function CityPicker({ value, onChange, label, placeholder = 'Sear
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const list = useRef<HTMLUListElement>(null);
+  const shown = open && hits.length > 0;
+  // Keep the suggestions in view when they open (on a phone they could open under the keyboard). Same as the app.
+  useEffect(() => {
+    if (shown) list.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  }, [shown]);
 
   // Show the current city's name.
   useEffect(() => {
@@ -50,7 +56,7 @@ export default function CityPicker({ value, onChange, label, placeholder = 'Sear
           if (e.key === 'Escape') setOpen(false);
         }} />
       {open && hits.length > 0 && (
-        <ul id={`${id}-list`} role="listbox" className="citylist">
+        <ul ref={list} id={`${id}-list`} role="listbox" className="citylist">
           {hits.map((h, i) => (
             <li key={h.id} role="option" aria-selected={i === active} onMouseDown={(e) => { e.preventDefault(); choose(h); }}>
               <b>{h.name}</b> <span>{cityLabel(h).slice(h.name.length + 2)}</span>

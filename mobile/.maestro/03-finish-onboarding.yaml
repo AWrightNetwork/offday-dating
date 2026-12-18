@@ -22,11 +22,12 @@ appId: com.offdaydating.app
 - tapOn:
     id: "city-city"
 - inputText: "Denv"
-- hideKeyboard
-- scrollUntilVisible:
-    element: "Denver CO"
+# The keyboard stays open: the suggestions must scroll above it on their own (fixed 18 Dec; they used to open under it).
+- extendedWaitUntil:
+    visible: "Denver CO"
     timeout: 15000
 - tapOn: "Denver CO"
+- hideKeyboard
 - tapOn: "Off day"
 - scrollUntilVisible:
     element: "\\+ Add stop"

@@ -1,8 +1,8 @@
 // My travel schedule: the native twin of components/RoutingEditor.tsx (Me → My travel schedule on the web). Same
 // `stops` table and rules: one stop per date, grouped into runs of consecutive days in a city, past dates hidden
 // until asked for. Changes save at once, like the web; Paste a whole schedule at the top, like the web.
-import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -18,6 +18,7 @@ import { useSession } from '../lib/session';
 import { cityLabel } from '../../../lib/cityLabel';
 import { fmtDate, localToday, DAY_LABEL } from '../../../lib/format';
 import { C } from '../lib/motionTokens';
+import { RevealContext, revealAboveKeyboard } from '../lib/reveal';
 
 type DayType = 'show' | 'off' | 'travel';
 type Stop = { id: string; stop_date: string; city_id: number; day_type: DayType; city?: { name: string; region: string | null; country: string } | null };
@@ -35,6 +36,8 @@ function Seg({ value, onChange, label }: { value: DayType; onChange: (t: DayType
 
 /** The travel schedule editor. `embedded` drops the page header and scroll view (used inside onboarding). */
 export default function RouteEditor({ embedded = false }: { embedded?: boolean }) {
+  const scroller = useRef<ScrollViewInstance>(null);
+  const reveal = useMemo(() => revealAboveKeyboard(scroller), []);
   const insets = useSafeAreaInsets();
   const { session } = useSession();
   const uid = session?.user.id;
@@ -119,7 +122,7 @@ export default function RouteEditor({ embedded = false }: { embedded?: boolean }
           <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={C.ink} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round"><Path d="M15 5l-7 7 7 7" /></Svg></Press>
         <Text style={s.h1} accessibilityRole="header">My travel schedule</Text>
       </View>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">{body}</ScrollView>
+      <RevealContext.Provider value={reveal}><ScrollView ref={scroller} contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>{body}</ScrollView></RevealContext.Provider>
       {sheet}
     </View>
   );
