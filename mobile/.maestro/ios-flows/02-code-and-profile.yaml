@@ -1,0 +1,53 @@
+# iOS journey 2: code, then onboarding steps 1 (You) and 2 (Your work). On iPhone the date picker is the inline
+# calendar: a tap on a day sets it. Stops at Photos.
+appId: com.offdaydating.app
+---
+- tapOn:
+    id: "code"
+- inputText: ${CODE}
+- tapOn: "Enter the code we sent to .*"
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Welcome to Off Day"
+    timeout: 30000
+- takeScreenshot: ios-02-onboarding-step-1
+- tapOn:
+    id: "first-name"
+- inputText: "Ari"
+- tapOn: "Welcome to Off Day"
+- tapOn: "Choose a date"
+- tapOn: ".*\\b15\\b.*"
+- tapOn:
+    id: "city-home-base"
+- inputText: "Denv"
+- extendedWaitUntil:
+    visible: "Denver.*CO|Denver CO"
+    timeout: 15000
+- tapOn: "Denver.*CO|Denver CO"
+- scrollUntilVisible:
+    element:
+      id: "terms"
+- tapOn:
+    id: "adult"
+- tapOn:
+    id: "terms"
+- scrollUntilVisible:
+    element: "Continue"
+- tapOn: "Continue"
+- scrollUntilVisible:
+    element: "Your work"
+    direction: UP
+    timeout: 20000
+- tapOn: "Film and TV"
+- scrollUntilVisible:
+    element: "Choose"
+- tapOn: "Choose"
+- tapOn: "Film and TV production"
+- scrollUntilVisible:
+    element: "Continue"
+- tapOn: "Continue"
+- scrollUntilVisible:
+    element: "Add your photos"
+    direction: UP
+    timeout: 20000
+- takeScreenshot: ios-03-photos

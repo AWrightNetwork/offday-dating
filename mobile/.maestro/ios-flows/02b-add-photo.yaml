@@ -1,0 +1,15 @@
+# iOS journey 3: pick the test picture from the simulator's photo library (added before the run).
+appId: com.offdaydating.app
+---
+- tapOn: "Add photo"
+- extendedWaitUntil:
+    visible: ".*Photo.*|Photos"
+    timeout: 20000
+- takeScreenshot: ios-04-picker
+- tapOn:
+    text: "Photo, .*"
+    index: 0
+- extendedWaitUntil:
+    visible: "Main photo|Main"
+    timeout: 45000
+- takeScreenshot: ios-05-photo-added

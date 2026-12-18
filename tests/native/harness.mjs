@@ -6,7 +6,10 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 const URL_ = process.env.SUPABASE_URL, ANON = process.env.SUPABASE_ANON_KEY, SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;
-if (!URL_ || !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(URL_)) { console.error('Refusing: not a local test backend'); process.exit(2); }
+// The iOS journey reaches the same throwaway local backend (on the Linux job) through a temporary tunnel; any other
+// address, and above all the live project, is refused.
+const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/, TUNNEL = /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/;
+if (!URL_ || !(LOCAL.test(URL_) || (process.env.E2E_TUNNEL === '1' && TUNNEL.test(URL_))) || URL_.includes('mbfzhkphtkcvljdzebop')) { console.error('Refusing: not a throwaway test backend'); process.exit(2); }
 const MAIL = process.env.MAILPIT_URL ?? 'http://127.0.0.1:54324';
 const opts = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = createClient(URL_, SERVICE, opts);

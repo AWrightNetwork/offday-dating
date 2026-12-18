@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Runs on the macOS job of ios-journey.yml. Maestro drives the real iOS app (simulator) as Ari; the harness plays the
+# other members and the review team against the throwaway test backend on the Linux job, reached through tunnels.
+set -Eeuo pipefail
+export PATH="$HOME/.maestro/bin:$PATH" E2E_TUNNEL=1
+H="node tests/native/harness.mjs"
+F=mobile/.maestro/ios-flows
+OUT=ios-e2e; mkdir -p "$OUT"
+pass() { echo "✓ $1" | tee -a "$OUT/results.txt"; }
+diagnose() {
+  echo "✗ failed; screen at the time:" | tee -a "$OUT/results.txt"
+  maestro --device "$DEV" hierarchy 2>/dev/null | node -e '
+    let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const out=[];const walk=n=>{if(!n)return;const a=n.attributes||{};
+    const t=[a.text,a.accessibilityText,a.hintText,a.title,a.value].filter(Boolean).join(" | ");if(t)out.push((a.enabled==="false"?"[disabled] ":"")+t);
+    (n.children||[]).forEach(walk)};try{walk(JSON.parse(s))}catch(e){out.push("no hierarchy")}console.log([...new Set(out)].slice(0,80).map(x=>"  "+x).join("\n"))})' | tee -a "$OUT/results.txt"
+  echo "app log (errors):" | tee -a "$OUT/results.txt"
+  xcrun simctl spawn "$DEV" log show --last 3m --predicate 'process == "OffDay" AND (messageType == error OR eventMessage CONTAINS "ReactNativeJS")' 2>/dev/null \
+    | grep -v -e XCTAutomation -e CHHaptic -e UIKBFeedback | tail -25 | cut -c1-240 | tee -a "$OUT/results.txt" || true
+}
+run() { if ! maestro --device "$DEV" test --test-output-dir "$OUT" "$@"; then diagnose; exit 1; fi; }
+
+xcrun simctl addmedia "$DEV" tests/native/fixtures/gallery.jpg
+$H setup;                                    pass "Throwaway backend (via tunnel) ready: Bea approved in Denver, Ari on the access list"
+ARI=$(node -e "console.log(require('./.native-state.json').ari)")
+run "$F/01-sign-in.yaml" -e ARI_EMAIL="$ARI"; pass "iPhone: sign-in code requested from the app"
+CODE=$($H otp)
+run "$F/02-code-and-profile.yaml" -e CODE="$CODE"; pass "iPhone: code accepted; onboarding steps 1 and 2 saved"
+run "$F/02b-add-photo.yaml";                 pass "iPhone: photo picked from the photo library and uploaded"
+$H checkOnboardingSaved;                     pass "Backend has Ari's profile, work and the photo exactly as entered on the iPhone"
+echo "IOS JOURNEY (STAGE 2a) PASSED" | tee -a "$OUT/results.txt"
