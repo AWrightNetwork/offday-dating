@@ -1,0 +1,25 @@
+# Bea proposed coffee in the morning; Ari suggests the afternoon instead from the plan card (Suggest another time).
+appId: com.offdaydating.app
+---
+- runFlow:
+    when:
+      notVisible: "Suggest another time"
+    commands:
+      - back
+      - tapOn: "Bea.*"
+- scrollUntilVisible:
+    element: "Suggest another time"
+    timeout: 30000
+- tapOn: "Suggest another time"
+- extendedWaitUntil:
+    visible: "Change what doesn't work for you.*"
+    timeout: 10000
+- tapOn: "Afternoon"
+- scrollUntilVisible:
+    element: "Send new time to Bea"
+- takeScreenshot: 12c2-suggest-time
+- tapOn: "Send new time to Bea"
+- extendedWaitUntil:
+    notVisible: "Send new time to Bea"
+    timeout: 20000
+- takeScreenshot: 12c3-new-time-sent

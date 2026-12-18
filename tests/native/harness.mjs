@@ -40,6 +40,20 @@ async function photo(c, id) {
 }
 
 const steps = {
+  // Before 05b2: Bea proposes coffee in the morning (the third plan in the chat).
+  async planThree() {
+    const bea = await signIn(state.bea);
+    state.plan3 = ok(await bea.rpc('propose_plan', { target_match: state.matchId, on_date: day(0), at_slot: 'morning', at_time: null, what: 'coffee', at_place: 'Union Station café', plan_note: null }), 'plan 3');
+    save(); console.log('Bea proposed coffee in the morning');
+  },
+  async checkCountered() {
+    const bea = await signIn(state.bea), id = await ariId();
+    assert.equal(ok(await bea.from('plans').select('status').eq('id', state.plan3).single(), 'p3').status, 'countered', 'Bea sees her plan countered');
+    const n = ok(await bea.from('plans').select('proposer_id, slot, kind, place, status').eq('replaces', state.plan3), 'new time');
+    assert.equal(n.length, 1, 'one new time');
+    assert.deepEqual([n[0].proposer_id, n[0].slot, n[0].kind, n[0].status], [id, 'afternoon', 'coffee', 'proposed'], 'Ari proposed the afternoon, same coffee, waiting for Bea');
+    console.log('Bea sees "countered" and Ari\'s afternoon coffee waiting for her answer');
+  },
   // Before 05g: Dee, also off in Denver today, is approved and has already liked Ari.
   async deeLikesAri() {
     const DEN = await city('Denver');
