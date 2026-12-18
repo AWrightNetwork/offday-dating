@@ -15,8 +15,15 @@ appId: com.offdaydating.app
     visible: "Change what doesn't work for you.*"
     timeout: 10000
 - tapOn: "Afternoon"
-- scrollUntilVisible:
-    element: "Send new time to Bea"
+# The sheet scrolls on its own (the screen's centre may be the backdrop): swipe inside the sheet.
+- repeat:
+    times: 6
+    while:
+      notVisible: "Send new time to Bea"
+    commands:
+      - swipe:
+          from: "When"
+          direction: UP
 - takeScreenshot: 12c2-suggest-time
 - tapOn: "Send new time to Bea"
 - extendedWaitUntil:
