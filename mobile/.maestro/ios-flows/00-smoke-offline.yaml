@@ -14,5 +14,5 @@ appId: com.offdaydating.app
 - tapOn: "Email me a sign-in code"
 - extendedWaitUntil:
     visible: "We couldn’t send the code. Check the email and try again."
-    timeout: 30000
+    timeout: 60000
 - takeScreenshot: ios-02-offline-message

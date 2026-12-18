@@ -67,8 +67,13 @@ jobs:
           if maestro --device "$DEV" test --test-output-dir ios-e2e mobile/.maestro/ios-flows/00-smoke-offline.yaml; then
             echo "✓ iOS simulator: app builds, installs and opens at sign-in; with no backend it says the code couldn't be sent, no crash" | tee ios-e2e/results.txt
           else
-            echo "✗ iOS smoke failed" | tee ios-e2e/results.txt
-            xcrun simctl spawn "$DEV" log show --last 3m --predicate 'process CONTAINS "Off"' 2>/dev/null | tail -60 | tee -a ios-e2e/results.txt || true
+            echo "✗ iOS smoke failed; screen at the time:" | tee ios-e2e/results.txt
+            maestro --device "$DEV" hierarchy 2>/dev/null | node -e '
+              let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const out=[];const walk=n=>{if(!n)return;const a=n.attributes||{};
+              const t=[a.text,a.accessibilityText,a.hintText,a.title,a.value].filter(Boolean).join(" | ");if(t)out.push(t);
+              (n.children||[]).forEach(walk)};try{walk(JSON.parse(s))}catch(e){out.push("no hierarchy")}console.log([...new Set(out)].slice(0,60).map(x=>"  "+x).join("\n"))})' | tee -a ios-e2e/results.txt
+            echo "app log (errors):" | tee -a ios-e2e/results.txt
+            xcrun simctl spawn "$DEV" log show --last 3m --predicate 'process == "OffDay" AND (messageType == error OR eventMessage CONTAINS "ReactNativeJS")' 2>/dev/null | grep -v XCTAutomation | tail -30 | cut -c1-240 | tee -a ios-e2e/results.txt || true
             exit 1
           fi
       - name: Post results on the commit
