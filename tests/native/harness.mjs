@@ -60,17 +60,21 @@ const steps = {
   },
   // The sign-in code from the local mail catcher (the app sent it).
   async otp() {
-    for (let i = 0; i < 30; i++) {
-      const r = await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent('to:' + state.ari)}`).then((x) => x.json()).catch(() => null);
-      const id = r?.messages?.[0]?.ID;
-      if (id) {
-        const m = await fetch(`${MAIL}/api/v1/message/${id}`).then((x) => x.json());
-        const code = (m.Text ?? '').match(/\b(\d{6,10})\b/)?.[1];
-        if (code) { process.stdout.write(code); return; }
-      }
+    // The local mail catcher is Mailpit in newer Supabase CLIs and Inbucket in older ones; try both.
+    const box = state.ari.split('@')[0];
+    const get = (u) => fetch(MAIL + u).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+    const pick = (text) => (text ?? '').match(/\b(\d{6,10})\b/)?.[1];
+    let seen = '';
+    for (let i = 0; i < 40; i++) {
+      const mp = await get('/api/v1/messages?limit=50');
+      const hit = mp?.messages?.find((m) => (m.To ?? []).some((t) => (t.Address ?? '').toLowerCase() === state.ari));
+      if (hit) { const m = await get(`/api/v1/message/${hit.ID}`); const c = pick(m?.Text) ?? pick(m?.HTML); if (c) { process.stdout.write(c); return; } }
+      const ib = await get(`/api/v1/mailbox/${box}`);
+      if (Array.isArray(ib) && ib.length) { const m = await get(`/api/v1/mailbox/${box}/${ib[ib.length - 1].id}`); const c = pick(m?.body?.text) ?? pick(m?.body?.html); if (c) { process.stdout.write(c); return; } }
+      seen = `mailpit: ${mp ? (mp.messages ?? []).length + ' messages' : 'no answer'}; inbucket: ${ib ? 'answered' : 'no answer'}`;
       await sleep(1000);
     }
-    throw new Error('no sign-in email for ' + state.ari);
+    throw new Error(`no sign-in email for ${state.ari} at ${MAIL} (${seen})`);
   },
   // Midway through onboarding: a photo and a Denver date for Ari, as if added on the phone (the emulator has no
   // camera roll). Also proves the app resumes onboarding where it left off.

@@ -327,6 +327,7 @@ async function onboard(m, first, city, photo = true) {
     await t('The delete endpoint refuses calls with no or a fake sign-in', async () => {
       assert.equal((await fetch(`${SITE}/api/account/delete`, { method: 'POST' })).status, 401);
       assert.equal((await fetch(`${SITE}/api/account/delete`, { method: 'POST', headers: { Authorization: 'Bearer not.a.token' } })).status, 401);
+      assert.equal((await fetch(`${SITE}/api/account/delete`, { method: 'POST', headers: { Origin: 'https://evil.example' } })).status, 403, 'request from another site refused');
     });
     await t('Deleting Ari removes her account, profile, dates, likes, messages, plans, check-ins, photos and files; the report stays, unlinked', async () => {
       const token = (await ari.c.auth.getSession()).data.session.access_token;

@@ -5,7 +5,7 @@ export type Report = { id: string; created_at: string; level: 1 | 2 | 3; due_at:
   reported_name: string | null; reported_status: string | null; reported_on_hold: boolean; reported_removed: boolean;
   other_reports: number; had_match: boolean };
 export type Entry = { at: string; actor_name: string; action: string; member_name: string | null; note: string | null };
-export type DecisionKind = 'dismiss' | 'actioned' | 'suspend' | 'hold' | 'lift' | 'remove';
+export type DecisionKind = 'dismiss' | 'actioned' | 'suspend' | 'hold' | 'lift' | 'remove' | 'changes' | 'decline';
 export type Decision = { kind: DecisionKind; report?: Report; memberId: string | null; name: string };
 /** Ask for a decision: opens the sheet that collects the reason. */
 export type Ask = (kind: DecisionKind, memberId: string | null, name: string, report?: Report) => void;

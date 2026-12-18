@@ -17,11 +17,21 @@ async function caller(req: Request) {
 }
 
 export async function POST(req: Request) {
+  // Cookie sign-ins only: refuse a request started from another site (defence in depth on top of SameSite cookies).
+  const origin = req.headers.get('origin');
+  if (!bearerToken(req.headers.get('authorization')) && origin && new URL(origin).host !== new URL(req.url).host)
+    return NextResponse.json({ error: 'wrong origin' }, { status: 403 });
   const user = await caller(req);
   if (!user) return NextResponse.json({ error: 'not signed in' }, { status: 401 });
   const admin = createAdminClient();
-  const { data: files } = await admin.storage.from('photos').list(user.id, { limit: 100 });
-  if (files?.length) await admin.storage.from('photos').remove(files.map((f) => `${user.id}/${f.name}`));
+  // Photos first, and stop if they can't be removed: deleting the account while files remain would leave someone's
+  // pictures behind with nothing pointing at them.
+  const { data: files, error: listError } = await admin.storage.from('photos').list(user.id, { limit: 1000 });
+  if (listError) return NextResponse.json({ error: 'delete failed' }, { status: 500 });
+  if (files?.length) {
+    const { error: removeError } = await admin.storage.from('photos').remove(files.map((f) => `${user.id}/${f.name}`));
+    if (removeError) return NextResponse.json({ error: 'delete failed' }, { status: 500 });
+  }
   const { error } = await admin.auth.admin.deleteUser(user.id);
   if (error) return NextResponse.json({ error: 'delete failed' }, { status: 500 });
   return NextResponse.json({ ok: true });

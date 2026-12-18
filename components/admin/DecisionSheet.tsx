@@ -10,6 +10,8 @@ export const DECIDE: Record<DecisionKind, { title: string; button: string; dange
   suspend: { title: 'Suspend temporarily', button: 'Suspend', danger: true, hint: 'They can’t use Discover, Crossroads or chats and are told their account is under review. You can reinstate them.' },
   hold: { title: 'Put on safety hold', button: 'Put on hold', danger: true, hint: 'Hidden from everyone and chats paused, without a suspension.' },
   lift: { title: 'Lift the safety hold', button: 'Lift hold', hint: 'They become visible again and their chats reopen.' },
+  changes: { title: 'Ask for changes', button: 'Send back for changes', hint: 'They go back to finishing their profile and can send it again. Your note goes in the log only, so tell them what to fix by email. Nothing is final.' },
+  decline: { title: 'Decline this application', button: 'Decline', danger: true, hint: 'They are told we can’t offer membership right now, with no reason given. They can apply again after 90 days.' },
   remove: { title: 'Remove permanently', button: 'Remove permanently', danger: true, hint: 'Final. Their chats end and they are told the decision is final. Their email is only blocked if you tick the box below.' },
 };
 
@@ -41,6 +43,8 @@ export default function DecisionSheet({ decision, onClose, onDone }: {
     if (d.kind === 'dismiss' || d.kind === 'actioned') ({ error } = await sb.rpc('admin_resolve_report', { report: d.report!.id, new_status: d.kind === 'dismiss' ? 'dismissed' : 'actioned', note: why }));
     if (d.kind === 'suspend') ({ error } = await sb.rpc('admin_set_member', { target: d.memberId, new_status: 'suspended', new_verification: null, note: why }));
     if (d.kind === 'hold' || d.kind === 'lift') ({ error } = await sb.rpc('admin_hold', { target: d.memberId, put_on: d.kind === 'hold', note: why }));
+    if (d.kind === 'changes') ({ error } = await sb.rpc('admin_request_changes', { target: d.memberId, note: why }));
+    if (d.kind === 'decline') ({ error } = await sb.rpc('admin_reject', { target: d.memberId, note: why }));
     let outcome: unknown = null;
     if (d.kind === 'remove') {
       // Block arguments are sent only when the box is ticked, so a plain removal matches every version of the function.

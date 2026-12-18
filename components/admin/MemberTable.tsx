@@ -21,7 +21,11 @@ export default function MemberTable({ members, ask, setMember }: {
                 <td><small>{m.tour_name || '—'}<br />{m.company || '—'}</small></td>
                 <td><small>{STATUS_LABEL[m.status] ?? m.status}<br />{m.verification === 'verified' ? 'Work checked' : 'No work check'}</small></td>
                 <td className="stack">
-                  {(m.status === 'in_review' || m.status === 'pending') && <button className="btn small" onClick={() => setMember(m.id, 'approved')}>Approve</button>}
+                  {(m.status === 'in_review' || m.status === 'pending') && <>
+                    <button className="btn small" onClick={() => setMember(m.id, 'approved')}>Approve</button>
+                    <button className="btn small ghost" onClick={() => ask('changes', m.id, m.first_name)}>Ask for changes</button>
+                    <button className="btn small danger" onClick={() => ask('decline', m.id, m.first_name)}>Decline</button>
+                  </>}
                   {m.status === 'suspended' && <button className="btn small" onClick={() => setMember(m.id, 'approved', undefined, 'Reinstated after review')}>Reinstate</button>}
                   {m.status === 'approved' && <button className="btn small danger" onClick={() => ask('suspend', m.id, m.first_name)}>Suspend</button>}
                 </td>
