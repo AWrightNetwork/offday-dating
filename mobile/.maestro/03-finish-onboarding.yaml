@@ -23,9 +23,9 @@ appId: com.offdaydating.app
     id: "city-city"
 - inputText: "Denv"
 - extendedWaitUntil:
-    visible: "Denver.*"
+    visible: "Denver CO"
     timeout: 15000
-- tapOn: "Denver.*"
+- tapOn: "Denver CO"
 - hideKeyboard
 - tapOn: "Off day"
 - scrollUntilVisible:
