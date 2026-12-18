@@ -27,19 +27,22 @@ jobs:
         run: |
           curl -fsSL -o cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
           chmod +x cloudflared
-          # A quick tunnel sometimes never becomes reachable. Each one must answer at Cloudflare's edge (any HTTP
-          # status; the service behind it isn't running yet) within 2 minutes, checked through a public resolver so a
-          # cached DNS miss can't fool us; otherwise it is replaced with a new one, up to 4 tries.
-          edge() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 --doh-url https://cloudflare-dns.com/dns-query "$1"; }
+          # Check each tunnel without looking its brand-new name up in DNS: an early lookup gets "no such name",
+          # which resolvers then remember for a while (the Mac looks names up much later, so it isn't affected).
+          # Connect straight to Cloudflare's edge instead. A tunnel must be registered and answer (any HTTP status;
+          # the service behind it isn't running yet) within 2 minutes, or it is replaced, up to 4 tries.
+          EDGE=$(getent ahostsv4 trycloudflare.com | awk 'NR==1{print $1}'); echo "EDGE=$EDGE" >> $GITHUB_ENV
+          edge() { h=${1#https://}; h=${h%%/*}; curl -s -o /dev/null -w '%{http_code}' --max-time 10 --connect-to "$h:443:$EDGE:443" "$1"; }
           open_tunnel() {
             local p=$1 try u
             for try in 1 2 3 4; do
               nohup ./cloudflared tunnel --no-autoupdate --url http://127.0.0.1:$p > tunnel-$p.log 2>&1 & echo $! > tunnel-$p.pid
               u=""; for i in $(seq 1 30); do u=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' tunnel-$p.log | head -1); [ -n "$u" ] && break; sleep 2; done
               if [ -n "$u" ]; then
+                for i in $(seq 1 30); do grep -q "Registered tunnel connection" tunnel-$p.log && break; sleep 2; done
                 for i in $(seq 1 24); do c=$(edge "$u"); [ "$c" != "000" ] && { echo "T$p=$u" >> tunnels.env; echo "port $p: $u (try $try, edge answered $c)"; return 0; }; sleep 5; done
               fi
-              echo "port $p: tunnel try $try never answered; replacing it"; tail -5 tunnel-$p.log
+              echo "port $p: tunnel try $try never answered; replacing it"; grep -vE "precheck" tunnel-$p.log | tail -8
               kill "$(cat tunnel-$p.pid)" 2>/dev/null || true; sleep 3
             done
             return 1
@@ -69,12 +72,11 @@ jobs:
       - name: Check the tunnels answer
         run: |
           set -a; . ./tunnels.env; set +a
-          # New tunnel names take a minute to appear in DNS, and the machine's own resolver caches a miss, so check
-          # through a public resolver (DNS over HTTPS) and give it up to 5 minutes.
-          c() { curl -fs -o /dev/null --doh-url https://cloudflare-dns.com/dns-query "$@"; }
+          # Straight to Cloudflare's edge, as above (no DNS lookup of the new names from this machine).
+          c() { h=${1#https://}; h=${h%%/*}; curl -fs -o /dev/null --max-time 15 --connect-to "$h:443:$EDGE:443" "$@"; }
           for t in "$T54321/auth/v1/health" "$T54324/api/v1/messages" "$T3000/login"; do
             for i in $(seq 1 60); do c "$t" -H "apikey: $SUPABASE_ANON_KEY" && break; sleep 5; done
-            c "$t" -H "apikey: $SUPABASE_ANON_KEY" || { echo "not reachable: $t (HTTP $(curl -s -o /dev/null -w "%{http_code}" --doh-url https://cloudflare-dns.com/dns-query "$t"))"; tail -20 tunnel-*.log; exit 1; }
+            c "$t" -H "apikey: $SUPABASE_ANON_KEY" || { echo "not reachable: $t (edge answered $(h=${t#https://}; h=${h%%/*}; curl -s -o /dev/null -w "%{http_code}" --connect-to "$h:443:$EDGE:443" "$t"))"; tail -20 tunnel-*.log; exit 1; }
           done
           echo tunnels ok
       - name: Hand the addresses to the Mac job
