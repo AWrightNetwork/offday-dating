@@ -3,12 +3,11 @@ appId: com.offdaydating.app
 ---
 - tapOn: "Add photo"
 - extendedWaitUntil:
-    visible: ".*Photo taken on.*|.*Photo.*"
+    visible: "Photo taken on.*"
     timeout: 20000
 - takeScreenshot: 04b-photo-picker
 - tapOn:
-    text: ".*Photo taken on.*|.*Photo.*"
-    index: 0
+    text: "Photo taken on.*"
 - extendedWaitUntil:
     visible: "Main photo|Main"
     timeout: 30000
