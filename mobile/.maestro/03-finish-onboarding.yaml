@@ -11,22 +11,25 @@ appId: com.offdaydating.app
     timeout: 20000
 - takeScreenshot: 05-resumed-with-photo
 - tapOn: "Continue"
-- extendedWaitUntil:
-    visible: "Where you’ll be"
+- scrollUntilVisible:
+    element: "Where you’ll be"
+    direction: UP
     timeout: 20000
 - scrollUntilVisible:
     element: "Continue"
 - tapOn: "Continue"
-- extendedWaitUntil:
-    visible: "Your perfect off day"
+- scrollUntilVisible:
+    element: "Your perfect off day"
+    direction: UP
     timeout: 20000
 - tapOn:
     id: "bio"
 - inputText: "Long walks and the best tacos in town."
 - hideKeyboard
 - tapOn: "Finish"
-- extendedWaitUntil:
-    visible: "You’re all set, Ari"
+- scrollUntilVisible:
+    element: "You’re all set, Ari"
+    direction: UP
     timeout: 20000
 - takeScreenshot: 06-payoff
 - tapOn: "Continue"

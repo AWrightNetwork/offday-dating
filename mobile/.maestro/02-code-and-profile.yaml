@@ -34,8 +34,9 @@ appId: com.offdaydating.app
 - scrollUntilVisible:
     element: "Continue"
 - tapOn: "Continue"
-- extendedWaitUntil:
-    visible: "Your work"
+- scrollUntilVisible:
+    element: "Your work"
+    direction: UP
     timeout: 20000
 - takeScreenshot: 03-onboarding-work
 - tapOn: "Film and TV"
@@ -44,7 +45,8 @@ appId: com.offdaydating.app
 - scrollUntilVisible:
     element: "Continue"
 - tapOn: "Continue"
-- extendedWaitUntil:
-    visible: "Add your photos"
+- scrollUntilVisible:
+    element: "Add your photos"
+    direction: UP
     timeout: 20000
 - takeScreenshot: 04-onboarding-photos
