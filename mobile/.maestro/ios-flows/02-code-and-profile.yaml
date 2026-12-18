@@ -2,9 +2,18 @@
 # calendar: a tap on a day sets it. Stops at Photos.
 appId: com.offdaydating.app
 ---
-- tapOn:
-    id: "code"
-- inputText: ${CODE}
+# The number keyboard can still be sliding up when typing starts; retry until the code is in and Sign in is enabled.
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: "code"
+      - waitForAnimationToEnd
+      - eraseText: 12
+      - inputText: ${CODE}
+      - assertVisible:
+          text: "Sign in"
+          enabled: true
 - tapOn: "Enter the code we sent to .*"
 - tapOn: "Sign in"
 - extendedWaitUntil:
