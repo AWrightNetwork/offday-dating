@@ -9,7 +9,7 @@ OUT=ios-e2e; mkdir -p "$OUT"
 pass() { echo "✓ $1" | tee -a "$OUT/results.txt"; }
 diagnose() {
   echo "✗ failed; screen at the time:" | tee -a "$OUT/results.txt"
-  maestro --device "$DEV" hierarchy 2>/dev/null | node -e '
+  perl -e 'alarm shift; exec @ARGV' 120 maestro --device "$DEV" hierarchy 2>/dev/null | node -e '
     let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const out=[];const walk=n=>{if(!n)return;const a=n.attributes||{};
     const t=[a.text,a.accessibilityText,a.hintText,a.title,a.value].filter(Boolean).join(" | ");if(t)out.push((a.enabled==="false"?"[disabled] ":"")+t);
     (n.children||[]).forEach(walk)};try{walk(JSON.parse(s))}catch(e){out.push("no hierarchy")}console.log([...new Set(out)].slice(0,80).map(x=>"  "+x).join("\n"))})' | tee -a "$OUT/results.txt"
@@ -17,12 +17,20 @@ diagnose() {
   xcrun simctl spawn "$DEV" log show --last 3m --predicate 'process == "OffDay" AND (subsystem == "com.facebook.react.log" OR eventMessage CONTAINS "ReactNativeJS" OR eventMessage CONTAINS "sign-in failed" OR eventMessage CONTAINS[c] "keychain")' 2>/dev/null \
     | grep -v -e XCTAutomation -e CHHaptic -e UIKBFeedback | tail -25 | cut -c1-240 | tee -a "$OUT/results.txt" || true
 }
-run() { if ! maestro --device "$DEV" test --test-output-dir "$OUT" "$@"; then diagnose; exit 1; fi; }
+# Each step gets 15 minutes; a hung step fails with Maestro's own last lines instead of running until the job is
+# cancelled (a cancelled job keeps no log). macOS has no `timeout`, so perl's alarm does it.
+run() {
+  echo "… $(basename "$1" .yaml)" | tee -a "$OUT/results.txt"
+  if ! perl -e 'alarm shift; exec @ARGV' 900 maestro --device "$DEV" test --test-output-dir "$OUT" "$@" > "$OUT/maestro.log" 2>&1; then
+    echo "Maestro said (last lines):" | tee -a "$OUT/results.txt"; grep -vE "^\s*$" "$OUT/maestro.log" | tail -25 | cut -c1-200 | tee -a "$OUT/results.txt"
+    diagnose; exit 1
+  fi
+}
 
 xcrun simctl addmedia "$DEV" tests/native/fixtures/gallery.jpg
 # Warm up Maestro's iPhone driver once (a slow Mac can take minutes the first time); retry up to three times.
-for i in 1 2 3; do maestro --device "$DEV" hierarchy >/dev/null 2>&1 && break; echo "driver not ready yet (try $i)"; sleep 20; done
-$H setup;                                    pass "Throwaway backend (via tunnel) ready: Bea approved in Denver, Ari on the access list"
+for i in 1 2 3; do perl -e 'alarm shift; exec @ARGV' 300 maestro --device "$DEV" hierarchy >/dev/null 2>&1 && { echo "iPhone driver ready (try $i)" | tee -a "$OUT/results.txt"; break; }; echo "driver not ready yet (try $i)" | tee -a "$OUT/results.txt"; sleep 20; done
+$H setup;                                    pass "Throwaway backend on this Mac ready: Bea approved in Denver, Ari on the access list"
 ARI=$(node -e "console.log(require('./.native-state.json').ari)")
 run "$F/01-sign-in.yaml" -e ARI_EMAIL="$ARI"; pass "iPhone: sign-in code requested from the app"
 CODE=$($H otp)
