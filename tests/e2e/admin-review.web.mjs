@@ -71,10 +71,18 @@ const lastAudit = async (id) => ok(await admin.from('admin_audit').select('actio
     page = await signIn(browser, boss.email);
     await page.goto(`${SITE}/admin`);
     await page.getByRole('heading', { name: 'Admin', exact: true }).waitFor({ timeout: 20000 });
-    const rows = page.locator('table.admin tbody tr');
+    const rows = page.locator('table[data-table="members"] tbody tr');
     const firstTwo = [await rows.nth(0).getAttribute('data-member'), await rows.nth(1).getAttribute('data-member')];
     assert.deepEqual(new Set(firstTwo), new Set([gil.id, hal.id]), 'people waiting for review are at the top');
     for (const m of [gil, hal]) assert.match(await page.locator(`tr[data-member="${m.id}"]`).innerText(), /In review/);
+  });
+  await t('Pilot dashboard: Waiting for approval counts the applicants in review (it showed 0 before)', async () => {
+    const d = ok(await boss.c.rpc('admin_pilot_dashboard'), 'dashboard');
+    const waiting = ok(await admin.from('profiles').select('id, is_test').in('status', ['in_review', 'pending']).is('removed_at', null), 'waiting');
+    assert.equal(d.pending.pilot + d.pending.test, waiting.length, `dashboard ${JSON.stringify(d.pending)} vs ${waiting.length} in review`);
+    assert.ok(waiting.length >= 2, 'Gilda and Hollis are waiting');
+    const table = page.locator('table.pilot-table tr', { hasText: 'Waiting for approval' });
+    assert.equal(Number((await table.locator('td.num').first().innerText()).trim()), d.pending.pilot, 'the page shows the same number');
   });
   await t('Ask for changes needs a reason, then sends Gilda back to setup and logs it', async () => {
     const row = page.locator(`tr[data-member="${gil.id}"]`);
@@ -140,7 +148,8 @@ const lastAudit = async (id) => ok(await admin.from('admin_audit').select('actio
     assert.equal(await form.getByRole('button', { name: 'Give access' }).isDisabled(), true, 'a reason is required');
     await form.getByLabel('Reason (goes in the decision log)').fill('Pilot member, lighting tech on a touring show');
     await form.getByRole('button', { name: 'Give access' }).click();
-    await page.getByRole('status').filter({ hasText: `${email} can now sign in.` }).waitFor({ timeout: 15000 });
+    await page.getByRole('status').filter({ hasText: `${email} can now sign in.` }).waitFor({ timeout: 15000 })
+      .catch(async (e) => { throw new Error(`${e.message.split('\n')[0]}; page says: ${await page.getByRole('status').allInnerTexts().catch(() => '?')}`); });
     await page.locator(`tr[data-email="${email}"]`).filter({ hasText: 'Signed up' }).waitFor({ timeout: 10000 });
     assert.equal(ok(await c.rpc('has_app_access'), 'access after'), true, 'access granted');
     ok(await c.from('profiles').insert({ id: u.user.id, first_name: 'Nia', birth_date: '1992-02-02', home_city_id: DEN, mode: 'date', terms_version: '2026-11-30' }), 'newcomer creates a profile');

@@ -12,7 +12,7 @@ export default function MemberTable({ members, ask, setMember }: {
     <>
       <h2>Members ({members.length})</h2>
       <div style={{ overflowX: 'auto' }}>
-        <table className="admin">
+        <table className="admin" data-table="members">
           <thead><tr><th>Member</th><th>Work (private)</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody>
             {[...members].sort(reviewOrder).map((m) => (

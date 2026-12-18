@@ -1447,6 +1447,42 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
   });
 }
 
+// ---------------------------------------------------------------- access gate stays on every member function
+// Since the private access gate, every member-callable function must check access first. A later migration that
+// replaces a gated function with a plain body silently drops the check (the first draft of the plan-accept guards
+// did exactly that). These tests load every migration after the gate and check the rule holds for all of them.
+{
+  await db.exec(readFileSync(new URL('../../supabase/migrations/20261218000100_plan_accept_guards.sql', import.meta.url), 'utf8'));
+  const OUTSIDER = '00000000-0000-4000-8000-00000000c0d1';   // waitlisted account from the access-gate tests
+  const ungated = async () => (await db.query(`
+    select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.prokind = 'f' and p.prosecdef
+      and has_function_privilege('authenticated', p.oid, 'execute') and p.prorettype <> 'trigger'::regtype
+      and p.proname not like 'admin\_%' and p.proname not like '%\_\_core'
+      and p.proname not in ('is_admin', 'has_app_access', 'require_app_access', 'can_send_in', 'can_view_photo_owner',
+                            'search_cities', 'guess_cities')
+      and p.prosrc not like '%require_app_access%'
+    order by 1`)).rows.map((r) => r.proname);
+  await test('Access gate: every member-callable function checks access first, including ones changed after the gate', async () => {
+    assert.deepEqual(await ungated(), []);
+  });
+  await test('Access gate: someone without access cannot answer a plan (respond_plan stays gated after the accept guards)', async () => {
+    const plan = (await db.query('select id from public.plans limit 1')).rows[0].id;
+    await fails(as(OUTSIDER, "select public.respond_plan($1, 'declined')", [plan]), /private testing/);
+    await fails(as(OUTSIDER, 'select public.respond_plan__core($1, $2)', [plan, 'declined']), /permission denied/);
+  });
+  await test('Plan accept guards: rollback restores the old body and keeps the gate (in a transaction, then undone)', async () => {
+    const sql = readFileSync(new URL('../../supabase/rollback/20261218_plan_accept_guards_rollback.sql', import.meta.url), 'utf8');
+    await db.exec('begin');
+    try {
+      await db.exec(sql);
+      assert.deepEqual(await ungated(), [], 'still gated after rollback');
+      const core = (await db.query("select prosrc from pg_proc where proname = 'respond_plan__core'")).rows[0].prosrc;
+      assert.doesNotMatch(core, /no longer in the same city/, 'old body back');
+    } finally { await db.exec('rollback'); }
+  });
+}
+
 // ---------------------------------------------------------------- report
 const pass = results.filter((r) => r.ok).length;
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : '\n      ' + r.err}`);

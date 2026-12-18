@@ -4,7 +4,12 @@
 --   * two taps on Accept at the same moment: the row is locked, so exactly one goes through.
 -- Declining and cancelling stay possible for any open plan, so a stale plan can always be cleared.
 -- Rollback: supabase/rollback/20261218_plan_accept_guards_rollback.sql
-create or replace function public.respond_plan(target_plan uuid, new_status text)
+--
+-- Since the private access gate (20261210000300), respond_plan is a thin wrapper that checks access and then calls
+-- respond_plan__core. This migration changes only the core body and restates the wrapper, so revoking someone's access
+-- still stops them answering plans at once. (The first draft replaced the wrapper itself and dropped that check;
+-- caught on 18 Dec by the new "every member function is gated" database test, before it was applied anywhere live.)
+create or replace function public.respond_plan__core(target_plan uuid, new_status text)
 returns void language plpgsql security definer set search_path = public as $$
 declare p public.plans; m public.matches; other uuid; tz text;
 begin
@@ -34,3 +39,12 @@ begin
   other := case when m.user_a = auth.uid() then m.user_b else m.user_a end;
   insert into public.notifications (user_id, kind, match_id) values (other, 'plan', p.match_id);
 end $$;
+revoke all on function public.respond_plan__core(uuid, text) from public, anon, authenticated;
+
+-- The gated entry point members call (same as the access gate made it).
+create or replace function public.respond_plan(target_plan uuid, new_status text)
+returns void language plpgsql volatile security definer set search_path = public as $$
+begin perform public.require_app_access(); perform public.respond_plan__core(target_plan, new_status); end $$;
+revoke all on function public.respond_plan(uuid, text) from public, anon;
+grant execute on function public.respond_plan(uuid, text) to authenticated;
+

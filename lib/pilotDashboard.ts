@@ -13,7 +13,7 @@ export type Row = { key: keyof Dashboard; label: string; help: string; group: 'M
 export const ROWS: Row[] = [
   { key: 'registrations', label: 'Registrations', help: 'Signed up since the pilot started', group: 'Members' },
   { key: 'approved', label: 'Approved members', help: 'Approved now', group: 'Members' },
-  { key: 'pending', label: 'Waiting for approval', help: 'Pending now', group: 'Members' },
+  { key: 'pending', label: 'Waiting for approval', help: 'Sent for review, not yet decided', group: 'Members' },
   { key: 'completed_profiles', label: 'Completed profiles', help: 'A photo, a department and a home base', group: 'Members' },
   { key: 'with_upcoming_routes', label: 'With upcoming routes', help: 'At least one date from today on', group: 'Members' },
   { key: 'route_overlaps', label: 'Route overlaps', help: 'Pairs of members in the same city on the same date in the next 60 days', group: 'Activity' },
