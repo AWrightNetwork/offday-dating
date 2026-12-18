@@ -23,6 +23,12 @@ diagnose() {
 
 run() { if ! maestro test --format junit --output "$OUT/$(basename "$1" .yaml).xml" --test-output-dir "$OUT" "$@"; then diagnose; exit 1; fi; }
 
+# A fresh emulator is busy for a while after boot; "Pixel Launcher isn't responding" once covered the app. Let it
+# settle, hide system error dialogs, and press Home before the first flow.
+adb wait-for-device; adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
+sleep 20
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell input keyevent KEYCODE_HOME || true
 adb install -r mobile/android/app/build/outputs/apk/release/app-release.apk
 adb reverse tcp:54321 tcp:54321 || true
 adb reverse tcp:3000 tcp:3000 || true
