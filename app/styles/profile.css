@@ -33,7 +33,7 @@
 .pv-work { margin: 24px 16px 0; background: #fff; border: 1px solid #eeece6; border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 8px; }
 .pv-work-row { display: flex; align-items: center; gap: 12px; } .pv-work-row b { display: block; font-size: 17px; } .pv-work small, .pv-work-row small { color: var(--mute); font-size: 14px; }
 .pv-check { width: 44px; height: 44px; border-radius: 22px; background: #e8f7ef; color: #136c3a; display: grid; place-items: center; flex: none; }
-@media (min-width: 960px) { .app-main .pv { margin: -28px -32px 0; } .app-main .pv-hero { border-radius: 28px 28px 0 0; } }
+@media (min-width: 960px) { .app-main .pv { margin: 0 -12px; } .app-main .pv-hero { border-radius: 24px; } .app-main .pv-photo { border-radius: 24px; margin: 0 12px; } }
 .profile-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 96px; width: min(448px, calc(100% - 32px)); padding: 8px; border-radius: 26px; background: rgba(255,255,255,.96); box-shadow: 0 14px 40px rgba(17,26,51,.22); z-index: 4; display: flex; flex-direction: column; gap: 8px; }
 .profile-bar .actions { display: flex; gap: 8px; width: 100%; }
 .pb-pass { flex: 1; height: 54px; border-radius: 19px; border: 1.5px solid #dcdfe9; background: #fff; font: inherit; font-size: 16px; font-weight: 700; color: var(--ink); }
