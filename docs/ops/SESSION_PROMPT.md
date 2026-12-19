@@ -34,3 +34,19 @@ BLOCKERS: what is stuck, why, and what you are doing about it. "No blockers" if 
 DECISIONS NEEDED FROM YOU: only things that need her authority. Each one says what it is, why it blocks, and what you recommend. "None today" if none.
 NEXT: what the next session continues with.
 If anything is a better way to do things, add one line: BETTER WAY: ...
+
+
+## Direction of 19 Dec 2026 (supersedes earlier ordering)
+
+Work in this order, keeping the workstreams moving in parallel:
+1. Photos: main-photo choice and ordering (web + app), photo link caching, portrait proportions everywhere, and the match reveal showing real photos.
+2. Messaging: timestamps and day dividers, accurate unread state across devices, "Did you meet?" only after the plan's time.
+3. Web responsive fixes: Discover actions under the tab bar, desktop Discover photo proportion, every fixed or sticky element checked for overlap.
+4. Heart-pin identity mockup for Aubrey (sign-in, onboarding, loading, waiting) - mockup only, no build until she approves.
+5. Profile and Me (design stages 4 and 5) once Aubrey has reviewed the mockups (W8).
+6. Cross-platform consistency and regression testing (Android 32/32 after each stage).
+7. Real-device testing for release readiness (W15: the TestFlight two-phone test is iOS's journey evidence; no more simulator attempts without a materially better approach).
+
+Decisions already made are recorded in docs/DESIGN-STANDARDS.md; don't reopen them.
+Evidence levels are reported separately: built; automated tests passed; emulator tested; real-device tested; verified against the live backend. Builds are reported as submitted, processed, available, installed and tested.
+Report headings: COMPLETED AND VERIFIED / CURRENTLY WORKING / REMAINING RELEASE BLOCKERS / DECISIONS REQUIRED (only real approvals, with a recommendation) / WHAT SHOULD NOT CHANGE.

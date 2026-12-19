@@ -74,3 +74,16 @@ names stay private unless the member shares them.
 Design work preserves all existing functionality and privacy rules and adds no unnecessary features.
 "Your day in [City]" is a few prompts that use the existing plan types (coffee, a walk, food, live music, which is
 the "show" plan type), not a travel guide.
+
+## Decisions of 19 Dec 2026 (Aubrey)
+
+- **Date format:** one convention everywhere, app and website: `SAT, DEC 19` in datelines, `Sat, Dec 19` in running text.
+- **Match chime:** when Sounds are on, the Glass chime always plays; it is exempt from the one-sound-per-second rule. All other sound rules (off by default, silent switch) stay.
+- **"Your [day] in [city]" card:** the whole card opens the day; Coffee, A walk, Food and Live music are informational words, never buttons.
+- **Waitlist wording:** "You're on the waitlist. Access to Off Day is currently limited." No promise of email; no automated waitlist messages.
+- **Background-check disclosure:** wording unchanged until legal advice. Nothing may suggest Off Day runs background or criminal checks.
+- **Photography:** authentic photography only; no stock or AI-generated people as the visual direction. Progress reports distinguish placeholder test photos from real uploads.
+- **Typography:** Fraunces only for city names, screen titles and member names; no other fonts or decorative type.
+- **Identity:** the spinning heart pin is the brand signature and the loading identity; no competing animation. Brand changes go to Aubrey as a mockup first.
+- **Navigation:** fixed bars never cover content or actions.
+- **Never:** Friends mode, GPS or live location, full schedules or member locations shown to anyone, features added because they could be.
