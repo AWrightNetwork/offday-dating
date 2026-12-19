@@ -13,14 +13,15 @@ jobs:
         with: { node-version: 22 }
       - uses: expo/expo-github-action@v8
         with: { eas-version: latest, token: '${{ secrets.EXPO_TOKEN }}' }
+      - run: npm ci --legacy-peer-deps > /dev/null
       - name: Builds and submissions
         run: |
-          eas build:list --limit 6 --json --non-interactive > builds.json 2>/dev/null || echo '[]' > builds.json
+          eas build:list --limit 6 --json --non-interactive > builds.json 2> err.txt || { echo '[]' > builds.json; tail -5 err.txt; }
           node -e '
             const b=require("./builds.json");
             const rows=b.map(x=>[x.platform,x.status,x.buildProfile,x.appVersion,x.appBuildVersion,(x.gitCommitHash||"").slice(0,7),x.createdAt,x.completedAt||"",x.distribution,(x.error&&x.error.message)||""].join(" | "));
             require("fs").writeFileSync("out.md","| platform | status | profile | version | build | commit | created | completed | distribution | error |\n|"+"---|".repeat(10)+"\n"+rows.map(r=>"| "+r+" |").join("\n")+"\n");'
-          eas submission:list --limit 4 --json --non-interactive > subs.json 2>/dev/null && node -e 'const s=require("./subs.json");require("fs").appendFileSync("out.md","\nSubmissions:\n"+s.map(x=>`- ${x.platform} ${x.status} build ${x.buildId||""} ${x.createdAt} ${(x.error&&x.error.message)||""}`).join("\n")+"\n")' || echo "(submission list not available)" >> out.md
+          eas submission:list --limit 4 --json --non-interactive > subs.json 2>> err.txt && node -e 'const s=require("./subs.json");require("fs").appendFileSync("out.md","\nSubmissions:\n"+s.map(x=>`- ${x.platform} ${x.status} build ${x.buildId||""} ${x.createdAt} ${(x.error&&x.error.message)||""}`).join("\n")+"\n")' || { echo "(submission list not available)"; tail -3 err.txt; } >> out.md
           cat out.md
       - name: Post
         if: always()
