@@ -20,8 +20,9 @@ export default function TabBar({ userId }: { userId: string }) {
   useEffect(() => {
     const sb = createClient();
     const load = () => {
-      sb.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null).not('match_id', 'is', null)
-        .then(({ count }) => setUnread(count ?? 0));
+      // Unread conversations, not notifications: a new match, two messages and a plan from one person are one chat to read.
+      sb.from('notifications').select('match_id').is('read_at', null).not('match_id', 'is', null)
+        .then(({ data }) => setUnread(new Set((data ?? []).map((n: { match_id: string }) => n.match_id)).size));
       sb.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null).eq('kind', 'crossroad')
         .then(({ count }) => setNewCross((count ?? 0) > 0));
     };

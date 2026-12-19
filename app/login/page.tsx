@@ -33,7 +33,7 @@ export default function Login() {
   async function verify(e: React.FormEvent) {
     e.preventDefault();
     const token = cleanCode(code);
-    if (!token) { setCodeMsg('Enter the code from the email. It’s 6 digits.'); return; }
+    if (!token) { setCodeMsg('Enter the code from the email.'); return; }
     setChecking(true);
     setCodeMsg('');
     const { error } = await createClient().auth.verifyOtp({ email: email.trim(), token, type: 'email' });

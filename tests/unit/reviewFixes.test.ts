@@ -20,11 +20,11 @@ test('answering a plan shows the database’s reason (W10’s messages reach peo
 
 test('the Messages dot and the app badge count only notifications about a match', () => {
   for (const f of ['components/TabBar.tsx', 'mobile/src/components/TabBar.tsx']) {
-    assert.match(read(f), /\.is\('read_at', null\)\.not\('match_id', 'is', null\)/, `${f}: unread = notifications about a match`);
+    assert.match(read(f), /select\('match_id'\)\.is\('read_at', null\)\.not\('match_id', 'is', null\)/, `${f}: unread = conversations with an unread notification`);
     assert.doesNotMatch(read(f), /not\('kind', 'in'/, `${f}: approval and work-check notices are never marked read`);
   }
-  assert.match(read('mobile/src/components/TabBar.tsx'), /setBadgeCountAsync\(count \?\? 0\)/, 'the app icon badge follows the unread count');
-  assert.match(read('app/api/push/dispatch/route.ts'), /\.is\('read_at', null\)\.not\('match_id', 'is', null\);/, 'pushed badge = the same count');
+  assert.match(read('mobile/src/components/TabBar.tsx'), /setBadgeCountAsync\(n\)/, 'the app icon badge follows the unread count');
+  assert.match(read('app/api/push/dispatch/route.ts'), /\.is\('read_at', null\)\.not\('match_id', 'is', null\);\n  const count = new Set/, 'pushed badge = the same count');
 });
 
 test('every match moment shows the other person’s photo', () => {

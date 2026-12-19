@@ -33,8 +33,9 @@ export default function TabBar() {
   useEffect(() => {
     if (!uid) return;
     const load = () => {
-      supabase.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null).not('match_id', 'is', null)
-        .then(({ count }) => { setUnread(count ?? 0); Notifications.setBadgeCountAsync(count ?? 0).catch(() => {}); });   // the app icon's number follows what's really unread
+      // Unread conversations, not notifications: a new match, two messages and a plan from one person are one chat to read.
+      supabase.from('notifications').select('match_id').is('read_at', null).not('match_id', 'is', null)
+        .then(({ data }) => { const n = new Set((data ?? []).map((x: { match_id: string }) => x.match_id)).size; setUnread(n); Notifications.setBadgeCountAsync(n).catch(() => {}); });   // the app icon's number follows it
       supabase.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null).eq('kind', 'crossroad')
         .then(({ count }) => setNewCross((count ?? 0) > 0));
     };

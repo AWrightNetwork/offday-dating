@@ -79,7 +79,8 @@ export async function POST(req: Request) {
 
   // The badge counts what Messages shows as unread (notifications about a match); approval and work-check notices are
   // never marked read, so counting them left a number on the app icon for good.
-  const { count } = await db.from('notifications').select('*', { count: 'exact', head: true }).eq('user_id', n.user_id).is('read_at', null).not('match_id', 'is', null);
+  const { data: unreadRows } = await db.from('notifications').select('match_id').eq('user_id', n.user_id).is('read_at', null).not('match_id', 'is', null);
+  const count = new Set((unreadRows ?? []).map((r: { match_id: string }) => r.match_id)).size;   // unread conversations, as Messages shows
   // Check-ins get their own tag so one plan's question doesn't replace another's (or a message) on the lock screen.
   const tag = n.kind === 'checkin' ? `checkin-${n.match_id}-${n.about_date}` : (n.match_id ?? n.kind);
   const payload = JSON.stringify({ title, body, url, tag, badge: count ?? 0 });
