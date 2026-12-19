@@ -10,7 +10,7 @@ test('days and times in the reader’s zone', () => {
   assert.equal(chatDay('2026-12-15T20:00:00Z', now, LA), 'Tue, Dec 15');
   assert.equal(chatTime('2026-12-19T22:05:00Z', LA), '2:05 PM');
 });
-test('a divider when the day changes; a time at the end of each run', () => {
+test('a divider when the day changes; a time before each pause of 10+ minutes', () => {
   const s = chatStamps([
     { at: '2026-12-18T20:00:00Z', from: 'a' },
     { at: '2026-12-19T17:00:00Z', from: 'a' },
@@ -20,5 +20,5 @@ test('a divider when the day changes; a time at the end of each run', () => {
     { at: '2026-12-19T17:31:00Z', from: null },   // a plan card: dividers yes, time no
   ], now, LA);
   assert.deepEqual(s.map((x) => x.day), ['Yesterday', 'Today', null, null, null, null]);
-  assert.deepEqual(s.map((x) => x.time), ['12:00 PM', null, '9:03 AM', '9:04 AM', '9:30 AM', null]);
+  assert.deepEqual(s.map((x) => x.time), ['12:00 PM', null, null, '9:04 AM', null, null], 'alternating messages a minute apart share one time');
 });

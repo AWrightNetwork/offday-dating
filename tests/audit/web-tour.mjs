@@ -147,5 +147,7 @@ for (const [w, h] of [[390, 844], [1280, 900]]) {
   await shot(ap, dir, '30-admin', '/admin');
   await actx.close();
 }
+const unread = ok(await admin.from('notifications').select('kind, match_id').eq('user_id', ari.id).is('read_at', null), 'unread');
+log('Ari unread notifications: ' + JSON.stringify(unread));
 await browser.close();
 log('done');

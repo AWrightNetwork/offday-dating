@@ -1,6 +1,6 @@
 // No runtime imports: shared by the web, the app and the unit tests.
 // Times in a conversation, in the reader's own time zone: a day divider when the day changes ("Today",
-// "Yesterday", "Sat, Dec 19") and a small time under the last message of a run (same sender, within 10 minutes).
+// "Yesterday", "Sat, Dec 19") and a small time under the last message before a pause of 10 minutes or more.
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const RUN_MS = 10 * 60 * 1000;
@@ -27,8 +27,7 @@ export function chatStamps(items: Item[], now = new Date(), timeZone?: string): 
   return items.map((it, i) => {
     const prev = items[i - 1], next = items[i + 1];
     const day = !prev || parts(prev.at, timeZone).day !== parts(it.at, timeZone).day ? chatDay(it.at, now, timeZone) : null;
-    const endsRun = !next || next.from !== it.from || Date.parse(next.at) - Date.parse(it.at) > RUN_MS
-      || parts(next.at, timeZone).day !== parts(it.at, timeZone).day;
+    const endsRun = !next || Date.parse(next.at) - Date.parse(it.at) > RUN_MS || parts(next.at, timeZone).day !== parts(it.at, timeZone).day;
     return { day, time: it.from && endsRun ? chatTime(it.at, timeZone) : null };
   });
 }
