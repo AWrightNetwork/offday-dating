@@ -32,7 +32,7 @@ export default function Day() {
   const [note, setNote] = useState(''); const [saved, setSaved] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
-  const [match, setMatch] = useState<{ id: string; name: string; city?: string } | null>(null);
+  const [match, setMatch] = useState<{ id: string; name: string; city?: string; theirDay?: string; photoPath?: string | null } | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
 
   useEffect(() => {
@@ -60,7 +60,7 @@ export default function Day() {
     setBusy(null);
     if (error) { setErr(limitMessage(error) ?? 'That like did not save. Try again.'); return; }
     setLiked((s) => new Set(s).add(id));
-    if (data) { setMatch({ id: data as string, name, city: stop?.city?.name }); setPeople((l) => l.map((p) => (p.id === id ? { ...p, match_id: data as string } : p))); }
+    if (data) { const who = people.find((p) => p.id === id); setMatch({ id: data as string, name, city: stop?.city?.name, theirDay: who?.their_day, photoPath: who?.photo ?? null }); setPeople((l) => l.map((p) => (p.id === id ? { ...p, match_id: data as string } : p))); }
   }
   async function saveNote() {
     if (!stop) return;
@@ -129,7 +129,7 @@ export default function Day() {
       <p className="meta">Share My Date sends where you&apos;ll be to a friend from your own phone. Nothing goes to Off Day or the person you&apos;re meeting.</p>
 
       <ShareDateSheet open={shareOpen} onClose={() => setShareOpen(false)} whenPlaceholder={`${weekday}, 7pm`} defaultWhen={weekday} />
-      {match && <MatchScreen name={match.name} city={match.city} date={date} matchId={match.id} onClose={() => setMatch(null)} />}
+      {match && <MatchScreen name={match.name} city={match.city} date={date} myDay={stop.day_type} theirDay={match.theirDay} photoPath={match.photoPath} matchId={match.id} onClose={() => setMatch(null)} />}
     </>
   );
 }

@@ -13,8 +13,8 @@ import { prefersReducedMotion } from '@/lib/motion';
  * The match moment: "Your paths cross". Two route lines draw in and meet at the shared city and date,
  * a dot lands where they meet, then both faces arrive. Under a second; a still picture under reduced motion.
  */
-export default function MatchScreen({ name, city, date, matchId, myDay, theirDay, photo, onClose }: {
-  name: string; city?: string; date?: string; matchId: string; myDay?: string; theirDay?: string; photo?: string; onClose: () => void;
+export default function MatchScreen({ name, city, date, matchId, myDay, theirDay, photo, photoPath, onClose }: {
+  name: string; city?: string; date?: string; matchId: string; myDay?: string; theirDay?: string; photo?: string; photoPath?: string | null; onClose: () => void;
 }) {
   // Your own first photo, for the two faces that meet.
   const [mine, setMine] = useState<string | null>(null);
@@ -26,7 +26,10 @@ export default function MatchScreen({ name, city, date, matchId, myDay, theirDay
         .then(({ data: p }) => setMine((p?.[0]?.storage_path as string) ?? null));
     });
   }, []);
-  const myUrl = usePhotoUrls([mine])[mine ?? ''];
+  const signed = usePhotoUrls([mine, photoPath ?? null]);
+  const myUrl = signed[mine ?? ''];
+  // The other person's photo: a ready link, or their photo's storage path (every caller has one of the two).
+  const theirUrl = photo ?? (photoPath ? signed[photoPath] : undefined);
   const root = useRef<HTMLDivElement>(null);
   const plan = useRef<HTMLAnchorElement>(null);
   const chimed = useRef(false);
@@ -61,7 +64,7 @@ export default function MatchScreen({ name, city, date, matchId, myDay, theirDay
         {where && <text x="130" y="132" fill="#fff" fontSize="15" fontWeight="800" textAnchor="middle">{where}</text>}
       </svg>
       {/* Both photos come together where the routes meet (initials when there is no photo yet). */}
-      <div className="mx-faces" aria-hidden="true"><Avatar name="You" url={myUrl} size={56} /><Avatar name={name} url={photo} size={56} /></div>
+      <div className="mx-faces" aria-hidden="true"><Avatar name="You" url={myUrl} size={56} /><Avatar name={name} url={theirUrl} size={56} /></div>
       </div>
       <div className="mx-text">
         <div className="mx-k">It&apos;s a match</div>

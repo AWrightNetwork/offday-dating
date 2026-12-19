@@ -45,11 +45,14 @@ function useMyPhotoPath() {
   return path;
 }
 
-export default function MatchScreen({ name, city, date, myDay, theirDay, photo, onPlan, onClose }: {
-  name: string; city?: string; date?: string; myDay?: string; theirDay?: string; photo?: string; onPlan: () => void; onClose: () => void;
+export default function MatchScreen({ name, city, date, myDay, theirDay, photo, photoPath, onPlan, onClose }: {
+  name: string; city?: string; date?: string; myDay?: string; theirDay?: string; photo?: string; photoPath?: string | null; onPlan: () => void; onClose: () => void;
 }) {
   const mine = useMyPhotoPath();
-  const myUrl = usePhotoUrls([mine])[mine ?? ''];
+  const signed = usePhotoUrls([mine, photoPath ?? null]);
+  const myUrl = signed[mine ?? ''];
+  // The other person's photo: a ready link, or their photo's storage path (every caller has one of the two).
+  const theirUrl = photo ?? (photoPath ? signed[photoPath] : undefined);
   const calm = reducedMotion();
   const root = useRef(new Animated.Value(0)).current;
   const line = useRef(new Animated.Value(calm ? 1 : 0)).current;
@@ -90,7 +93,7 @@ export default function MatchScreen({ name, city, date, myDay, theirDay, photo, 
           <Animated.View style={[s.faces, { opacity: faces, transform: [{ scale: faceScale }] }]}>
             {/* Both photos come together where the routes meet (initials when there is no photo yet). */}
             <Avatar name="You" url={myUrl} size={56} ink={C.blueInk} style={[s.face, { left: 66 }]} />
-            <Avatar name={name} url={photo} size={56} ink={C.blueInk} style={[s.face, { left: 138 }]} />
+            <Avatar name={name} url={theirUrl} size={56} ink={C.blueInk} style={[s.face, { left: 138 }]} />
           </Animated.View>
         </View>
         <Animated.View style={[s.text, { opacity: words, transform: [{ translateY: rise }] }]}>

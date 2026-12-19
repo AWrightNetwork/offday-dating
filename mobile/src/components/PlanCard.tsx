@@ -40,7 +40,7 @@ export default function PlanCard({ plan, me, name, answer, onChange, onSuggest }
   async function respond(status: 'accepted' | 'declined' | 'cancelled') {
     setMsg('');
     const { error } = await supabase.rpc('respond_plan', { target_plan: plan.id, new_status: status });
-    if (error) { setMsg('That did not save. Try again.'); return false; }
+    if (error) { setMsg(respondError(error.message)); return false; }   // the database's reason when people can act on it
     setTimeout(onChange, DONE_FOR_MS); return true;
   }
   const label = plan.status === 'accepted' ? (mine ? `${name} accepted` : 'You accepted')

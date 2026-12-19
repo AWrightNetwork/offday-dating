@@ -2,7 +2,7 @@
 // interactions, photographed at a phone width (390) and a desktop width (1280). Local only; it writes PNGs to
 // audit-shots/web/<width>/ and never fails the job on a single missed step (it logs it instead).
 //   SUPABASE_URL=… SUPABASE_ANON_KEY=… SUPABASE_SERVICE_ROLE_KEY=… SITE_URL=http://localhost:3000 node tests/audit/web-tour.mjs
-import { mkdirSync, writeFileSync, appendFileSync } from 'node:fs';
+import { mkdirSync, appendFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 import { chromium } from 'playwright';
 
