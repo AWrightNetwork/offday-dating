@@ -8,6 +8,7 @@ appId: com.offdaydating.app
     timeout: 60000
 - scrollUntilVisible:
     element: "Like Bea"
+    centerElement: true   # not behind the floating tab bar
 - takeScreenshot: 08-crossroads
 - tapOn: "Like Bea"
 - extendedWaitUntil:
