@@ -60,8 +60,8 @@ export default function TabBar() {
 }
 
 const s = StyleSheet.create({
-  bar: { position: 'absolute', left: 12, right: 12, height: 64, borderRadius: 999, backgroundColor: C.ink, flexDirection: 'row', alignItems: 'center',
-    justifyContent: 'space-between', paddingHorizontal: 6, shadowColor: '#1b1b1f', shadowOpacity: 0.28, shadowRadius: 20, shadowOffset: { width: 0, height: 16 }, elevation: 10 },
+  bar: { position: 'absolute', left: 12, right: 12, height: 64, borderRadius: 999, backgroundColor: C.navy, flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'space-between', paddingHorizontal: 6, shadowColor: C.navy, shadowOpacity: 0.28, shadowRadius: 20, shadowOffset: { width: 0, height: 16 }, elevation: 10 },
   tab: { flex: 1, height: 52, borderRadius: 999, marginHorizontal: 2, justifyContent: 'center', alignItems: 'center' },
   on: { backgroundColor: C.blue },
   col: { alignItems: 'center', gap: 2 },

@@ -21,7 +21,7 @@ export default function Discover() {
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [match, setMatch] = useState<{ id: string; name: string; city?: string; date?: string } | null>(null);
+  const [match, setMatch] = useState<{ id: string; name: string; city?: string; date?: string; myDay?: string; theirDay?: string; photo?: string } | null>(null);
   const [undo, setUndo] = useState<Card | null>(null);   // the last pass, free to take back for 5 seconds
   const undoTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const toast = useRef(new Animated.Value(0)).current;
@@ -57,7 +57,7 @@ export default function Discover() {
     clearTimeout(undoTimer.current);
     if (like) setUndo(null);
     else { setUndo(card); undoTimer.current = setTimeout(() => setUndo(null), UNDO_FOR_MS); }
-    if (like && res.data) setMatch({ id: res.data as string, name: card.first_name, city: card.shared?.[0]?.city, date: card.shared?.[0]?.date });
+    if (like && res.data) setMatch({ id: res.data as string, name: card.first_name, city: card.shared?.[0]?.city, date: card.shared?.[0]?.date, myDay: card.shared?.[0]?.my_day, theirDay: card.shared?.[0]?.their_day, photo: card.photo_paths?.[0] ? photos[card.photo_paths[0]] : undefined });
     if ((cards?.length ?? 0) <= 2) load();
     return true;
   }
@@ -95,7 +95,7 @@ export default function Discover() {
             <Text style={s.undoT}>Undo</Text></Press>
         </Animated.View>
       )}
-      {match && <MatchScreen name={match.name} city={match.city} date={match.date}
+      {match && <MatchScreen name={match.name} city={match.city} date={match.date} myDay={match.myDay} theirDay={match.theirDay} photo={match.photo}
         onPlan={() => { const id = match.id; setMatch(null); router.push({ pathname: '/chat/[id]', params: { id, name: match.name } }); }} onClose={() => setMatch(null)} />}
       <TabBar />
     </View>

@@ -6,7 +6,10 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SessionProvider } from '../lib/session';
 import { startMonitoring, wrap } from '../lib/monitoring';
 import { useReducedMotion } from '../lib/motion';
-import { T_QUICK, T_REDUCED_FADE } from '../lib/motionTokens';
+import { C, T_QUICK, T_REDUCED_FADE } from '../lib/motionTokens';
+import { useFonts } from 'expo-font';
+import { Fraunces_600SemiBold } from '@expo-google-fonts/fraunces/600SemiBold';
+import { Fraunces_500Medium_Italic } from '@expo-google-fonts/fraunces/500Medium_Italic';
 
 startMonitoring();
 
@@ -26,6 +29,7 @@ function usePushTaps() {
 function RootLayout() {
   const reduced = useReducedMotion();
   usePushTaps();
+  useFonts({ Fraunces_600SemiBold, Fraunces_500Medium_Italic });   // bundled with the app; no network
   // Soft transitions (approved 1 Dec 2026): screens cross-fade in 160 ms; 120 ms under reduced motion.
   return (
     <SafeAreaProvider>
@@ -33,7 +37,7 @@ function RootLayout() {
         <Stack screenOptions={{ headerTitleStyle: { fontWeight: '600' },
           // A solid top bar, so every screen starts below it (iOS draws a see-through bar by default, which hid the
           // Crossroads menu and first card until you pulled down).
-          headerTransparent: false, headerStyle: { backgroundColor: '#ffffff' }, contentStyle: { backgroundColor: '#f4f5f9' },
+          headerTransparent: false, headerStyle: { backgroundColor: '#ffffff' }, contentStyle: { backgroundColor: C.page },
           animation: 'fade', animationDuration: reduced ? T_REDUCED_FADE : T_QUICK }}>
           <Stack.Screen name="index" options={{ title: 'Crossroads', headerShown: false }} />
           <Stack.Screen name="discover" options={{ title: 'Discover', headerShown: false }} />

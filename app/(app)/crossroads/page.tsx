@@ -11,8 +11,11 @@ import PrivacyLine from '@/components/PrivacyLine';
 import { usePhotoUrls } from '@/components/usePhotoUrls';
 import { DAY_LABEL } from '@/lib/format';
 import { limitMessage } from '@/lib/errors';
-import { overlapTag, daysUntil, inDays } from '@/lib/overlap';
+import { overlapTag, dateline, DAY_IDEAS } from '@/lib/overlap';
 import { cityRuns, runDates, heroLine, type RunStop, type CityRun } from '@/lib/cityRuns';
+
+const FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const fullDay = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return FULL[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]; };
 
 type Filter = 'all' | 'off' | 'matches';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -32,7 +35,7 @@ export default function Crossroads() {
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [liked, setLiked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
-  const [match, setMatch] = useState<{ id: string; name: string; city?: string; date?: string } | null>(null);
+  const [match, setMatch] = useState<{ id: string; name: string; city?: string; date?: string; myDay?: string; theirDay?: string; photo?: string } | null>(null);
 
   useEffect(() => {
     const sb = createClient();
@@ -51,14 +54,14 @@ export default function Crossroads() {
   const next = runs.find((r) => r.people.length > 0);
   const empty = runs.filter((r) => r.people.length === 0).length;
 
-  async function like(personId: string, name: string, city: string, date?: string) {
+  async function like(personId: string, name: string, city: string, date?: string, myDay?: string, theirDay?: string, photo?: string) {
     setBusy(personId); setError('');
     const { data, error: e } = await createClient().rpc('like_member', { target: personId });
     setBusy(null);
     if (e) { setError(limitMessage(e) ?? 'That like did not save. Try again.'); return; }
     setLiked((s) => new Set(s).add(personId));
     if (data) {
-      setMatch({ id: data as string, name, city, date });
+      setMatch({ id: data as string, name, city, date, myDay, theirDay, photo });
       setStops((list) => (list ?? []).map((s) => ({ ...s, people: s.people.map((p) => (p.id === personId ? { ...p, match_id: data as string } : p)) })));
     }
   }
@@ -108,21 +111,30 @@ export default function Crossroads() {
 
           {next ? (
             <section className="xr-hero">
-              <div className="xr-k">YOUR NEXT CROSSROADS · {inDays(daysUntil(next.start)).toUpperCase()}</div>
-              <div className="xr-city">{next.city_name}, {runDates(next)}</div>
+              {/* Editorial hero (approved 18 Dec): dateline, the city as the headline, who's there, one action. */}
+              <div className="xr-k">{dateline(next.start)}</div>
+              <h2 className="xr-city">{next.city_name}</h2>
+              <p className="xr-line">{heroLine(next)}</p>
               <div className="xr-faces">
-                {next.people.slice(0, 4).map((p) => <Avatar key={p.id} name={p.first_name} url={p.photo ? urls[p.photo] : undefined} size={56} />)}
+                {next.people.slice(0, 4).map((p) => <Avatar key={p.id} name={p.first_name} url={p.photo ? urls[p.photo] : undefined} size={52} />)}
                 {next.people.length > 4 && <span className="xr-plus">+{next.people.length - 4}</span>}
               </div>
-              <p className="xr-line">{heroLine(next)}</p>
               <button type="button" className="btn xr-cta" onClick={() => jump(next.key)}>
                 {next.people.some((p) => p.their_day === 'off') ? 'See who’s off with you' : 'See who’s there'}
               </button>
+              <div className="xr-idea">
+                <div className="xr-idea-head">
+                  <span className="xr-label">YOUR {fullDay(next.start).toUpperCase()} IN {next.city_name.toUpperCase()}</span>
+                  <Link href={`/day/${next.start}`}>Open the day</Link>
+                </div>
+                <div className="xr-chips">{DAY_IDEAS.map((k) => <span key={k}>{k}</span>)}</div>
+                <p className="meta">Keep first meetups somewhere public.</p>
+              </div>
             </section>
           ) : (
             <div className="xr-hero quiet">
               <div className="xr-k">NO CROSSROADS YET</div>
-              <div className="xr-when">You have {runs.length} {runs.length === 1 ? 'stop' : 'stops'} ahead. We&apos;ll let you know when someone lands on one.</div>
+              <p className="xr-line">You have {runs.length} {runs.length === 1 ? 'stop' : 'stops'} ahead. We&apos;ll let you know when someone lands on one.</p>
             </div>
           )}
 
@@ -165,7 +177,7 @@ export default function Crossroads() {
                         <PersonRow key={x.id} person={x} photoUrl={x.photo ? urls[x.photo] : undefined} subtitle={x.role_title || 'On Off Day'}
                           extra={x.crossings > 1 || x.is_local ? [x.crossings > 1 ? `You cross ${x.crossings} times` : null, x.is_local ? 'Lives here' : null].filter(Boolean).join(' · ') : null}
                           tag={{ ...overlapTag(x.my_day, x.their_day), text: `${r.days.length > 1 ? `${dayName(x.date)}: ` : ''}${overlapTag(x.my_day, x.their_day).text}` }}
-                          liked={liked.has(x.id)} busy={busy === x.id} onLike={() => like(x.id, x.first_name, r.city_name, x.date)} />
+                          liked={liked.has(x.id)} busy={busy === x.id} onLike={() => like(x.id, x.first_name, r.city_name, x.date, x.my_day, x.their_day, x.photo ? urls[x.photo] : undefined)} />
                       ))}
                     </ul>
                     {many && <button className="xr-more" onClick={() => setOpen({ ...open, [r.key]: true })}>Show {r.people.length - 4} more</button>}
@@ -183,7 +195,7 @@ export default function Crossroads() {
           )}
         </>
       )}
-      {match && <MatchScreen name={match.name} city={match.city} date={match.date} matchId={match.id} onClose={() => setMatch(null)} />}
+      {match && <MatchScreen name={match.name} city={match.city} date={match.date} myDay={match.myDay} theirDay={match.theirDay} photo={match.photo} matchId={match.id} onClose={() => setMatch(null)} />}
     </>
   );
 }

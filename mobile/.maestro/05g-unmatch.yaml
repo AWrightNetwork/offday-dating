@@ -9,6 +9,7 @@ appId: com.offdaydating.app
 - scrollUntilVisible:
     element: "Like Dee"
     timeout: 30000
+    centerElement: true   # not behind the floating tab bar
 - tapOn: "Like Dee"
 - extendedWaitUntil:
     visible: "It’s a match"

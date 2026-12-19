@@ -2,12 +2,16 @@
 // shared city and date, a dot lands where they meet (300 ms, from 480 ms), then both faces arrive (320 ms, from 620 ms)
 // and the words rise in (260 ms, from 700 ms). Under a second; a still picture with a 120 ms fade under reduced motion.
 // The one celebration in the app (approved 1 Dec 2026), with the Glass chime and the match haptic.
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Modal, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';
+import Svg, { Path, Text as SvgText } from 'react-native-svg';
 import { fmtDate } from '../../../lib/format';
+import { matchLine } from '../../../lib/overlap';
+import Avatar from './Avatar';
+import { supabase } from '../lib/supabase';
+import { usePhotoUrls } from '../lib/photos';
 import Press from './Press';
-import { C, T_QUICK, T_REDUCED_FADE } from '../lib/motionTokens';
+import { C, F, T_QUICK, T_REDUCED_FADE } from '../lib/motionTokens';
 import { easeEnter, easeMove, reducedMotion } from '../lib/motion';
 import { buzz, play } from '../lib/feedback';
 
@@ -28,9 +32,24 @@ export function bezierLength(p0: number[], p1: number[], p2: number[], p3: numbe
 const L1 = bezierLength([0, 120], [60, 120], [80, 70], [130, 70]);
 const L2 = bezierLength([260, 30], [200, 30], [180, 70], [130, 70]);
 
-export default function MatchScreen({ name, city, date, onPlan, onClose }: {
-  name: string; city?: string; date?: string; onPlan: () => void; onClose: () => void;
+/** Your own first photo, for the two faces that meet. */
+function useMyPhotoPath() {
+  const [path, setPath] = useState<string | null>(null);
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      if (!data.user) return;
+      supabase.from('photos').select('storage_path').eq('user_id', data.user.id).order('position').limit(1)
+        .then(({ data: p }) => setPath((p?.[0]?.storage_path as string) ?? null));
+    });
+  }, []);
+  return path;
+}
+
+export default function MatchScreen({ name, city, date, myDay, theirDay, photo, onPlan, onClose }: {
+  name: string; city?: string; date?: string; myDay?: string; theirDay?: string; photo?: string; onPlan: () => void; onClose: () => void;
 }) {
+  const mine = useMyPhotoPath();
+  const myUrl = usePhotoUrls([mine])[mine ?? ''];
   const calm = reducedMotion();
   const root = useRef(new Animated.Value(0)).current;
   const line = useRef(new Animated.Value(calm ? 1 : 0)).current;
@@ -69,22 +88,17 @@ export default function MatchScreen({ name, city, date, onPlan, onClose }: {
           </Svg>
           <Animated.View style={[s.dot, { transform: [{ scale: dotScale }] }]} />
           <Animated.View style={[s.faces, { opacity: faces, transform: [{ scale: faceScale }] }]}>
-            <Svg width={260} height={150} viewBox="0 0 260 150">
-              <G>
-                <Circle cx={98} cy={70} r={24} fill="#9fb0f5" stroke="#fff" strokeWidth={4} />
-                <SvgText x={98} y={77} textAnchor="middle" fontSize={18} fontWeight="800" fill="#1f35b8">You</SvgText>
-                <Circle cx={162} cy={70} r={24} fill="#f2b9a0" stroke="#fff" strokeWidth={4} />
-                <SvgText x={162} y={78} textAnchor="middle" fontSize={22} fontWeight="800" fill="#7a2e14">{name.charAt(0).toUpperCase()}</SvgText>
-              </G>
-            </Svg>
+            {/* Both photos come together where the routes meet (initials when there is no photo yet). */}
+            <Avatar name="You" url={myUrl} size={56} ink={C.blueInk} style={[s.face, { left: 66 }]} />
+            <Avatar name={name} url={photo} size={56} ink={C.blueInk} style={[s.face, { left: 138 }]} />
           </Animated.View>
         </View>
         <Animated.View style={[s.text, { opacity: words, transform: [{ translateY: rise }] }]}>
           <Text style={s.k}>It’s a match</Text>
           <Text style={s.h2} accessibilityRole="header">Your paths cross</Text>
-          <Text style={s.p}>{city ? `You and ${name} are both in ${city}.` : `You and ${name} liked each other.`}</Text>
+          <Text style={s.p}>{matchLine(myDay, theirDay, city, date)}</Text>
           <View style={s.btns}>
-            <Press onPress={onPlan} accessibilityRole="button" style={s.btn}><Text style={s.btnT}>Plan the off day</Text></Press>
+            <Press onPress={onPlan} accessibilityRole="button" style={s.btn}><Text style={s.btnT}>Say hello to {name}</Text></Press>
             <Press onPress={onClose} accessibilityRole="button" style={s.ghost}><Text style={s.ghostT}>Keep looking</Text></Press>
           </View>
         </Animated.View>
@@ -98,9 +112,10 @@ const s = StyleSheet.create({
   art: { width: 260, height: 150, marginBottom: 4 },
   dot: { position: 'absolute', left: 119, top: 59, width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff' },
   faces: { position: 'absolute', left: 0, top: 0, width: 260, height: 150 },
+  face: { position: 'absolute', top: 42, borderWidth: 4, borderColor: '#fff', backgroundColor: '#dfe5ff' },
   text: { alignItems: 'center', gap: 10, width: '100%' },
   k: { color: '#fff', fontWeight: '700', letterSpacing: 1.3 },
-  h2: { color: '#fff', fontSize: 40, lineHeight: 42, fontWeight: '800', letterSpacing: -1.2, textAlign: 'center', marginTop: 4, marginBottom: 6 },
+  h2: { color: '#fff', fontFamily: F.display, fontSize: 40, lineHeight: 44, letterSpacing: -1, textAlign: 'center', marginTop: 4, marginBottom: 6 },
   p: { color: '#fff', fontSize: 17, maxWidth: 300, textAlign: 'center', marginBottom: 6 },
   btns: { width: '100%', maxWidth: 360, gap: 10 },
   btn: { backgroundColor: '#fff', borderRadius: 14, height: 54, alignItems: 'center', justifyContent: 'center' },

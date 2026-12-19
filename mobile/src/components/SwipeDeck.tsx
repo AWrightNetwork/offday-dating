@@ -8,7 +8,7 @@ import { follow, verdict, tilt } from '../../../lib/swipe';
 import { cardOverlap, roleLine, type SharedDay } from '../../../lib/overlap';
 import { LinearGradient } from 'expo-linear-gradient';
 import Press from './Press';
-import { C, T_MOVE, T_REDUCED_FADE } from '../lib/motionTokens';
+import { C, F, TYPE, T_MOVE, T_REDUCED_FADE } from '../lib/motionTokens';
 import { easeMove, reducedMotion } from '../lib/motion';
 import { play } from '../lib/feedback';
 
@@ -92,9 +92,9 @@ export default function SwipeDeck({ cards, photos, busy, onDecide, onOpen }: {
           {top.verified && <Text style={s.badge}>Work checked</Text>}
           <Animated.Text style={[s.stamp, s.stampLike, { opacity: likeOp }]}>LIKE</Animated.Text>
           <Animated.Text style={[s.stamp, s.stampPass, { opacity: passOp }]}>PASS</Animated.Text>
-          <LinearGradient colors={['rgba(20,32,95,0)', 'rgba(20,32,95,.85)']} locations={[0, 0.58]} style={s.info} pointerEvents="none">
+          <LinearGradient colors={['rgba(17,26,51,0)', 'rgba(17,26,51,.88)']} locations={[0, 0.58]} style={s.info} pointerEvents="none">
             <Text style={[s.overlap, !label && s.offRoute]}>{label ?? 'Not on your route yet'}</Text>
-            <Text style={s.name}>{top.first_name}, {top.age}</Text>
+            <View style={s.nameRow} accessibilityLabel={`${top.first_name}, ${top.age}`} accessible><Text style={s.name}>{top.first_name}</Text><Text style={s.age}>{top.age}</Text></View>
             <Text style={s.role}>{roleLine(top.role_title, top.role_category)}</Text>
             {top.home_city ? <Text style={s.home}>Based in {top.home_city}</Text> : null}
           </LinearGradient>
@@ -119,7 +119,7 @@ const s = StyleSheet.create({
     shadowColor: '#1b1b1f', shadowOpacity: 0.16, shadowRadius: 20, shadowOffset: { width: 0, height: 18 }, elevation: 6 },
   behind: { top: 14, left: 10, right: 10, transform: [{ scale: 0.96 }], shadowOpacity: 0.08, elevation: 2 },
   img: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
-  ini: { fontSize: 120, fontWeight: '800', color: 'rgba(255,255,255,.85)', marginBottom: 120 },
+  ini: { fontFamily: F.display, fontSize: 120, color: 'rgba(255,255,255,.85)', marginBottom: 120 },
   badge: { position: 'absolute', top: 16, left: 16, backgroundColor: C.goodBg, color: C.good, fontWeight: '700', fontSize: 13, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, overflow: 'hidden' },
   stamp: { position: 'absolute', top: 72, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 12, fontSize: 30, fontWeight: '800', letterSpacing: 2, backgroundColor: 'rgba(255,255,255,.92)', borderWidth: 3, overflow: 'hidden' },
   stampLike: { left: 22, color: C.blue, borderColor: C.blue, transform: [{ rotate: '-12deg' }] },
@@ -127,7 +127,9 @@ const s = StyleSheet.create({
   info: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 80, paddingHorizontal: 20, paddingBottom: 20 },
   overlap: { alignSelf: 'flex-start', backgroundColor: '#fff', color: C.blueInk, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, fontSize: 13, fontWeight: '800', marginBottom: 10, overflow: 'hidden' },
   offRoute: { color: C.mute },
-  name: { fontSize: 30, fontWeight: '800', color: '#fff', letterSpacing: -0.5 },
+  name: { fontFamily: F.display, fontSize: TYPE.title, color: '#fff', letterSpacing: -0.4 },
+  nameRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  age: { fontSize: 22, fontWeight: '600', color: 'rgba(255,255,255,.8)' },
   role: { fontSize: 15, fontWeight: '600', color: 'rgba(255,255,255,.92)', marginTop: 4 },
   home: { fontSize: 14, color: 'rgba(255,255,255,.8)', marginTop: 2 },
   actions: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 28, marginTop: 18 },

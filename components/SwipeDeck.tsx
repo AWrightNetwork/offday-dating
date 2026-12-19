@@ -112,7 +112,7 @@ export default function SwipeDeck({ cards, onDecide, busy }: {
           <div ref={passStamp} className="stamp pass" aria-hidden="true">PASS</div>
           <div className="swipe-info">
             {label ? <span className="overlap">{label}</span> : <span className="overlap off-route">Not on your route yet</span>}
-            <div className="swipe-name">{top.first_name}, {top.age}</div>
+            <div className="swipe-name" aria-label={`${top.first_name}, ${top.age}`}>{top.first_name}<span className="swipe-age">{top.age}</span></div>
             <div className="swipe-role">{roleLine(top.role_title, top.role_category)}</div>
             {top.home_city && <div className="swipe-home">Based in {top.home_city}</div>}
           </div>
