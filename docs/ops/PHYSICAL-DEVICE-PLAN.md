@@ -31,15 +31,28 @@ Everyone else stays on the waitlist. Nothing goes to a store.
      stored file).
    - Choose your birth date on the phone's own picker.
    - Type a city with the keyboard open. The suggestions stay visible.
+   - Photo access: on iPhone choose "Limited access" and allow only two photos; only those two show and one uploads.
+     Then deny photo access (Settings) and tap Add photo: a clear message says how to allow it, no crash.
+   - Add three photos, remove one, set another as the main photo. The order holds after closing the app.
+   - A large photo (a 48-megapixel iPhone shot or a long panorama) uploads within 15 seconds on mobile data.
 4. **Leave mid-setup.** Leave the app at the Photos step for 5 minutes, or switch apps, then come back. It resumes at
    the same step.
 5. **Look and feel.**
    - Turn on the phone's dark mode. The app stays light and readable, including the clock and battery icons.
    - Set the largest text size. Nothing is cut off on sign-in, Crossroads, a chat or a plan.
    - Rotate the phone. The app stays upright.
-6. **Screen reader quick pass (VoiceOver or TalkBack).** Sign-in, Like, Send and Report can be reached and each says
+6. **Sound and vibration** (Me → Notifications and feel). Volume up, ringer on.
+   - Sounds on: a like, a sent message and a save each play their soft sound; "Hear them" plays Like, Message and
+     Match. With the iPhone silent switch on (or Android on vibrate/silent), none play.
+   - Sounds off: nothing plays anywhere, including the match chime.
+   - Vibration on: a tap on a match and when something fails (send in airplane mode). Vibration off: no taps.
+   - Reduce motion: turn it on in the app, then separately in the phone's settings. Screens fade instead of sliding;
+     the match moment still shows, without the zoom. With the phone's setting on, the app's switch says so.
+   - Play music in another app, then use Off Day with sounds on: the music keeps playing (Off Day's sounds mix in;
+     they never pause it).
+7. **Screen reader quick pass (VoiceOver or TalkBack).** Sign-in, Like, Send and Report can be reached and each says
    what it does.
-7. **One-handed use.** The bottom tabs, Like and Send can be reached with the thumb on a large phone.
+8. **One-handed use.** The bottom tabs, Like and Send can be reached with the thumb on a large phone.
 
 ## Session 2: two phones together, about 60 minutes
 
@@ -50,6 +63,13 @@ with an off day.
 2. **Push notifications** (real phones only).
    - Phone A messages. Phone B gets a notification when the app is closed and when it is in the background.
    - Tapping the notification opens that chat.
+   - The lock screen shows who and what kind of thing ("Bea: Sent you a message"), never the message text, a place or a
+     plan time.
+   - Turning on Notifications in Me asks the phone's permission once. If you refused it, the row says notifications
+     are blocked and how to allow them, and nothing else breaks.
+   - Turn Notifications off in Me: messages arrive in the app but no notification. Turn it back on: they resume.
+   - Sign out on phone B, then message from A: phone B gets nothing. Sign back in and turn Notifications on again.
+   - A match, an accepted plan and the review decision (approved) each arrive as one notification, not two.
 3. **Messaging.** The reply shows on the other phone within 2 seconds. Send while in airplane mode: you get a clear
    message, and the text isn't lost. Turn the connection back on and send.
 4. **Plans.**
@@ -60,7 +80,8 @@ with an off day.
    - "Suggest a time" works.
 5. **After a plan is accepted.**
    - Add to calendar: on iPhone, the phone's own New Event screen opens with the right time; on Android, the calendar
-     opens.
+     opens with the event filled in (Google Calendar or the phone's own calendar app). Nothing asks for full calendar
+     access on either phone.
    - With the phone set to another time zone (Settings, turn off automatic time zone, pick e.g. New York), add a
      Denver plan at 7:00 PM. The calendar shows 9:00 PM New York time, which is 7:00 PM in Denver. Set the time zone
      back afterwards.
@@ -81,7 +102,7 @@ with an off day.
 - Crashes or freezes. Note the time, so we can find it in Sentry.
 - Battery and heat during a 30-minute session.
 - Anything that feels slow: more than 1 second after a tap, or scrolling that stutters on Android.
-- Wording that is confusing or wrong for touring crews.
+- Wording that is confusing or wrong for people who tour or travel for work.
 
 ## Done when
 

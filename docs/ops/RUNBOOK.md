@@ -74,7 +74,13 @@ needs to carry on without re-learning: where things are, how to build and test, 
 - Android emulator journey (A1) runs in native-e2e.yml: Maestro flows in mobile/.maestro, harness in
   tests/native/harness.mjs, driver scripts/native-e2e.sh. Never press hideKeyboard when no keyboard is open (it is
   Back on Android and leaves the app).
-- iOS full journey needs a test database beside the Mac simulator (W12).
+- iOS full journey (ios-journey.yml): throwaway backend on the same Intel Mac (Colima), app built on Apple silicon.
+  About 50 minutes a run (backend ~35). W12 is held: no Supabase branch, no org-wide token.
+- iOS selector trap: on iPhone a pressable with children is ONE accessibility element. Its label is its
+  accessibilityLabel if set ("Department, choose"), otherwise its texts joined with commas ("Account, Sign out, or
+  delete your account."). Maestro on Android sees each child text, so an Android flow's `tapOn: "Choose"` must become
+  the full label (or a regex like "Account.*Sign out.*") in mobile/.maestro/ios-flows. Check every new iOS target
+  against the component's accessibilityLabel before spending a 50-minute run.
 - Production Supabase read-only checks: the Supabase connector refused list_migrations on the production project on
   18 Dec (no permission), so which migrations are live can't be confirmed from a session.
 - CI on mobile-app has the same hashFiles bug; it is fixed when native-journey is merged into it at release.
