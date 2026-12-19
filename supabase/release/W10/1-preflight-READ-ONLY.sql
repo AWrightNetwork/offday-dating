@@ -23,4 +23,8 @@ select
   -- 5. Impact, counts only: open plans that members could no longer accept after the change.
   (select count(*) from public.plans where status = 'proposed')                                      as open_plans,
   (select count(*) from public.plans p left join public.cities c on c.id = p.city_id
-     where p.status = 'proposed' and p.plan_date < (now() at time zone coalesce(c.timezone, 'UTC'))::date) as open_plans_past_day;
+     where p.status = 'proposed' and p.plan_date < (now() at time zone coalesce(c.timezone, 'UTC'))::date) as open_plans_past_day,
+  (select count(*) from public.plans p join public.matches m on m.id = p.match_id
+     where p.status = 'proposed' and m.ended_at is null
+       and not exists (select 1 from public.shared_stops(m.user_a, m.user_b) s
+                        where s.stop_date = p.plan_date and s.city_id = p.city_id))             as open_plans_city_no_longer_shared;
