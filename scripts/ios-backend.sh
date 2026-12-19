@@ -7,7 +7,7 @@ trap 'touch backend.failed' ERR
 t0=$(date +%s); el() { echo "[$(( $(date +%s) - t0 ))s] $*"; }
 export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
 el "installing Colima and Docker"; brew install colima docker >/dev/null 2>&1
-el "starting Colima"; colima start --cpu 3 --memory 8 --disk 30 >/dev/null 2>&1
+el "starting Colima"; colima start --cpu 2 --memory 4 --disk 30   # leave room for the simulator: 3 CPUs and 8 GB starved the runner (lost communication, 18 Dec) >/dev/null 2>&1
 el "starting Supabase"
 X=studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta
 # Its built-in health check gives up on live updates (realtime) on this slower machine; we wait for it ourselves.
