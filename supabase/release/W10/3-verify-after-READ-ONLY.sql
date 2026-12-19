@@ -1,5 +1,5 @@
 -- W10 verification: run on production right AFTER applying 20261218000100_plan_accept_guards.sql. A single SELECT: it reads and cannot change anything.
--- Expect every column true. Any false: run supabase/rollback/20261218_plan_accept_guards_rollback.sql at once.
+-- Expect every column true. Any false: stop and run 4-rollback-CHANGES-PRODUCTION.sql, then 5-verify-rollback.
 select
   (select md5(regexp_replace(prosrc, '\s+', ' ', 'g')) from pg_proc
      where oid = to_regprocedure('public.respond_plan__core(uuid,text)'))                  as live_core_fingerprint,

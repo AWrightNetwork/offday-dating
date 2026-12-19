@@ -1,4 +1,4 @@
--- After a rollback: confirms production is back to exactly the original function. Read-only. Expect every column true.
+-- W10 after a rollback: confirms production is back to exactly the original function. A single SELECT: it reads and cannot change anything. Expect every column true.
 select
   (select md5(regexp_replace(prosrc, '\s+', ' ', 'g')) from pg_proc
      where oid = to_regprocedure('public.respond_plan__core(uuid,text)'))                  as live_core_fingerprint,
