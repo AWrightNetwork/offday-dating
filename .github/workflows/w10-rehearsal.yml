@@ -1,0 +1,49 @@
+# W10 rehearsal: runs the five paste-ready scripts in supabase/release/W10, in order, on a throwaway local database
+# built to production's state (the migrations already live there; W10, W13, W2 and W1 left out). Nothing here can
+# reach production: the database is created inside this job and discarded with it. Run by hand only.
+name: w10-rehearsal
+on: { workflow_dispatch: {} }
+permissions: { contents: write }
+jobs:
+  rehearse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with: { version: 2.122.1 }
+      - name: Production's state - leave out every change not yet applied live
+        run: |
+          mkdir held
+          for f in 20261210000100_device_push_tokens 20261211000100_plan_suggest_time 20261218000100_plan_accept_guards \
+                   20261218000200_pilot_dashboard_in_review 20261218000300_access_audit_no_profile 20261218000400_device_push_gate; do
+            git mv supabase/migrations/$f.sql held/ ; done
+          ls supabase/migrations | tail -3
+      - name: Start the throwaway database (migrations + seed)
+        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta || { sleep 30; supabase stop --no-backup || true; supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta; }
+      - name: Rehearse
+        shell: bash
+        run: |
+          set -o pipefail
+          DB=$(supabase status -o env | sed -n 's/^DB_URL="\(.*\)"/\1/p')
+          R=supabase/release/W10
+          run() { echo; echo "### $1"; psql "$DB" -X -x -v ON_ERROR_STOP=1 -f "$2" 2>&1; echo "exit: $?"; }
+          {
+            echo "## The scripts carry the reviewed files byte for byte"
+            sed -n '/===== migration file starts/,/===== migration file ends/p' $R/2-apply-CHANGES-PRODUCTION.sql | sed '1d;$d' | diff - held/20261218000100_plan_accept_guards.sql && echo "apply script = migration file: identical"
+            sed -n '/===== rollback file starts/,/===== rollback file ends/p' $R/4-rollback-CHANGES-PRODUCTION.sql | sed '1d;$d' | diff - supabase/rollback/20261218_plan_accept_guards_rollback.sql && echo "rollback script = rollback file: identical"
+            run "1. Preflight on production's state" $R/1-preflight-READ-ONLY.sql
+            run "2. Apply" $R/2-apply-CHANGES-PRODUCTION.sql
+            run "3. Verify after apply" $R/3-verify-after-READ-ONLY.sql
+            run "Safety: applying a second time is refused as a whole (history row already there)" $R/2-apply-CHANGES-PRODUCTION.sql
+            run "Safety: preflight now says stop (body no longer matches the original)" $R/1-preflight-READ-ONLY.sql
+            run "4. Rollback" $R/4-rollback-CHANGES-PRODUCTION.sql
+            run "5. Verify the original is back" $R/5-verify-rollback-READ-ONLY.sql
+            run "Preflight after rollback (back to go)" $R/1-preflight-READ-ONLY.sql
+          } | tee rehearsal.log
+      - name: Post the output on the commit
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          body="W10 rehearsal output (throwaway database in production's state)"$'\n\n```\n'"$(cat rehearsal.log 2>/dev/null | head -c 60000)"$'\n```'
+          gh api repos/${{ github.repository }}/commits/${{ github.sha }}/comments -f body="$body"

@@ -1,7 +1,8 @@
--- W10 verification: run on production right AFTER applying 20261218000100_plan_accept_guards.sql. Read-only.
+-- W10 verification: run on production right AFTER applying 20261218000100_plan_accept_guards.sql. A single SELECT: it reads and cannot change anything.
 -- Expect every column true. Any false: run supabase/rollback/20261218_plan_accept_guards_rollback.sql at once.
-begin transaction read only;
 select
+  (select md5(regexp_replace(prosrc, '\s+', ' ', 'g')) from pg_proc
+     where oid = to_regprocedure('public.respond_plan__core(uuid,text)'))                  as live_core_fingerprint,
   -- The new body is the one in the migration (whitespace-normalised md5 of the reviewed file).
   (select md5(regexp_replace(prosrc, '\s+', ' ', 'g')) = 'd51ca133084340ea081c2e7d020fb220' from pg_proc
      where oid = to_regprocedure('public.respond_plan__core(uuid,text)'))                as new_core_ok,
@@ -12,7 +13,6 @@ select
   not has_function_privilege('authenticated', 'public.respond_plan__core(uuid,text)', 'execute')
     and not has_function_privilege('anon', 'public.respond_plan__core(uuid,text)', 'execute') as core_locked_ok,
   not has_function_privilege('anon', 'public.respond_plan(uuid,text)', 'execute')        as signed_out_blocked_ok;
-rollback;
 -- Then, in the app with the two team accounts: propose a plan for a shared day and accept it (works);
 -- one account removes that stop and the other tries to accept a new plan for it (shows
 -- “You’re no longer in the same city that day. Suggest another time.”); decline still works.

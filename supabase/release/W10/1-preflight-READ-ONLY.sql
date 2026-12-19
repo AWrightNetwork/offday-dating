@@ -1,8 +1,9 @@
 -- W10 preflight: run on production at the start of the approved window, BEFORE applying
--- 20261218000100_plan_accept_guards.sql. Read-only: it changes nothing and returns counts only, no member details.
+-- 20261218000100_plan_accept_guards.sql. A single SELECT: it changes nothing and returns counts only, no member details.
 -- Go only if every *_ok column is true. Any false: stop, apply nothing, report back.
-begin transaction read only;
 select
+  (select md5(regexp_replace(prosrc, '\s+', ' ', 'g')) from pg_proc
+     where oid = to_regprocedure('public.respond_plan__core(uuid,text)'))                  as live_core_fingerprint,
   -- 1. The access gate is live: respond_plan is the gated wrapper and respond_plan__core exists.
   (select pg_get_functiondef('public.respond_plan(uuid,text)'::regprocedure) like '%require_app_access%'
      and to_regprocedure('public.respond_plan__core(uuid,text)') is not null)                       as gate_live_ok,
@@ -16,10 +17,10 @@ select
      and to_regprocedure('public.require_app_access()') is not null)                                as helpers_ok,
   (select count(*) = 1 from information_schema.columns
      where table_schema = 'public' and table_name = 'cities' and column_name = 'timezone')           as cities_timezone_ok,
-  -- 4. Not applied already.
-  (select not exists (select 1 from supabase_migrations.schema_migrations where version = '20261218000100')) as not_yet_applied_ok,
+  -- 4. Not applied already (check 2 proves the body is unchanged; this checks the migration history too).
+  (select not exists (select 1 from supabase_migrations.schema_migrations
+     where version = '20261218000100' or name like '%plan_accept_guards%'))                           as not_yet_recorded_ok,
   -- 5. Impact, counts only: open plans that members could no longer accept after the change.
   (select count(*) from public.plans where status = 'proposed')                                      as open_plans,
   (select count(*) from public.plans p left join public.cities c on c.id = p.city_id
      where p.status = 'proposed' and p.plan_date < (now() at time zone coalesce(c.timezone, 'UTC'))::date) as open_plans_past_day;
-rollback;
