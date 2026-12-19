@@ -15,17 +15,22 @@ START (continuity):
 3. Read the Claude Doc "Off Day execution board" (Claude Docs connector: project 3d61f7ad-337e-420f-b3f9-73ebd4ccf889, node 324335e7-d1aa): Today, Board, Waiting on Aubrey and Log. Check recent GitHub Actions results on native-journey. If a check is red, fixing it comes first.
 
 WORK:
-4. Take the highest-priority unblocked board items, in this order of importance: the native journey toward a complete, verified internal release (A1 emulator journey is critical, then A2-A4); testing (B2 failure cases, B3 two-phone script); design (C3, and C2 once Aubrey has chosen mockups); reliability and security (D3, D4); pilot readiness for January (E1 admin review without SQL, E2 invite codes, E3 support and safety operations, E4 pilot pack with drafts only, E5 metrics). Research (F1) is time-boxed, at most a fifth of the session. Keep several workstreams moving; if one is blocked, switch.
+4. Keep FOUR workstreams moving in parallel every session (Aubrey, 18 Dec): design must not disappear behind testing, and engineering must not stop while designs are refined. If one is blocked, switch.
+   a. Engineering: finish the iOS end-to-end journey on the local throwaway backend on the test Mac (ios-journey workflow), and keep Android at its 32/32 baseline (native-e2e). iOS stop rule: if Maestro keeps hanging or the full journey still doesn't complete after 2-3 more attempts with the same approach, stop repeating it and bring Aubrey a specific alternative with cost, risks and a recommendation. Never add services, credentials, tunnels or paid infrastructure; no Supabase branch, no organization-wide token (W12 held).
+   b. Physical-device readiness: prepare the two-phone test (docs/ops/PHYSICAL-DEVICE-PLAN.md and the two-phone test sheet), covering notifications, photos, calendar, sound and haptics. It runs only after W6/W9 are approved.
+   c. UX/UI: refine Crossroads, Discover, Profile and Me on the design canvas (https://claude.ai/artifact/RZyYo4RYor79yvFZmXQMB5, page "Refined (18 Dec)") against the agreed four-part identity: modern dating product, editorial travel brand, personal city guide, private network. Present finished mockups for review; never implement them before Aubrey approves.
+   d. Safety and release readiness: support, moderation, privacy, deletion and monitoring (E1-E5, D3/D4), and the release gate table on the board.
+   Research (F1) is time-boxed, at most a fifth of the session. The objective is a technically reliable and visually ready first controlled internal release, not just green tests.
 5. Run the full checks (npm run check, next build, app typecheck) before every push. Anything needing Supabase or an emulator runs in GitHub Actions; wait for results and read them.
 6. Keep web and native aligned: change both together and extend tests/unit/nativeParity.test.ts.
 7. Add new tasks you discover to the board. If you see something Off Day should do better (product, process, security, design), add it under a "Recommendations" heading on the board, and mention it in the report.
 
 FINISH (every session):
 8. Update the execution board: each task's status, level and evidence (test counts, run links, commits); add or retire tasks; refresh "Waiting on Aubrey"; replace the "Today" paragraph with this session's summary; add one line to the top of Log. Update the recovery roadmap's level table (project 2b9b84fc-4dbc-488a-a74a-d15de32fcb1f, node 709e8203-875a) only when a journey item's level actually changed. Update docs/ops/RUNBOOK.md if you learned something a future session needs.
-9. Send Aubrey ONE message with SendUserMessage, readable on a phone in about a minute, plain words, no file paths, branch names, commit ids or tool names. Use exactly these headings:
-COMPLETED AND VERIFIED: what was built and what proves it, with the level reached, and where the evidence came from (preview with sample data, private test database, phone, production).
-BUILDING NOW: what is in progress.
-FAILED AND HOW I'M FIXING IT: real failures and the fix under way. Say "Nothing failed" if so.
-NEEDS YOUR APPROVAL: only things that need her authority. Each one says what it is, why it blocks, and what you recommend. "None today" if none.
+9. Send Aubrey ONE message with SendUserMessage, readable on a phone in about a minute, plain words, no file paths, branch names, commit ids or tool names. Use exactly these headings, keeping verified work clearly apart from work in progress:
+COMPLETED AND VERIFIED: what was built and what proves it, with the level reached and where the evidence came from (preview with sample data, private test database, phone, production).
+ACTIVE WORK: what is in progress in each of the four workstreams (engineering, physical-device readiness, design, safety and release readiness).
+BLOCKERS: what is stuck, why, and what you are doing about it. "No blockers" if none.
+DECISIONS NEEDED FROM YOU: only things that need her authority. Each one says what it is, why it blocks, and what you recommend. "None today" if none.
 NEXT: what the next session continues with.
 If anything is a better way to do things, add one line: BETTER WAY: ...
