@@ -1,8 +1,9 @@
 # W10 rehearsal: runs the five paste-ready scripts in supabase/release/W10, in order, on a throwaway local database
 # built to production's state (the migrations already live there; W10, W13, W2 and W1 left out). Nothing here can
-# reach production: the database is created inside this job and discarded with it. Run by hand only.
+# reach production: the database is created inside this job and discarded with it. Runs only when the w10-rehearsal branch is pushed.
 name: w10-rehearsal
-on: { workflow_dispatch: {} }
+on:
+  push: { branches: [w10-rehearsal] }   # its own branch only; never runs on native-journey, mobile-app or main
 permissions: { contents: write }
 jobs:
   rehearse:
