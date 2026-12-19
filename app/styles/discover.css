@@ -1,7 +1,9 @@
 /* Discover: swipe deck and cards */
 /* ---------- Discover swipe deck ---------- */
 .deck { display: flex; flex-direction: column; }
-.deck-stack { position: relative; height: min(64vh, 560px); min-height: 420px; }
+/* Portrait on every screen (4:5 at most as wide), and short enough that Like and Pass always sit above the tab bar,
+   with the "That's everyone on your route" note showing too (19 Dec). 330px = top bar, note, actions and tab bar. */
+.deck-stack { --deck-h: clamp(340px, calc(100dvh - 330px), 560px); position: relative; height: var(--deck-h); width: 100%; max-width: calc(var(--deck-h) * .8); margin: 0 auto; }
 .swipe-card { position: absolute; inset: 0; border-radius: 28px; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; box-shadow: 0 2px 6px rgba(27,27,31,.06), 0 18px 40px rgba(27,27,31,.16); will-change: transform; }
 .swipe-card:active { cursor: grabbing; }
 .swipe-card.behind { inset: 14px 10px 0; transform: scale(.96); box-shadow: 0 10px 26px rgba(27,27,31,.08); cursor: default; }
