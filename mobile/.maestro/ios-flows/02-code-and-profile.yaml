@@ -62,9 +62,12 @@ appId: com.offdaydating.app
     direction: UP
     timeout: 20000
 - tapOn: "Film and TV"
+# On iPhone the picker's label replaces its text: VoiceOver reads "Department, choose", so match that, not "Choose".
 - scrollUntilVisible:
-    element: "Choose"
-- tapOn: "Choose"
+    element: "Department, choose"
+    centerElement: true
+- tapOn: "Department, choose"
+- waitForAnimationToEnd
 - tapOn: "Film and TV production"
 - scrollUntilVisible:
     element: "Continue"

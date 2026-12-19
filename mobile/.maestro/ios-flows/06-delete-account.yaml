@@ -7,10 +7,11 @@ appId: com.offdaydating.app
     visible: "Crossroads"
     timeout: 60000
 - tapOn: "Me"
+# On iPhone the whole row is one button whose label joins its texts ("Account, Sign out, or delete your account., ›").
 - scrollUntilVisible:
-    element: "Sign out, or delete your account."
+    element: "Account.*Sign out, or delete your account.*"
     centerElement: true
-- tapOn: "Sign out, or delete your account."
+- tapOn: "Account.*Sign out, or delete your account.*"
 - scrollUntilVisible:
     element:
       id: "delete-confirm"
