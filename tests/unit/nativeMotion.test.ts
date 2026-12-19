@@ -22,7 +22,7 @@ assert.ok(css.includes(`brightness(${String(N.REDUCED_PRESS_DIM).replace(/^0/, '
 assert.ok(css.includes(`translateX(-${N.SHAKE_PX}px)`) && css.includes(`shake .${N.SHAKE_MS / 10}s`), 'failure shake');
 assert.ok(N.T_REDUCED_FADE <= 120, 'reduced motion fades are 120 ms or less');
 assert.equal(N.MIN_TAP, 44);
-for (const [k, v] of [['bg', 'bg'], ['page', 'page'], ['ink', 'ink'], ['mute', 'mute'], ['line', 'line'], ['tint', 'tint'], ['blue', 'blue'], ['blueInk', 'blue-ink']] as const)
+for (const [k, v] of [['bg', 'bg'], ['page', 'page'], ['soft', 'soft'], ['navy', 'navy'], ['ink', 'ink'], ['mute', 'mute'], ['line', 'line'], ['tint', 'tint'], ['blue', 'blue'], ['blueInk', 'blue-ink']] as const)
   assert.equal(N.C[k], col(v), `colour ${k}`);
 // The button timings come from the same file on both platforms.
 assert.deepEqual([SLOW_AFTER_MS, DONE_FOR_MS, FAILED_FOR_MS], [300, 1100, 600]);

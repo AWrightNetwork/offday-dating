@@ -57,3 +57,28 @@ export function roleLine(title: string | null | undefined, category: string | nu
   const first = c.toLowerCase().split(/[\s(,]+/)[0];
   return first && t.toLowerCase().includes(first.replace(/s$/, '')) ? t : `${t} · ${c}`;
 }
+
+const FULL_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const weekday = (iso: string) => { const [y, m, d] = iso.slice(0, 10).split('-').map(Number); return FULL_DAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]; };
+
+/** The match moment's line (design standard 5): "both off" only when it is true for both of you; otherwise the
+ *  actual overlap. Without a known shared day, nothing is claimed. */
+export function matchLine(myDay: Day | undefined, theirDay: Day | undefined, city?: string | null, date?: string | null): string {
+  if (!city || !date) return 'You can message each other now.';
+  const wd = weekday(date);
+  if (myDay === 'off' && theirDay === 'off') return `Looks like you’re both off ${wd} in ${city}.`;
+  if (myDay && theirDay) {
+    const t = overlapTag(myDay, theirDay).text;
+    return `You cross paths in ${city} on ${wd}. ${t.charAt(0).toUpperCase()}${t.slice(1)}.`;
+  }
+  return `You cross paths in ${city} on ${wd}.`;
+}
+
+/** Editorial dateline: "SAT 19 DEC · IN 2 DAYS". */
+export function dateline(iso: string, today = localToday()): string {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  return `${DAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${d} ${MONTHS[m - 1]} · ${inDays(daysUntil(iso, today))}`.toUpperCase();
+}
+
+/** "Your day in [City]" prompts: the existing plan types, nothing new (design standard 7). */
+export const DAY_IDEAS = ['Coffee', 'A walk', 'Food', 'Live music'] as const;

@@ -11,8 +11,11 @@ import PrivacyLine from '@/components/PrivacyLine';
 import { usePhotoUrls } from '@/components/usePhotoUrls';
 import { DAY_LABEL } from '@/lib/format';
 import { limitMessage } from '@/lib/errors';
-import { overlapTag, daysUntil, inDays } from '@/lib/overlap';
+import { overlapTag, dateline, DAY_IDEAS } from '@/lib/overlap';
 import { cityRuns, runDates, heroLine, type RunStop, type CityRun } from '@/lib/cityRuns';
+
+const FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const fullDay = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return FULL[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]; };
 
 type Filter = 'all' | 'off' | 'matches';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -108,21 +111,30 @@ export default function Crossroads() {
 
           {next ? (
             <section className="xr-hero">
-              <div className="xr-k">YOUR NEXT CROSSROADS · {inDays(daysUntil(next.start)).toUpperCase()}</div>
-              <div className="xr-city">{next.city_name}, {runDates(next)}</div>
+              {/* Editorial hero (approved 18 Dec): dateline, the city as the headline, who's there, one action. */}
+              <div className="xr-k">{dateline(next.start)}</div>
+              <h2 className="xr-city">{next.city_name}</h2>
+              <p className="xr-line">{heroLine(next)}</p>
               <div className="xr-faces">
-                {next.people.slice(0, 4).map((p) => <Avatar key={p.id} name={p.first_name} url={p.photo ? urls[p.photo] : undefined} size={56} />)}
+                {next.people.slice(0, 4).map((p) => <Avatar key={p.id} name={p.first_name} url={p.photo ? urls[p.photo] : undefined} size={52} />)}
                 {next.people.length > 4 && <span className="xr-plus">+{next.people.length - 4}</span>}
               </div>
-              <p className="xr-line">{heroLine(next)}</p>
               <button type="button" className="btn xr-cta" onClick={() => jump(next.key)}>
                 {next.people.some((p) => p.their_day === 'off') ? 'See who’s off with you' : 'See who’s there'}
               </button>
+              <div className="xr-idea">
+                <div className="xr-idea-head">
+                  <span className="xr-label">YOUR {fullDay(next.start).toUpperCase()} IN {next.city_name.toUpperCase()}</span>
+                  <Link href={`/day/${next.start}`}>Open the day</Link>
+                </div>
+                <div className="xr-chips">{DAY_IDEAS.map((k) => <span key={k}>{k}</span>)}</div>
+                <p className="meta">Keep first meetups somewhere public.</p>
+              </div>
             </section>
           ) : (
             <div className="xr-hero quiet">
               <div className="xr-k">NO CROSSROADS YET</div>
-              <div className="xr-when">You have {runs.length} {runs.length === 1 ? 'stop' : 'stops'} ahead. We&apos;ll let you know when someone lands on one.</div>
+              <p className="xr-line">You have {runs.length} {runs.length === 1 ? 'stop' : 'stops'} ahead. We&apos;ll let you know when someone lands on one.</p>
             </div>
           )}
 

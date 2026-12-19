@@ -12,7 +12,7 @@ import { reducedMotion } from '../lib/motion';
 import { supabase } from '../lib/supabase';
 import { signOutHere } from '../lib/push';
 import { cityRuns, heroLine, runDates, type CityRun, type RunStop } from '../../../lib/cityRuns';
-import { overlapTag, daysUntil, inDays } from '../../../lib/overlap';
+import { overlapTag, dateline, DAY_IDEAS } from '../../../lib/overlap';
 import { DAY_LABEL } from '../../../lib/format';
 import { limitMessage } from '../../../lib/errors';
 import Avatar from '../components/Avatar';
@@ -21,12 +21,14 @@ import MatchScreen from '../components/MatchScreen';
 import { IconChat, IconHeart } from '../components/Icons';
 import { usePhotoUrls } from '../lib/photos';
 import { play } from '../lib/feedback';
-import { C } from '../lib/motionTokens';
+import { C, F, TYPE } from '../lib/motionTokens';
 
 type Filter = 'all' | 'off' | 'matches';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const dayName = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return WD[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]; };
+const FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const fullDay = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return FULL[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]; };
 
 export default function Crossroads() {
   const { session, loading } = useSession();
@@ -111,21 +113,30 @@ export default function Crossroads() {
           {error && <Text style={s.warn} accessibilityRole="alert">{error}</Text>}
           {runs && runs.length > 0 && <RouteStrip runs={runs} onJump={(key) => { const i = rows.findIndex((x) => x.r.key === key); if (i >= 0) list.current?.scrollToIndex({ index: i, animated: !reducedMotion(), viewOffset: 8 }); }} />}
           {runs && runs.length > 0 && (next ? (
-            <View style={s.hero}>
-              <Text style={s.heroK}>YOUR NEXT CROSSROADS · {inDays(daysUntil(next.start)).toUpperCase()}</Text>
-              <Text style={s.heroCity}>{next.city_name}, {runDates(next)}</Text>
+            <View style={s.ed}>
+              {/* Editorial hero (approved 18 Dec): dateline, the city as the headline, who's there, one action. */}
+              <Text style={s.dl}>{dateline(next.start)}</Text>
+              <Text style={s.edCity} accessibilityRole="header">{next.city_name}</Text>
+              <Text style={s.edLine}>{heroLine(next)}</Text>
               <View style={s.faces}>
-                {next.people.slice(0, 4).map((p, i) => <Avatar key={p.id} name={p.first_name} url={p.photo ? urls[p.photo] : undefined} size={56} ink={C.blueInk} style={[s.face, i > 0 && { marginLeft: -12 }]} />)}
+                {next.people.slice(0, 4).map((p, i) => <Avatar key={p.id} name={p.first_name} url={p.photo ? urls[p.photo] : undefined} size={52} ink={C.blueInk} style={[s.face, i > 0 && { marginLeft: -12 }]} />)}
                 {next.people.length > 4 && <Text style={s.plus}>+{next.people.length - 4}</Text>}
               </View>
-              <Text style={s.heroLine}>{heroLine(next)}</Text>
               <Press onPress={() => { const i = rows.findIndex((x) => x.r.key === next.key); if (i >= 0) list.current?.scrollToIndex({ index: i, animated: !reducedMotion(), viewOffset: 8 }); }}
                 accessibilityRole="button" style={s.cta}>
                 <Text style={s.ctaT}>{next.people.some((p) => p.their_day === 'off') ? 'See who’s off with you' : 'See who’s there'}</Text></Press>
+              <View style={s.idea}>
+                <View style={s.ideaHead}>
+                  <Text style={s.label}>YOUR {fullDay(next.start).toUpperCase()} IN {next.city_name.toUpperCase()}</Text>
+                  <Press onPress={() => router.push({ pathname: '/day/[date]', params: { date: next.start } })} accessibilityRole="link" style={s.openDay}><Text style={s.openDayT}>Open the day</Text></Press>
+                </View>
+                <View style={s.chips}>{DAY_IDEAS.map((k) => <Text key={k} style={s.chip}>{k}</Text>)}</View>
+                <Text style={s.small}>Keep first meetups somewhere public.</Text>
+              </View>
             </View>
           ) : (
-            <View style={[s.hero, s.quiet]}><Text style={[s.heroK, { color: C.blueInk }]}>NO CROSSROADS YET</Text>
-              <Text style={{ color: C.blueInk, marginTop: 4 }}>You have {all.length} {all.length === 1 ? 'stop' : 'stops'} ahead. We’ll let you know when someone lands on one.</Text></View>
+            <View style={s.ed}><Text style={s.dl}>NO CROSSROADS YET</Text>
+              <Text style={s.edLine}>You have {all.length} {all.length === 1 ? 'stop' : 'stops'} ahead. We’ll let you know when someone lands on one.</Text></View>
           ))}
           {runs && runs.length > 0 && <View style={s.seg} accessibilityRole="radiogroup" accessibilityLabel="Show">
             {([['all', 'Everyone'], ['off', 'Off days'], ['matches', 'Matches']] as [Filter, string][]).map(([k, label]) => (
@@ -203,27 +214,31 @@ function Note({ title, body, action }: { title: string; body: string; action?: R
 
 const s = StyleSheet.create({
   xrHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 8 },
-  h1: { fontSize: 30, fontWeight: '800', letterSpacing: -0.6, color: C.ink },
+  h1: { fontFamily: F.display, fontSize: TYPE.title, letterSpacing: -0.6, color: C.ink },
   privacy: { fontSize: 13, color: C.mute, marginTop: 2 },
   warn: { color: C.warn, backgroundColor: C.warnBg, padding: 12, borderRadius: 14, marginBottom: 10 },
-  hero: { backgroundColor: C.blue, borderRadius: 24, padding: 18, paddingBottom: 16, marginBottom: 12, shadowColor: C.blue, shadowOpacity: 0.28, shadowRadius: 28, shadowOffset: { width: 0, height: 12 }, elevation: 6 },
-  quiet: { backgroundColor: C.tint, shadowOpacity: 0, elevation: 0 },
-  heroK: { fontSize: 11, fontWeight: '800', letterSpacing: 0.9, color: 'rgba(255,255,255,.8)' },
-  heroCity: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5, lineHeight: 32, marginTop: 4, color: '#fff' },
-  faces: { flexDirection: 'row', alignItems: 'center', marginTop: 14, marginBottom: 10 },
-  face: { borderWidth: 3, borderColor: C.blue, backgroundColor: '#dfe5ff' },
-  plus: { marginLeft: 8, fontWeight: '800', color: '#fff' },
-  heroLine: { fontWeight: '700', fontSize: 14, color: '#fff', marginBottom: 12 },
-  cta: { alignSelf: 'flex-start', backgroundColor: '#fff', borderRadius: 14, paddingHorizontal: 18, justifyContent: 'center' },
-  ctaT: { color: C.blue, fontWeight: '700', fontSize: 15 },
+  ed: { marginTop: 6, marginBottom: 14 },
+  dl: { fontSize: 12, fontWeight: '800', letterSpacing: 1.4, color: C.blue },
+  edCity: { fontFamily: F.display, fontSize: TYPE.hero, lineHeight: TYPE.hero * 1.05, letterSpacing: -1, color: C.ink, marginTop: 2 },
+  edLine: { fontSize: 15, lineHeight: 21, color: '#3d3f4a', marginTop: 4 },
+  faces: { flexDirection: 'row', alignItems: 'center', marginTop: 12, marginBottom: 12 },
+  face: { borderWidth: 3, borderColor: C.page, backgroundColor: '#dfe5ff' },
+  plus: { marginLeft: 8, fontWeight: '800', color: C.ink },
+  cta: { alignSelf: 'flex-start', backgroundColor: C.blue, borderRadius: 14, paddingHorizontal: 18, minHeight: 46, justifyContent: 'center' },
+  ctaT: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  idea: { backgroundColor: '#fff', borderRadius: 18, padding: 14, marginTop: 14, gap: 8 },
+  ideaHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  label: { flex: 1, fontSize: TYPE.label + 1, fontWeight: '800', letterSpacing: 1.2, color: C.mute },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { fontSize: 13, fontWeight: '600', color: C.ink, backgroundColor: C.soft, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7, overflow: 'hidden' },
   seg: { flexDirection: 'row', backgroundColor: '#eceef4', borderRadius: 999, padding: 4, marginBottom: 14 },
   segB: { flex: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   segOn: { backgroundColor: '#fff', shadowColor: '#1b1b1f', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
   segT: { fontWeight: '700', fontSize: 14, color: C.ink },
   month: { fontSize: 13, fontWeight: '800', color: C.mute, letterSpacing: 0.3, marginTop: 18, marginBottom: 8, marginHorizontal: 4 },
-  stop: { backgroundColor: '#fff', borderRadius: 22, padding: 14, marginBottom: 10, shadowColor: '#1b1b1f', shadowOpacity: 0.07, shadowRadius: 26, shadowOffset: { width: 0, height: 10 }, elevation: 3 },
+  stop: { backgroundColor: '#fff', borderRadius: 18, padding: 14, marginBottom: 10, shadowColor: '#1b1b1f', shadowOpacity: 0.07, shadowRadius: 26, shadowOffset: { width: 0, height: 10 }, elevation: 3 },
   place: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 6, rowGap: 4, marginBottom: 4 },
-  city: { fontSize: 19, fontWeight: '800', letterSpacing: -0.2, color: C.ink },
+  city: { fontFamily: F.display, fontSize: TYPE.header, letterSpacing: -0.2, color: C.ink },
   small: { color: C.mute, fontWeight: '600', fontSize: 13 },
   daytag: { fontSize: 11, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: '#eceef4', overflow: 'hidden', color: C.ink },
   daytagOff: { backgroundColor: C.blue, color: '#fff' },
@@ -235,7 +250,7 @@ const s = StyleSheet.create({
   openDay: { minHeight: 36, justifyContent: 'center' }, openDayT: { color: C.blueInk, fontWeight: '700', fontSize: 13 },
   personLine: { borderTopWidth: 1, borderTopColor: '#eceef4' },
   who: { flex: 1, paddingVertical: 10 },
-  name: { fontSize: 15, fontWeight: '700', color: C.ink },
+  name: { fontFamily: F.display, fontSize: 17, color: C.ink },
   matched: { fontSize: 11, fontWeight: '700', color: C.good, backgroundColor: C.goodBg, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2, overflow: 'hidden' },
   extra: { color: C.blueInk, fontWeight: '700', fontSize: 12 },
   tag: { alignSelf: 'flex-start', marginTop: 4, fontSize: 11, fontWeight: '700', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4, backgroundColor: C.tint, color: C.blueInk, overflow: 'hidden' },

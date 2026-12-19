@@ -1,0 +1,40 @@
+// Guards for docs/DESIGN-STANDARDS.md (Aubrey, 18 Dec 2026): permanent product standards.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { matchLine, dateline, DAY_IDEAS } from '../../lib/overlap';
+
+const files = (d: string, ext: RegExp): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? (f === 'node_modules' ? [] : files(p, ext)) : ext.test(f) ? [p] : []; });
+
+test('match wording is true: "both off" only when both are off', () => {
+  assert.equal(matchLine('off', 'off', 'Denver', '2026-12-19'), 'Looks like you’re both off Saturday in Denver.');
+  assert.doesNotMatch(matchLine('off', 'show', 'Denver', '2026-12-19'), /both off/i);
+  assert.match(matchLine('off', 'show', 'Denver', '2026-12-19'), /You cross paths in Denver on Saturday\. You’re off · they’re working\./);
+  assert.doesNotMatch(matchLine('show', 'off', 'Denver', '2026-12-19'), /both off/i);
+  assert.doesNotMatch(matchLine(undefined, undefined, 'Denver', '2026-12-19'), /both off/i);
+  assert.equal(matchLine('off', 'off', null, null), 'You can message each other now.');
+});
+
+test('"both off" sentences are written only in the shared wording file', () => {
+  const src = [...files('mobile/src', /\.tsx?$/), ...files('components', /\.tsx?$/), ...files('app', /\.tsx?$/)];
+  for (const f of src) assert.doesNotMatch(readFileSync(f, 'utf8'), /Looks like you(’|')re both off/, `${f}: use matchLine() from lib/overlap.ts`);
+});
+
+test('dateline and day ideas', () => {
+  assert.equal(dateline('2026-12-19', '2026-12-17'), 'SAT 19 DEC · IN 2 DAYS');
+  assert.equal(dateline('2026-12-17', '2026-12-17'), 'THU 17 DEC · TODAY');
+  assert.deepEqual([...DAY_IDEAS], ['Coffee', 'A walk', 'Food', 'Live music']);
+});
+
+test('one colour system: cobalt, navy and warm white on both platforms', () => {
+  const css = readFileSync('app/styles/base.css', 'utf8');
+  for (const [k, v] of [['blue', '#2944e6'], ['navy', '#111a33'], ['page', '#f7f5f1']]) assert.match(css, new RegExp(`--${k}: ${v};`), `web --${k}`);
+  const tokens = readFileSync('mobile/src/lib/motionTokens.ts', 'utf8');
+  for (const v of ['#2944e6', '#111a33', '#f7f5f1']) assert.ok(tokens.includes(`'${v}'`), `app token ${v}`);
+});
+
+test('Fraunces stays out of Messages (familiar, functional)', () => {
+  const chat = ['mobile/src/app/chat/[id].tsx', 'mobile/src/app/matches.tsx', 'app/styles/chat.css', 'app/styles/matches.css'];
+  for (const f of chat) { const s = readFileSync(f, 'utf8'); assert.doesNotMatch(s, /Fraunces|F\.display|var\(--display\)/, `${f}: no display face in Messages`); }
+});

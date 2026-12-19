@@ -89,8 +89,8 @@ console.log('nativeParity (step 6): all checks passed');
   const webTabs = readFileSync(new URL('../../components/TabBar.tsx', import.meta.url), 'utf8');
   for (const label of ['Crossroads', 'Discover', 'Messages', 'Me']) { assert.match(webTabs, new RegExp(`label: '${label}'`)); assert.match(src('components/TabBar.tsx'), new RegExp(`label: '${label}'`)); }
   const xr = src('app/index.tsx');
-  for (const shared of ['heroLine', 'overlapTag', 'daysUntil', 'inDays', 'DAY_LABEL', 'limitMessage']) assert.match(xr, new RegExp(shared), `Crossroads uses the web's ${shared}`);
-  for (const words of ['YOUR NEXT CROSSROADS', 'See who’s off with you', 'Everyone', 'Off days', 'Your privacy settings are active', 'NO CROSSROADS YET']) assert.ok(xr.includes(words), `Crossroads says "${words}" like the web`);
+  for (const shared of ['heroLine', 'overlapTag', 'dateline', 'DAY_IDEAS', 'DAY_LABEL', 'limitMessage']) { assert.match(xr, new RegExp(shared), `Crossroads uses the web's ${shared}`); assert.match(src('../../app/(app)/crossroads/page.tsx'), new RegExp(shared), `web Crossroads uses ${shared}`); }
+  for (const words of ['Open the day', 'Keep first meetups somewhere public.', 'See who’s off with you', 'Everyone', 'Off days', 'Your privacy settings are active', 'NO CROSSROADS YET']) assert.ok(xr.includes(words), `Crossroads says "${words}" like the web`);
   assert.match(src('app/matches.tsx'), /Same city · /);
 }
 console.log('nativeParity (screens): all checks passed');

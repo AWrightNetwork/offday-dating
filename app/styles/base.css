@@ -1,13 +1,16 @@
 /* Design tokens, page shell, buttons, fields, cards and other shared building blocks */
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,500&display=swap');
 
 :root {
   --bg: #ffffff;
-  --page: #f4f5f9;
+  --page: #f7f5f1;   /* warm white (approved 18 Dec) */
   --ink: #1b1b1f;
   --mute: #5f6170;
   --line: #e6e8f0;
-  --soft: #f4f5f9;
+  --soft: #f1efea;
+  --navy: #111a33;   /* deep navy: dark surfaces, the tab bar */
+  /* Fraunces: city names, screen titles and member names only; never buttons, body text or messages. */
+  --display: 'Fraunces', Georgia, serif;
   --tint: #eef1fd;
   --blue: #2944e6;
   --blue-ink: #1f35b8;
@@ -106,7 +109,7 @@ h2 { font-size: 18px; margin: 24px 0 10px; font-weight: 800; letter-spacing: -.0
 .photos .slot img { width: 100%; height: 100%; object-fit: cover; }
 .photos .slot .x { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; }
 
-nav.tabs { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; width: min(444px, calc(100% - 24px)); height: 64px; border-radius: 999px; background: var(--ink); display: flex; align-items: center; justify-content: space-between; padding: 0 6px; box-shadow: 0 16px 40px rgba(27,27,31,.28); z-index: 5; }
+nav.tabs { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; width: min(444px, calc(100% - 24px)); height: 64px; border-radius: 999px; background: var(--navy); display: flex; align-items: center; justify-content: space-between; padding: 0 6px; box-shadow: 0 16px 40px rgba(17,26,51,.30); z-index: 5; }
 nav.tabs a { flex: 1; height: 52px; margin: 0 2px; border-radius: 999px; color: #b9b9c2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-weight: 600; font-size: 11px; text-decoration: none; position: relative; }
 nav.tabs a[aria-current='page'] { font-weight: 700; }
 nav.tabs a[aria-current='page'] { background: var(--blue); color: #fff; }
