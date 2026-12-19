@@ -1,0 +1,28 @@
+# Read-only: lists the latest Expo builds and their store submissions, and posts them on the commit. Changes nothing.
+name: eas-status
+on:
+  push: { branches: [eas-status] }
+permissions: { contents: write }
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: mobile } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: expo/expo-github-action@v8
+        with: { eas-version: latest, token: '${{ secrets.EXPO_TOKEN }}' }
+      - name: Builds and submissions
+        run: |
+          eas build:list --limit 6 --json --non-interactive > builds.json 2>/dev/null || echo '[]' > builds.json
+          node -e '
+            const b=require("./builds.json");
+            const rows=b.map(x=>[x.platform,x.status,x.buildProfile,x.appVersion,x.appBuildVersion,(x.gitCommitHash||"").slice(0,7),x.createdAt,x.completedAt||"",x.distribution,(x.error&&x.error.message)||""].join(" | "));
+            require("fs").writeFileSync("out.md","| platform | status | profile | version | build | commit | created | completed | distribution | error |\n|"+"---|".repeat(10)+"\n"+rows.map(r=>"| "+r+" |").join("\n")+"\n");'
+          eas submission:list --limit 4 --json --non-interactive > subs.json 2>/dev/null && node -e 'const s=require("./subs.json");require("fs").appendFileSync("out.md","\nSubmissions:\n"+s.map(x=>`- ${x.platform} ${x.status} build ${x.buildId||""} ${x.createdAt} ${(x.error&&x.error.message)||""}`).join("\n")+"\n")' || echo "(submission list not available)" >> out.md
+          cat out.md
+      - name: Post
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh api repos/${{ github.repository }}/commits/${{ github.sha }}/comments -F body=@out.md > /dev/null
