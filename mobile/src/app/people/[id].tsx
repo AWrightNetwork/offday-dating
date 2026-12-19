@@ -67,7 +67,7 @@ export default function Person() {
           </View>}
       </View>
       <ActionMenu open={menu} onClose={() => setMenu(false)} name={card.first_name} otherId={card.id} matchId={card.match_id ?? undefined} />
-      {match && <MatchScreen name={card.first_name} city={card.shared?.[0]?.city} date={card.shared?.[0]?.date}
+      {match && <MatchScreen name={card.first_name} city={card.shared?.[0]?.city} date={card.shared?.[0]?.date} myDay={card.shared?.[0]?.my_day} theirDay={card.shared?.[0]?.their_day}
         onPlan={() => { const m = match; setMatch(null); router.replace({ pathname: '/chat/[id]', params: { id: m, name: card.first_name } }); }} onClose={() => setMatch(null)} />}
     </View>
   );

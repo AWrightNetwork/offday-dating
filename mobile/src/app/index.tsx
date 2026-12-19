@@ -44,7 +44,7 @@ export default function Crossroads() {
   const [liked, setLiked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [match, setMatch] = useState<{ id: string; name: string; city?: string; date?: string } | null>(null);
+  const [match, setMatch] = useState<{ id: string; name: string; city?: string; date?: string; myDay?: string; theirDay?: string; photo?: string } | null>(null);
   const urls = usePhotoUrls((runs ?? []).flatMap((r) => r.people.map((p) => p.photo)));
 
   const load = useCallback(async () => {
@@ -82,14 +82,14 @@ export default function Crossroads() {
   let lastMonth = '';
   const rows = shown.map((r) => { const [y, m] = r.start.split('-').map(Number); const month = `${MONTHS[m - 1]} ${y}`; const head = month !== lastMonth ? (lastMonth = month) : null; return { r, head }; });
 
-  async function like(personId: string, name: string, city: string, date?: string) {
+  async function like(personId: string, name: string, city: string, date?: string, myDay?: string, theirDay?: string, photo?: string) {
     setBusy(personId); setError(null);
     const { data, error: e } = await supabase.rpc('like_member', { target: personId });
     setBusy(null);
     if (e) { setError(limitMessage(e) ?? 'That like did not save. Try again.'); return; }
     setLiked((x) => new Set(x).add(personId));
     if (data) {
-      setMatch({ id: data as string, name, city, date });
+      setMatch({ id: data as string, name, city, date, myDay, theirDay, photo });
       setRuns((list) => (list ?? []).map((r) => ({ ...r, people: r.people.map((p) => (p.id === personId ? { ...p, match_id: data as string } : p)) })));
     }
   }
@@ -189,7 +189,7 @@ export default function Crossroads() {
                         <View style={[s.act, s.actSoft]} accessibilityLabel={`You liked ${x.first_name}`}><IconHeart color={C.blue} /></View>
                       ) : (
                         <Press style={[s.act, s.actLike]} disabled={busy === x.id} accessibilityRole="button" accessibilityLabel={`Like ${x.first_name}`}
-                          onPress={() => { play('like'); like(x.id, x.first_name, r.city_name, x.date); }}><IconHeart /></Press>
+                          onPress={() => { play('like'); like(x.id, x.first_name, r.city_name, x.date, x.my_day, x.their_day, x.photo ? urls[x.photo] : undefined); }}><IconHeart /></Press>
                       )}
                     </View>
                   );
@@ -202,7 +202,7 @@ export default function Crossroads() {
         ListFooterComponent={empty > 0 && filter === 'all' && runs && runs.length > 0 ? <Text style={[s.meta, { marginTop: 18 }]}>{empty} more {empty === 1 ? 'stop has' : 'stops have'} nobody yet. They fill in as more people add their schedules.</Text> : undefined}
       />
       <TabBar />
-      {match && <MatchScreen name={match.name} city={match.city} date={match.date}
+      {match && <MatchScreen name={match.name} city={match.city} date={match.date} myDay={match.myDay} theirDay={match.theirDay} photo={match.photo}
         onPlan={() => { const m = match; setMatch(null); router.push({ pathname: '/chat/[id]', params: { id: m.id, name: m.name } }); }} onClose={() => setMatch(null)} />}
     </View>
   );

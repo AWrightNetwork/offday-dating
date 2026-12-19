@@ -41,7 +41,7 @@ console.log('nativeParity: all checks passed');
   for (const n of [520, 300, 480, 320, 620, 260, 700]) { assert.ok(web.has(n), `web match uses ${n} ms`); assert.ok(nat.has(n), `native match uses ${n} ms`); }
   assert.match(webMatch, /M0 120 C60 120 80 70 130 70/); assert.match(nativeMatch, /M0 120 C60 120 80 70 130 70/);
   assert.match(webMatch, /M260 30 C200 30 180 70 130 70/); assert.match(nativeMatch, /M260 30 C200 30 180 70 130 70/);
-  assert.match(nativeMatch, /Your paths cross/); assert.match(nativeMatch, /Plan the off day/); assert.match(nativeMatch, /Keep looking/);
+  assert.match(nativeMatch, /Your paths cross/); assert.match(nativeMatch, /Say hello to/); assert.match(nativeMatch, /matchLine\(/); assert.match(src('../../components/MatchScreen.tsx'), /matchLine\(/); assert.match(nativeMatch, /Keep looking/);
   assert.match(src('components/RouteStrip.tsx'), /duration: 300/, 'route ring travels in 300 ms');
 }
 console.log('nativeParity (step 3): all checks passed');

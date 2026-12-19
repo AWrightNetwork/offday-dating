@@ -130,9 +130,13 @@ nav.tabs .unread { position: absolute; top: 10px; right: 10px; width: 9px; heigh
 .back { width: 44px; height: 44px; border-radius: 999px; border: 0; background: var(--soft); display: grid; place-items: center; flex: none; color: var(--ink); }
 
 .match { position: fixed; inset: 0; z-index: 12; background: var(--blue); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 32px; gap: 16px; }
-.match h2 { font-size: 40px; line-height: 1.05; margin: 4px 0 6px; letter-spacing: -.03em; }
+.match h2 { font-family: var(--display); font-weight: 600; font-size: 40px; line-height: 1.08; margin: 4px 0 6px; letter-spacing: -.03em; }
 .match .mx-art { overflow: visible; margin-bottom: 4px; }
-.match .mx-dot, .match .mx-faces { transform-box: view-box; transform-origin: 130px 70px; }
+.match .mx-dot { transform-box: view-box; transform-origin: 130px 70px; }
+.match .mx-stage { position: relative; width: 260px; height: 150px; }
+.match .mx-faces { position: absolute; left: 0; top: 0; width: 260px; height: 150px; transform-origin: 130px 70px; }
+.match .mx-faces .av { position: absolute; top: 42px; border: 4px solid #fff; background: #dfe5ff; color: var(--blue-ink); }
+.match .mx-faces .av:first-child { left: 66px; } .match .mx-faces .av:last-child { left: 138px; }
 .match .mx-text { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
 .match .mx-k { font-weight: 700; letter-spacing: .08em; }
 .match p { font-size: 17px; max-width: 300px; margin: 0 0 6px; }
