@@ -65,7 +65,7 @@ export default function ProfileView({ card }: { card: Card }) {
               </Press>
             );
           })}
-          {shared.length > 3 && !allDates && <Press onPress={() => setAllDates(true)} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}>
+          {shared.length > 3 && !allDates && <Press onPress={() => setAllDates(true)} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
             <Text style={s.more}>+{shared.length - 3} more</Text></Press>}
           <View style={s.lock}>
             <Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={C.mute} strokeWidth={2.2} strokeLinecap="round"><Rect x={5} y={11} width={14} height={10} rx={2} /><Path d="M8 11V8a4 4 0 018 0v3" /></Svg>

@@ -183,3 +183,17 @@ console.log('nativeParity (city suggestions above the keyboard): all checks pass
   assert.match(src('app/_layout.tsx'), /addNotificationResponseReceivedListener/, 'tapping a push opens its screen');
 }
 console.log('nativeParity (push on, push off at sign-out): all checks passed');
+// W-COPY1: the day page's dateline comes from one shared function on web and app ("YOU’RE WORKING", never
+// "YOU’RE WORK DAY").
+{
+  const { youreLine } = await import('../../lib/format');
+  assert.equal(youreLine('off'), 'YOU’RE OFF');
+  assert.equal(youreLine('show'), 'YOU’RE WORKING');
+  assert.equal(youreLine('travel'), 'YOU’RE TRAVELING');
+  assert.equal(youreLine('unknown'), '');
+  const webDay = readFileSync(new URL('../../app/(app)/day/[date]/page.tsx', import.meta.url), 'utf8');
+  assert.match(webDay, /youreLine\(stop\.day_type\)/, 'web day page uses youreLine');
+  assert.match(src('app/day/[date].tsx'), /youreLine\(stop\.day_type\)/, 'app day page uses youreLine');
+  for (const t of [webDay, src('app/day/[date].tsx')]) assert.doesNotMatch(t, /YOU(&apos;|’|')RE \{/, 'no hand-built YOU’RE label');
+}
+console.log('nativeParity (day dateline): all checks passed');

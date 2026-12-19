@@ -41,6 +41,6 @@
 .profile-bar .btn { max-width: none; border-radius: 19px; }
 @media (min-width: 960px) { .app-main .profile-bar { left: calc(248px + (100% - 248px) / 2); width: min(560px, calc(100% - 340px)); bottom: 24px; } }
 
-.pv-more { align-self: flex-start; border: 0; background: none; color: var(--blue-ink); font-weight: 800; font-size: 14px; padding: 10px 0; }
+.pv-more { align-self: flex-start; border: 0; background: none; color: var(--blue-ink); font-weight: 800; font-size: 14px; padding: 10px 0; min-height: 44px; }
 .pv-noroute { margin: 20px 24px 0; color: var(--mute); font-weight: 700; font-size: 14px; }
 .fb-try { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -4px 0 12px; font-size: 13px; color: var(--mute); font-weight: 600; }

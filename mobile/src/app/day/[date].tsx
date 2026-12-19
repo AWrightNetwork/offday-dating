@@ -14,7 +14,7 @@ import Skeleton from '../../components/Skeleton';
 import { supabase } from '../../lib/supabase';
 import { usePhotoUrls } from '../../lib/photos';
 import { sendToFriend } from '../../lib/share';
-import { DAY_LABEL, fmtDate } from '../../../../lib/format';
+import { DAY_LABEL, fmtDate, youreLine } from '../../../../lib/format';
 import { limitMessage } from '../../../../lib/errors';
 import { overlapTag, daysUntil, inDays } from '../../../../lib/overlap';
 import { type Plan, when, what, shareText } from '../../../../lib/plans';
@@ -90,7 +90,7 @@ export default function Day() {
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
         {back}
         <View style={s.hero}>
-          <Text style={s.heroK}>{n < 0 ? 'PAST' : inDays(n).toUpperCase()} · YOU’RE {off ? 'OFF' : (DAY_LABEL[stop.day_type] ?? '').toUpperCase()}</Text>
+          <Text style={s.heroK}>{[n < 0 ? 'PAST' : inDays(n).toUpperCase(), youreLine(stop.day_type)].filter(Boolean).join(' · ')}</Text>
           <Text style={s.heroH} accessibilityRole="header">Your {off ? 'off day' : (DAY_LABEL[stop.day_type] ?? 'day').toLowerCase()} in {city}</Text>
           <Text style={s.heroS}>{fmtDate(date!)}</Text>
         </View>

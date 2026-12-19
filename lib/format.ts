@@ -15,6 +15,12 @@ export function localToday(): string {
 }
 
 export const DAY_LABEL: Record<string, string> = { off: 'Off day', show: 'Work day', travel: 'Travel day' };
+/** The day page's dateline status, the same on web and app: "YOU’RE OFF", "YOU’RE WORKING", "YOU’RE TRAVELING"
+ *  (the day-type labels read wrongly here: "YOU’RE WORK DAY", defect W-COPY1). */
+export function youreLine(dayType: string): string {
+  const w: Record<string, string> = { off: 'OFF', show: 'WORKING', travel: 'TRAVELING' };
+  return w[dayType] ? `YOU’RE ${w[dayType]}` : '';
+}
 
 export type Shared = { date: string; city: string; my_day: string; their_day: string };
 

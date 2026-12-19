@@ -27,7 +27,7 @@
 | N-UI4 | Medium | Segmented filter squashed; like buttons misplaced | Shared Press put layout styles on the inner view | Layout keys moved to the touchable | Visual check of every screen in the full-app preview |
 | N-SEC1 | Medium | Native Sentry layer recorded network breadcrumbs that bypass scrubbing | SDK default | All native auto-breadcrumbs off | tests/unit/nativeMonitoring.test.ts |
 | W-SND1 | Low (web, open) | Web can play two sounds within a second, against the approved spec | Not implemented on web | — (needs approval: production change) | Recorded for the next web release |
-| W-COPY1 | Low (web and native, open) | Day page heading reads "YOU’RE WORK DAY" for work and travel days | Label reused from the day-type list without rewording | Native kept identical to the web until fixed in both | Fix wording on web and native together |
+| W-COPY1 | Low (web and native) | Day page heading read "YOU’RE WORK DAY" for work and travel days | Label reused from the day-type list without rewording | One shared youreLine(): YOU’RE OFF / WORKING / TRAVELING on web and app (19 Dec) | nativeParity test |
 | N-JOURNEY1 | High (native, fixing) | Builds 8–9 dead-end after matching: no plans, profiles, day page, route editing or onboarding | Screens were ported one at a time without a journey-level click-through check | Button-by-button audit; journey tests (two accounts) gate every release | Planning, chat, profiles, day page and route editing ported on native-journey |
 
 ## 2026-12-18 (found by the emulator and simulator journeys; all on `native-journey`, not yet released)

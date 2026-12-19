@@ -10,7 +10,7 @@ import PrivacyLine from '@/components/PrivacyLine';
 import PersonRow from '@/components/PersonRow';
 import ShareDateSheet from '@/components/ShareDateSheet';
 import { usePhotoUrls } from '@/components/usePhotoUrls';
-import { DAY_LABEL, fmtDate } from '@/lib/format';
+import { DAY_LABEL, fmtDate, youreLine } from '@/lib/format';
 import { limitMessage } from '@/lib/errors';
 import { overlapTag, daysUntil, inDays } from '@/lib/overlap';
 import { type Plan, when, what, shareText } from '@/lib/plans';
@@ -85,7 +85,7 @@ export default function Day() {
     <>
       <Link href="/crossroads" className="back-link">← Crossroads</Link>
       <div className="day-hero">
-        <div className="xr-k">{n < 0 ? 'PAST' : inDays(n).toUpperCase()} · YOU&apos;RE {off ? 'OFF' : (DAY_LABEL[stop.day_type] ?? '').toUpperCase()}</div>
+        <div className="xr-k">{[n < 0 ? 'PAST' : inDays(n).toUpperCase(), youreLine(stop.day_type)].filter(Boolean).join(' · ')}</div>
         <h1>Your {off ? 'off day' : (DAY_LABEL[stop.day_type] ?? 'day').toLowerCase()} in {city}</h1>
         <div className="sub" style={{ marginBottom: 0 }}>{fmtDate(date)}</div>
       </div>

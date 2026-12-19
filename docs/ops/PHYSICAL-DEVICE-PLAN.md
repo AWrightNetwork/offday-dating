@@ -92,6 +92,18 @@ with an off day.
    - Unmatch: the chat closes on both phones.
    - Block from a profile: the person is gone from Crossroads and Discover.
 7. **Edit profile and travel dates.** Changes show on the other phone after a refresh.
+7a. **A member's profile, with real photos** (the photo-led profile; in the first build after Build 3).
+   - Open the other phone's profile from Discover and from Crossroads. The first photo fills the top of the screen;
+     the name, age and work on it are readable on a bright photo and a dark one, and the words don't cover the face.
+   - Back and the options button are readable over the photo. Scroll past the photo: a slim header with the name
+     appears and stays readable.
+   - Each day under "Where you cross paths" opens that day. With more than three shared days, "+ more" shows the rest.
+   - Pass and Like float above the home indicator (iPhone) or navigation bar (Android) and never hide the last lines:
+     "Report or block" can be scrolled into view and opens the safety menu.
+   - Largest text size: the name on the photo wraps instead of being cut off.
+   - VoiceOver or TalkBack reads each shared day as one item ("Denver, Sat, Dec 19, Both off. Open the day").
+7b. **Message times.** Times show in each phone's own time zone, with Today and Yesterday dividers. Set one phone to
+   another time zone: its times move, the other phone's don't.
 8. **Account deletion.**
    - Delete one test account: you're back at sign-in.
    - The admin confirms that the profile, photos and messages are gone.
