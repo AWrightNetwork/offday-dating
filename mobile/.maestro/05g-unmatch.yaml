@@ -34,13 +34,13 @@ appId: com.offdaydating.app
 # Android back button from a sub-screen returns inside the app, it doesn't close it.
 - tapOn: "Me"
 - scrollUntilVisible:
-    element: "My travel schedule"
+    element: "Edit my travel schedule"
     centerElement: true   # not behind the floating tab bar
-- tapOn: "My travel schedule"
+- tapOn: "Edit my travel schedule"
 - extendedWaitUntil:
     visible: "Add a date"
     timeout: 20000
 - back
 - extendedWaitUntil:
-    visible: "My travel schedule"
+    visible: "Edit my travel schedule"
     timeout: 10000
