@@ -20,5 +20,5 @@ test('a divider when the day changes; a time before each pause of 10+ minutes', 
     { at: '2026-12-19T17:31:00Z', from: null },   // a plan card: dividers yes, time no
   ], now, LA);
   assert.deepEqual(s.map((x) => x.day), ['Yesterday', 'Today', null, null, null, null]);
-  assert.deepEqual(s.map((x) => x.time), ['12:00 PM', null, null, '9:04 AM', null, null], 'alternating messages a minute apart share one time');
+  assert.deepEqual(s.map((x) => x.time), ['12:00 PM', null, null, '9:04 AM', '9:30 AM', null], 'alternating messages a minute apart share one time; a plan card after the last message doesn\u2019t hide it');
 });

@@ -25,7 +25,8 @@ type Item = { at: string; from?: string | null };
 /** For each item in time order: the day divider to show before it, and whether to show its time under it. */
 export function chatStamps(items: Item[], now = new Date(), timeZone?: string): { day: string | null; time: string | null }[] {
   return items.map((it, i) => {
-    const prev = items[i - 1], next = items[i + 1];
+    const prev = items[i - 1];
+    const next = items.slice(i + 1).find((x) => x.from);   // the next message; plan cards don't break a run
     const day = !prev || parts(prev.at, timeZone).day !== parts(it.at, timeZone).day ? chatDay(it.at, now, timeZone) : null;
     const endsRun = !next || Date.parse(next.at) - Date.parse(it.at) > RUN_MS || parts(next.at, timeZone).day !== parts(it.at, timeZone).day;
     return { day, time: it.from && endsRun ? chatTime(it.at, timeZone) : null };
