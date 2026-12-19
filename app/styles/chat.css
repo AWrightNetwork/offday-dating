@@ -35,3 +35,8 @@
 @media (prefers-reduced-motion: reduce) { .b.arrive { animation: fade-in .12s; } .b.typing span { animation: none; opacity: .7; } }
 :root[data-motion='reduced'] .b.arrive { animation: fade-in .12s; }
 :root[data-motion='reduced'] .b.typing span { animation: none; opacity: .7; }
+
+/* Times (19 Dec): a day divider and a quiet time under the last message of a run. */
+.chat-day { align-self: center; font-size: 12px; font-weight: 700; color: var(--mute); margin: 10px 0 2px; }
+.b-time { font-size: 11px; color: var(--mute); margin: -2px 4px 4px; }
+.b-time.me { align-self: flex-end; }

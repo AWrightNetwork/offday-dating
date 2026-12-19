@@ -19,6 +19,7 @@ import { usePhotoUrls } from '../../lib/photos';
 import { hurtful, scamSignal, SCAM_COPY } from '../../../../lib/safetyText';
 import { starters } from '../../../../lib/starters';
 import { chatLead } from '../../../../lib/overlap';
+import { chatStamps } from '../../../../lib/chatTime';
 import { fmtDate, type Card, type Shared } from '../../../../lib/format';
 import { type Plan, shareText } from '../../../../lib/plans';
 import type { RealtimeChannel } from '@supabase/supabase-js';
@@ -193,6 +194,18 @@ export default function Chat() {
     ...msgs.map((m, i) => ({ k: `m${m.id}`, at: m.created_at, m, i })),
     ...plans.map((pl) => ({ k: `p${pl.id}`, at: pl.created_at, p: pl })),
   ].sort((a, b) => a.at!.localeCompare(b.at!));
+  // Times (19 Dec): a day divider when the day changes, a quiet time under the last message of a run (lib/chatTime).
+  const stamps = chatStamps(timeline.map((r) => ({ at: r.at!, from: r.m ? r.m.sender_id : null })));
+  const stampBy: Record<string, { day: string | null; time: string | null }> = Object.fromEntries(timeline.map((r, i) => [r.k, stamps[i]]));
+  const withStamp = (item: Row, el: React.ReactNode) => {
+    const st = stampBy[item.k];
+    if (!st || (!st.day && !st.time)) return el;
+    return (<View>
+      {st.day ? <Text style={s.day} accessibilityRole="header">{st.day}</Text> : null}
+      {el}
+      {st.time ? <Text style={[s.time, item.m?.sender_id === me && { alignSelf: 'flex-end' }]}>{st.time}</Text> : null}
+    </View>);
+  };
   const rows: Row[] = [
     ...timeline,
     ...outbox.map((o) => ({ k: o.key, o })),
@@ -243,7 +256,7 @@ export default function Chat() {
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
         ListHeaderComponent={<>{shared[0] && <Press onPress={() => router.push({ pathname: '/day/[date]', params: { date: shared[0].date } })} accessibilityRole="link" style={{ alignSelf: 'center', minHeight: 36, justifyContent: 'center' }}><Text style={[s.sys, { color: C.blueInk, fontWeight: '800' }]}>Open your day in {shared[0].city}, {fmtDate(shared[0].date)} →</Text></Press>}<Text style={s.sys}>You matched. Keep first meetups in public places, and tell a friend or someone you work with where you’re going.</Text></>}
-        renderItem={({ item }) => {
+        renderItem={({ item }) => withStamp(item, (() => {
           if (item.typing) return <Typing name={who} />;
           if (item.p) return <PlanCard plan={item.p} me={me} name={who} answer={answers[item.p.id]} onChange={loadPlans} onSuggest={(p) => { setCounter(p); setPlanOpen(true); }} />;
           if (item.o) return (
@@ -272,7 +285,7 @@ export default function Chat() {
               </View>
             </Arrive>
           );
-        }}
+        })())}
         ListFooterComponent={loaded && msgs.length === 0 && plans.length === 0 ? (
           <View style={s.starters} accessibilityLabel="Conversation starters">
             <Text style={s.startersK}>Not sure what to say? Tap one to edit it.</Text>
@@ -329,6 +342,8 @@ const s = StyleSheet.create({
   mineText: { color: '#fff', fontSize: 15 },
   theirsText: { color: C.ink, fontSize: 15 },
   status: { fontSize: 12, fontWeight: '600', color: C.mute },
+  day: { alignSelf: 'center', fontSize: 12, fontWeight: '700', color: C.mute, marginTop: 10, marginBottom: 6 },
+  time: { fontSize: 11, color: C.mute, marginTop: 3, marginHorizontal: 4 },
   failRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   failText: { color: '#b3361b' },
   statusBtn: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 4 },

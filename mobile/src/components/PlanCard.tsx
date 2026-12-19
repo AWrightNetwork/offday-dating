@@ -29,7 +29,7 @@ export default function PlanCard({ plan, me, name, answer, onChange, onSuggest }
   const [msg, setMsg] = useState('');
   const [met, setMet] = useState<boolean | undefined>(answer);
   useEffect(() => setMet(answer), [answer]);
-  const due = plan.status === 'accepted' && checkinDue(plan.plan_date, plan.city?.timezone);
+  const due = plan.status === 'accepted' && checkinDue(plan.plan_date, plan.city?.timezone, new Date(), plan.slot, plan.start_time);
   const past = plan.plan_date < localToday(plan.city?.timezone);
   const mine = plan.proposer_id === me;
   async function checkin(didMeet: boolean) {

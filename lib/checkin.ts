@@ -7,10 +7,25 @@ export function localToday(timeZone: string | undefined, now = new Date()) {
   catch { return now.toISOString().slice(0, 10); }
 }
 
-/** Ask once the plan's day has arrived in its city, for up to 14 days after. */
-export function checkinDue(planDate: string, timeZone: string | undefined, now = new Date()) {
+/** Minutes past midnight now, in a city's time zone. */
+function localMinutes(timeZone: string | undefined, now: Date) {
+  try {
+    const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: timeZone || 'UTC', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now).split(':').map(Number);
+    return h * 60 + m;
+  } catch { return now.getUTCHours() * 60 + now.getUTCMinutes(); }
+}
+/** When, on the plan's day, the meetup is surely over: two hours after its time, or the end of its part of the day.
+ *  Late-night plans (and anything past midnight) are asked about from the next day. */
+export function checkinFromMinutes(slot?: string | null, startTime?: string | null): number {
+  if (startTime) { const [h, m] = startTime.split(':').map(Number); return Math.min(h * 60 + (m || 0) + 120, 24 * 60); }
+  return slot === 'morning' ? 12 * 60 : slot === 'afternoon' ? 17 * 60 : slot === 'evening' ? 21 * 60 : 24 * 60;
+}
+/** Ask "Did you meet?" only once the plan is over in its city (never that morning), for up to 14 days after.
+ *  The push reminder is separate: the database sends it from 10am the next day. */
+export function checkinDue(planDate: string, timeZone: string | undefined, now = new Date(), slot?: string | null, startTime?: string | null) {
   const today = localToday(timeZone, now);
   if (planDate > today) return false;
+  if (planDate === today) return localMinutes(timeZone, now) >= checkinFromMinutes(slot, startTime);
   const days = (Date.parse(today) - Date.parse(planDate)) / 864e5;
   return days <= CHECKIN_WINDOW_DAYS;
 }

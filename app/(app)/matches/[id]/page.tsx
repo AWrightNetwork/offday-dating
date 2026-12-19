@@ -2,13 +2,14 @@
 import Link from 'next/link';
 import { play, buzz } from '@/lib/feedback';
 import Skeleton from '@/components/Skeleton';
-import { use, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, use, useCallback, useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { limitMessage } from '@/lib/errors';
 import { hurtful, scamSignal, SCAM_COPY } from '@/lib/safetyText';
 import Avatar from '@/components/Avatar';
 import { usePhotoUrls } from '@/components/usePhotoUrls';
 import { IconBack, IconSend } from '@/components/icons';
+import { chatStamps } from '@/lib/chatTime';
 import { fmtDate, type Shared, type Card } from '@/lib/format';
 import PlanCard from '@/components/PlanCard';
 import PlanSheet from '@/components/PlanSheet';
@@ -204,7 +205,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
         <div className="b sys">You matched. Keep first meetups in public places, and tell a friend or someone you work with where you&apos;re going.</div>
         {[...msgs.map((m, i) => {
           const scam = m.sender_id !== me ? scamSignal(m.body, i) : null;
-          return { at: m.created_at, el: (
+          return { at: m.created_at, from: m.sender_id as string | null, el: (
             <div key={'m' + m.id} className="bwrap">
               <div className={`b${m.sender_id === me ? ' me' : ''}${fresh.has(m.id) ? ' arrive' : ''}`}>{m.body}</div>
               {m.id === sentId && outbox.length === 0 && <div className="b-status">Sent</div>}
@@ -216,8 +217,14 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
             </div>
           ) };
         }),
-          ...plans.map((pl) => ({ at: pl.created_at, el: <PlanCard key={'p' + pl.id} plan={pl} me={me} name={other.first_name} answer={answers[pl.id]} onChange={loadPlans} onSuggest={(p) => { setCounter(p); setPlanOpen(true); }} /> }))]
-          .sort((a, b) => a.at.localeCompare(b.at)).map((x) => x.el)}
+          ...plans.map((pl) => ({ at: pl.created_at, from: null as string | null, el: <PlanCard key={'p' + pl.id} plan={pl} me={me} name={other.first_name} answer={answers[pl.id]} onChange={loadPlans} onSuggest={(p) => { setCounter(p); setPlanOpen(true); }} /> }))]
+          .sort((a, b) => a.at.localeCompare(b.at))
+          .map((x, i, all) => {   // a divider when the day changes; a small time at the end of each run (lib/chatTime)
+            if (i === 0) stamps = chatStamps(all);
+            const st = stamps[i];
+            return <Fragment key={'t' + i}>{st.day && <div className="chat-day" role="separator">{st.day}</div>}{x.el}
+              {st.time && <div className={`b-time${x.from === me ? ' me' : ''}`}>{st.time}</div>}</Fragment>;
+          })}
         {outbox.map((o) => (
           <div key={o.key} className="bwrap">
             <div className={`b me${o.state === 'failed' ? ' failed' : ' pending'}`}>{o.body}</div>
@@ -264,3 +271,4 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
     </>
   );
 }
+  let stamps: ReturnType<typeof chatStamps> = [];   // filled from the sorted conversation below

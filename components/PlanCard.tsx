@@ -18,7 +18,7 @@ export default function PlanCard({ plan, me, name, answer, onChange, onSuggest }
   const [msg, setMsg] = useState('');
   const [met, setMet] = useState<boolean | undefined>(answer);
   useEffect(() => setMet(answer), [answer]);  // answers load just after the plans
-  const due = plan.status === 'accepted' && checkinDue(plan.plan_date, plan.city?.timezone);
+  const due = plan.status === 'accepted' && checkinDue(plan.plan_date, plan.city?.timezone, new Date(), plan.slot, plan.start_time);
   const past = plan.plan_date < localToday(plan.city?.timezone);
   async function checkin(didMeet: boolean) {
     const { error } = await createClient().rpc('answer_meet_checkin', { target_plan: plan.id, did_meet: didMeet });
