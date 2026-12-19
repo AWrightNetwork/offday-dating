@@ -21,10 +21,21 @@ diagnose() {
 # cancelled (a cancelled job keeps no log). macOS has no `timeout`, so perl's alarm does it.
 run() {
   echo "… $(basename "$1" .yaml)" | tee -a "$OUT/results.txt"
-  if ! perl -e 'alarm shift; exec @ARGV' 900 maestro --device "$DEV" test --test-output-dir "$OUT" "$@" > "$OUT/maestro.log" 2>&1; then
-    echo "Maestro said (last lines):" | tee -a "$OUT/results.txt"; grep -vE "^\s*$" "$OUT/maestro.log" | tail -25 | cut -c1-200 | tee -a "$OUT/results.txt"
-    diagnose; exit 1
-  fi
+  local try
+  for try in 1 2; do
+    if perl -e 'alarm shift; exec @ARGV' 900 maestro --device "$DEV" test --test-output-dir "$OUT" "$@" > "$OUT/maestro.log" 2>&1; then return 0; fi
+    # A real check that failed says FAILED with a reason; a driver that stopped answering on this slow Mac doesn't.
+    # Only the second kind is retried, once, after restarting the driver.
+    if [ $try = 1 ] && ! grep -qE "FAILED|Assertion is false|Element not found|No visible element" "$OUT/maestro.log"; then
+      echo "  (the iPhone driver stopped answering; restarting it and retrying this step once)" | tee -a "$OUT/results.txt"
+      pkill -f maestro-driver 2>/dev/null || true
+      xcrun simctl terminate "$DEV" dev.mobile.maestro-driver-iosUITests.xctrunner 2>/dev/null || true
+      sleep 15; continue
+    fi
+    break
+  done
+  echo "Maestro said (last lines):" | tee -a "$OUT/results.txt"; grep -vE "^\s*$" "$OUT/maestro.log" | tail -25 | cut -c1-200 | tee -a "$OUT/results.txt"
+  diagnose; exit 1
 }
 
 xcrun simctl addmedia "$DEV" tests/native/fixtures/gallery.jpg
