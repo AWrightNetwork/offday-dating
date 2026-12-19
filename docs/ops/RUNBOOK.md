@@ -8,7 +8,8 @@ needs to carry on without re-learning: where things are, how to build and test, 
   project 3d61f7ad-337e-420f-b3f9-73ebd4ccf889, node 324335e7-d1aa. Read first, update last.
 - Journey levels per item: Claude Doc "Off Day recovery roadmap", project 2b9b84fc-4dbc-488a-a74a-d15de32fcb1f,
   node 709e8203-875a, status table m265gwfgz3f.634.
-- Design mockups: artifact c6f5fa3f-7008-4fae-abdb-0a304a5cc210 (Design canvas). Design review: Claude Doc ebb5c6b3-095e-4af7-954a-6bc9e4ed682e.
+- Design mockups: artifact c6f5fa3f-7008-4fae-abdb-0a304a5cc210 (Design canvas, https://claude.ai/artifact/RZyYo4RYor79yvFZmXQMB5).
+  Pages, newest first: Heart pin (19 Dec, for review), Premium (19 Dec), Next to build (19 Dec), Refined (18 Dec), 17 Dec. Design review: Claude Doc ebb5c6b3-095e-4af7-954a-6bc9e4ed682e.
 - Two-phone test log (sheet): artifact 1d334ec8-690e-46b0-899e-85bcd9bfc6a0.
 - Repo AWrightNetwork/offday-dating. Integration branch: native-journey (web + app). main = live website.
   mobile-app = app release branch.
@@ -44,6 +45,8 @@ needs to carry on without re-learning: where things are, how to build and test, 
   tests/db/privacy.test.mjs (only storage_realtime and more_cities are skipped).
 - Another session may work native-journey at the same time: `git fetch` before pushing, and don't redo a fix it just
   pushed.
+- Before pushing app, lib, supabase or app/api changes, check whether native-e2e is running on native-journey: a push
+  cancels it, and the previous commit loses its Android evidence. Docs-only pushes don't trigger it.
 - native-e2e is cancel-in-progress per branch and also triggers on supabase/** and lib/**. To iterate on the backend
   or browser tests without cancelling a running emulator journey, push to a side branch and dispatch e2e there:
   `gh api -X POST repos/AWrightNetwork/offday-dating/actions/workflows/e2e.yml/dispatches -f ref=<branch>`.
