@@ -5,7 +5,7 @@
 name: native-e2e
 on:
   push:
-    branches: [native-journey]
+    branches: [native-journey, ux-audit]
     paths: ['mobile/**', '!mobile/.maestro/ios-flows/**', 'lib/**', 'tests/native/**', 'scripts/native-e2e.sh', '.github/workflows/native-e2e.yml', 'supabase/**', 'app/api/**']
   pull_request:
     branches: [mobile-app]
@@ -90,6 +90,14 @@ jobs:
         run: |
           { echo "**native e2e (Android emulator)** ($(date -u +%FT%TZ)) on \`${GITHUB_SHA::7}\`"; echo '```'; tail -c 60000 native-e2e/results.txt 2>/dev/null || echo "journey did not start"; echo '```'; } > body.md
           gh api repos/${{ github.repository }}/commits/${{ github.sha }}/comments -F body=@body.md > /dev/null
+      - name: UX audit only - publish the screenshots to the audit-shots-android branch (artifact storage isn't readable from the build agent)
+        if: always() && github.ref_name == 'ux-audit'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p /tmp/shots && find native-e2e ~/.maestro/tests -name '*.png' -exec cp {} /tmp/shots/ \; 2>/dev/null || true
+          cp native-e2e/results.txt /tmp/shots/ 2>/dev/null || true
+          cd /tmp/shots && git init -q -b main && git add -A && git -c user.name=audit -c user.email=audit@offday.invalid commit -qm "Android screens ${GITHUB_SHA::7}" \
+            && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" HEAD:refs/heads/audit-shots-android
       - uses: actions/upload-artifact@v4
         if: always()
         with:
