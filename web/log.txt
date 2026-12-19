@@ -1,0 +1,68 @@
+cast ready: match 00f97fc6-e519-45ea-ab0e-26739c75067c
+## width 390
+  ✓ 00-home / → /login
+  ✓ 01-login /login → /login
+  ✓ 01b-waitlist /waitlist → /waitlist
+  ✓ 01c-safety /safety → /safety
+  ✓ 01d-privacy /privacy → /privacy
+  ✓ 01e-terms /terms → /terms
+  ✓ 01f-crossroads-signed-out /crossroads → /login
+  ✗ 01g-login-code-sent (click): locator.click: Timeout 5000ms exceeded.
+  ✓ 10-onboarding-start /onboarding → /onboarding
+  ✓ 10b-onboarding-name
+  ✗ 10c-onboarding-next (click): locator.click: Timeout 5000ms exceeded.
+  ✓ 11-waitlisted-signed-in /crossroads → /waitlist
+  ✓ 12-pending-review /crossroads → /pending
+  ✓ 13-empty-crossroads /crossroads → /crossroads
+  ✓ 13b-empty-discover /discover → /discover
+  ✓ 13c-empty-matches /matches → /matches
+  ✓ 13d-empty-me /me → /me
+  ✓ 20-crossroads /crossroads → /crossroads
+  ✓ 21-day-today /day/2026-12-19 → /day/2026-12-19
+  ✓ 21b-day-austin /day/2026-12-23 → /day/2026-12-23
+  ✓ 22-discover /discover → /discover
+  ✓ 23-profile-bea /people/378d2df6-b569-42e2-be6b-2a4d1dfe1053 → /people/378d2df6-b569-42e2-be6b-2a4d1dfe1053
+  ✓ 23b-profile-eli-one-photo-no-bio /people/ab001079-13c4-48ac-83e5-ae3094edce50 → /people/ab001079-13c4-48ac-83e5-ae3094edce50
+  ✓ 23c-profile-options
+  ✓ 24-matches /matches → /matches
+  ✓ 25-chat-with-plan /matches/00f97fc6-e519-45ea-ab0e-26739c75067c → /matches/00f97fc6-e519-45ea-ab0e-26739c75067c
+  ✓ 25b-plan-sheet
+  ✓ 26-me /me → /me
+  ✗ 26b-me-edit-profile (click): locator.click: Timeout 5000ms exceeded.
+  ✓ 26c-me-travel
+  ✓ 27-match-moment
+  ✓ 27b-match-moment-settled
+  ✓ 30-admin /admin → /pending
+## width 1280
+  ✓ 00-home / → /login
+  ✓ 01-login /login → /login
+  ✓ 01b-waitlist /waitlist → /waitlist
+  ✓ 01c-safety /safety → /safety
+  ✓ 01d-privacy /privacy → /privacy
+  ✓ 01e-terms /terms → /terms
+  ✓ 01f-crossroads-signed-out /crossroads → /login
+  ✗ 01g-login-code-sent (click): locator.click: Timeout 5000ms exceeded.
+  ✓ 10-onboarding-start /onboarding → /onboarding
+  ✓ 10b-onboarding-name
+  ✗ 10c-onboarding-next (click): locator.click: Timeout 5000ms exceeded.
+  ✓ 11-waitlisted-signed-in /crossroads → /waitlist
+  ✓ 12-pending-review /crossroads → /pending
+  ✓ 13-empty-crossroads /crossroads → /crossroads
+  ✓ 13b-empty-discover /discover → /discover
+  ✓ 13c-empty-matches /matches → /matches
+  ✓ 13d-empty-me /me → /me
+  ✓ 20-crossroads /crossroads → /crossroads
+  ✓ 21-day-today /day/2026-12-19 → /day/2026-12-19
+  ✓ 21b-day-austin /day/2026-12-23 → /day/2026-12-23
+  ✓ 22-discover /discover → /discover
+  ✓ 23-profile-bea /people/378d2df6-b569-42e2-be6b-2a4d1dfe1053 → /people/378d2df6-b569-42e2-be6b-2a4d1dfe1053
+  ✓ 23b-profile-eli-one-photo-no-bio /people/ab001079-13c4-48ac-83e5-ae3094edce50 → /people/ab001079-13c4-48ac-83e5-ae3094edce50
+  ✓ 23c-profile-options
+  ✓ 24-matches /matches → /matches
+  ✓ 25-chat-with-plan /matches/00f97fc6-e519-45ea-ab0e-26739c75067c → /matches/00f97fc6-e519-45ea-ab0e-26739c75067c
+  ✓ 25b-plan-sheet
+  ✓ 26-me /me → /me
+  ✗ 26b-me-edit-profile (click): locator.click: Timeout 5000ms exceeded.
+  ✓ 26c-me-travel
+  ✓ 30-admin /admin → /pending
+done
