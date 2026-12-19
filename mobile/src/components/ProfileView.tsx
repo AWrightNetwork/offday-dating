@@ -1,16 +1,25 @@
-// Native twin of components/ProfileView.tsx: a full, scrolling profile where photos alternate with what people say
-// about themselves, and where you cross paths sits right after the first photo.
+// Native twin of components/ProfileView.tsx (stage 4, approved 19 Dec): an immersive, photo-led profile. The first
+// photo fills the top of the screen with the name on it; then where you cross paths, their perfect off day set large,
+// further photos edge to edge, and work. Lifestyle details and prompts are a later, separately approved stage.
 import { useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
-import { overlapTag, daysUntil, inDays, roleLine } from '../../../lib/overlap';
-import { fmtDate, type Card } from '../../../lib/format';
+import { Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { router } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Path, Rect } from 'react-native-svg';
+import { overlapTag, roleLine } from '../../../lib/overlap';
+import { dayParts, fmtDate, type Card } from '../../../lib/format';
 import Press from './Press';
 import { usePhotoUrls } from '../lib/photos';
-import { C } from '../lib/motionTokens';
+import { C, F } from '../lib/motionTokens';
 
-const TONES = ['#9fb0f5', '#f2b9a0', '#9fd1bb', '#e3d4f7', '#f5d98f'];
+const TONES = ['#46557c', '#6b5a4e', '#4f6458', '#5a6488', '#7a5a6e'];
+const LIGHT = ['#d6d2c9', '#cfd3de', '#d9d4cc'];
+
+/** Height of the first photo: tall, but never more than the screen less room for the bottom bar. */
+export function heroHeight(width: number, height: number): number { return Math.round(Math.min(height * 0.78, width * 1.7)); }
 
 export default function ProfileView({ card }: { card: Card }) {
+  const { width, height } = useWindowDimensions();
   const urls = usePhotoUrls(card.photo_paths ?? []);
   const photos = (card.photo_paths ?? []).map((p) => urls[p]).filter(Boolean) as string[];
   const tone = TONES[card.first_name.length % TONES.length];
@@ -18,58 +27,113 @@ export default function ProfileView({ card }: { card: Card }) {
   const role = roleLine(card.role_title, card.role_category);
   const shared = card.shared ?? [];
   const dates = allDates ? shared : shared.slice(0, 3);
-  const Photo = ({ i, tall }: { i: number; tall?: boolean }) => (
-    <View style={[s.photo, { backgroundColor: tone, aspectRatio: tall ? 4 / 5.2 : 4 / 5 }, !tall && { marginTop: 16 }]}>
-      {photos[i] ? <Image source={{ uri: photos[i] }} style={StyleSheet.absoluteFill} accessibilityLabel={`Photo ${i + 1} of ${card.first_name}`} />
-        : <Text style={s.ini}>{card.first_name.charAt(0)}</Text>}
-      {i === 0 && card.verified && <Text style={s.badge}>Work checked</Text>}
-    </View>
-  );
+  const first = shared[0];
+  const firstTag = first ? overlapTag(first.my_day as never, first.their_day as never) : null;
+  const hero = heroHeight(width, height);
+  const name = card.first_name;
   return (
     <View>
-      <Photo i={0} tall />
-      <Text style={s.name} accessibilityRole="header">{card.first_name}, {card.age}</Text>
+      <View style={[s.hero, { height: hero, backgroundColor: tone }]}>
+        {photos[0] ? <Image source={{ uri: photos[0] }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel={`Photo 1 of ${name}`} />
+          : <Text style={s.ini}>{name.charAt(0)}</Text>}
+        <LinearGradient pointerEvents="none" colors={['rgba(8,12,26,0.55)', 'rgba(8,12,26,0)']} style={[s.fade, { top: 0, height: 150 }]} />
+        <LinearGradient pointerEvents="none" colors={['rgba(8,12,26,0)', 'rgba(8,12,26,0.85)']} locations={[0, 0.7]} style={[s.fade, { bottom: 0, height: 300 }]} />
+        <View style={s.heroText}>
+          <View style={s.chipRow}>
+            {firstTag?.on ? <Text style={s.chipBlue}>Both off · {fmtDate(first!.date)}</Text> : null}
+            {card.verified ? <Text style={s.chipGreen}>Work checked</Text> : null}
+          </View>
+          <Text style={s.name} accessibilityRole="header">{name} <Text style={s.age}>{card.age}</Text></Text>
+          {(role || card.home_city) ? <Text style={s.role}>{[role, card.home_city ? `based in ${card.home_city}` : ''].filter(Boolean).join(' · ')}</Text> : null}
+        </View>
+      </View>
+
       {shared.length > 0 ? (
-        <View style={s.cross} accessibilityLabel="Where you cross paths">
-          <Text style={s.k}>{shared.length === 1 ? 'WHERE YOU CROSS PATHS' : `YOU CROSS PATHS ${shared.length} TIMES`}</Text>
-          {dates.map((x) => {
+        <View style={s.card} accessibilityLabel="Where you cross paths">
+          <View style={s.cardHead}>
+            <Text style={s.k}>{shared.length === 1 ? 'WHERE YOU CROSS PATHS' : `YOU CROSS PATHS ${shared.length} TIMES`}</Text>
+          </View>
+          {dates.map((x, n) => {
             const tag = overlapTag(x.my_day as never, x.their_day as never);
+            const p = dayParts(x.date);
             return (
-              <View key={x.date} style={s.stop}>
-                <View style={{ flex: 1 }}><Text style={s.city}>{x.city}</Text><Text style={s.small}>{fmtDate(x.date)} · {inDays(daysUntil(x.date))}</Text></View>
-                <Text style={[s.tag, tag.on && s.tagOn]}>{tag.text}</Text>
-              </View>
+              <Press key={x.date} onPress={() => router.push({ pathname: '/day/[date]', params: { date: x.date } })} accessibilityRole="button"
+                accessibilityLabel={`${x.city}, ${fmtDate(x.date)}, ${tag.text}. Open the day`} style={[s.stop, n > 0 && s.stopLine]}>
+                <View style={s.when}><Text style={s.dow}>{p.dow}</Text><Text style={s.dnum}>{p.day}</Text></View>
+                <View style={{ flex: 1 }}><Text style={s.city}>{x.city}</Text><Text style={[s.tag, tag.on && s.tagOn]}>{tag.text}</Text></View>
+                <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#8a8d9c" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"><Path d="M9 6l6 6-6 6" /></Svg>
+              </Press>
             );
           })}
           {shared.length > 3 && !allDates && <Press onPress={() => setAllDates(true)} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}>
             <Text style={s.more}>+{shared.length - 3} more</Text></Press>}
+          <View style={s.lock}>
+            <Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={C.mute} strokeWidth={2.2} strokeLinecap="round"><Rect x={5} y={11} width={14} height={10} rx={2} /><Path d="M8 11V8a4 4 0 018 0v3" /></Svg>
+            <Text style={s.lockT}>Only the days you share are shown, to both of you.</Text>
+          </View>
         </View>
       ) : <Text style={s.noroute}>Not on your route yet</Text>}
-      <View style={s.chips}>
-        {role ? <Text style={s.chip}>{role}</Text> : null}
-        {card.home_city ? <Text style={s.chip}>{card.home_city}</Text> : null}
-      </View>
-      {card.bio ? <View style={s.prompt}><Text style={s.promptK}>My perfect off day</Text><Text style={s.promptP}>{card.bio}</Text></View> : null}
-      {photos.slice(1).map((_, k) => <Photo key={k} i={k + 1} />)}
+
+      {card.bio ? (
+        <View style={s.bio}>
+          <Text style={s.k}>{name.toUpperCase()}’S PERFECT OFF DAY</Text>
+          <Text style={s.quote}>“{card.bio}”</Text>
+        </View>
+      ) : <View style={{ height: 24 }} />}
+
+      {photos.slice(1).map((uri, k) => (
+        <View key={k} style={[s.photo, { backgroundColor: LIGHT[k % LIGHT.length] }]}>
+          <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel={`Photo ${k + 2} of ${name}`} />
+        </View>
+      ))}
+
+      {role ? (
+        <View style={[s.card, { marginTop: 24 }]}>
+          <Text style={s.k}>WORK</Text>
+          <View style={s.workRow}>
+            {card.verified ? <View style={s.check}><Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={C.good} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"><Path d="M5 12l5 5 9-10" /></Svg></View> : null}
+            <View style={{ flex: 1 }}>
+              <Text style={s.workT}>{role}</Text>
+              {card.verified ? <Text style={s.small}>Work checked by the Off Day team</Text> : null}
+            </View>
+          </View>
+          <Text style={s.small}>Tour and company names stay private unless {name} shares them.</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
 const s = StyleSheet.create({
-  photo: { borderRadius: 26, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', width: '100%' },
-  ini: { fontSize: 110, fontWeight: '800', color: 'rgba(255,255,255,.85)' },
-  badge: { position: 'absolute', top: 14, left: 14, backgroundColor: C.goodBg, color: C.good, fontSize: 12, fontWeight: '800', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: 'hidden' },
-  name: { fontSize: 32, fontWeight: '800', letterSpacing: -0.6, color: C.ink, marginTop: 16, marginBottom: 8 },
-  cross: { marginTop: 12, marginBottom: 14, borderRadius: 22, backgroundColor: C.tint, padding: 16, gap: 10 },
-  k: { fontSize: 12, fontWeight: '800', color: C.blueInk, letterSpacing: 0.7 },
-  stop: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14, gap: 8 },
-  city: { fontWeight: '700', fontSize: 15, color: C.ink }, small: { color: C.mute, fontSize: 13 },
-  tag: { borderWidth: 1.5, borderColor: C.blue, color: C.blueInk, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, fontSize: 12, fontWeight: '800', overflow: 'hidden' },
-  tagOn: { backgroundColor: C.blue, color: '#fff' },
-  more: { color: C.blueInk, fontWeight: '800', fontSize: 14, paddingVertical: 2, paddingHorizontal: 4 },
-  noroute: { marginTop: 6, marginBottom: 12, color: C.mute, fontWeight: '700', fontSize: 14 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { backgroundColor: '#eceef4', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, fontSize: 13, fontWeight: '700', color: C.ink, overflow: 'hidden' },
-  prompt: { marginTop: 18, borderRadius: 22, borderWidth: 1.5, borderColor: C.line, padding: 16, backgroundColor: '#fff' },
-  promptK: { fontSize: 13, fontWeight: '700', color: C.mute },
-  promptP: { fontSize: 20, fontWeight: '700', lineHeight: 27, marginTop: 6, color: C.ink },
+  hero: { width: '100%', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  ini: { fontSize: 120, fontWeight: '800', color: 'rgba(255,255,255,.55)' },
+  fade: { position: 'absolute', left: 0, right: 0 },
+  heroText: { position: 'absolute', left: 24, right: 24, bottom: 26, gap: 6 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
+  chipBlue: { backgroundColor: '#fff', color: C.blueInk, fontSize: 12, fontWeight: '800', borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6, overflow: 'hidden' },
+  chipGreen: { backgroundColor: C.goodBg, color: C.good, fontSize: 12, fontWeight: '700', borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6, overflow: 'hidden' },
+  name: { fontFamily: F.display, fontSize: 46, letterSpacing: -0.8, color: '#fff', lineHeight: 52 },
+  age: { fontFamily: undefined, fontSize: 24, fontWeight: '600', color: 'rgba(255,255,255,.78)' },
+  role: { fontSize: 17, fontWeight: '600', color: 'rgba(255,255,255,.92)' },
+  card: { marginHorizontal: 16, marginTop: 24, backgroundColor: '#fff', borderRadius: 22, padding: 18, gap: 4 },
+  cardHead: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
+  k: { fontSize: 11, fontWeight: '800', letterSpacing: 1.4, color: C.mute },
+  stop: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, minHeight: 44 },
+  stopLine: { borderTopWidth: 1, borderTopColor: '#eeece6' },
+  when: { width: 46, alignItems: 'center' },
+  dow: { fontSize: 11, fontWeight: '800', letterSpacing: 1.1, color: C.mute },
+  dnum: { fontSize: 26, fontWeight: '800', color: C.ink, lineHeight: 30 },
+  city: { fontFamily: F.display, fontSize: 22, color: C.ink },
+  tag: { fontSize: 14, fontWeight: '700', color: C.mute },
+  tagOn: { color: C.blue },
+  more: { color: C.blueInk, fontWeight: '800', fontSize: 14, paddingVertical: 8 },
+  lock: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
+  lockT: { fontSize: 12, color: C.mute, flex: 1 },
+  noroute: { marginTop: 20, marginHorizontal: 24, color: C.mute, fontWeight: '700', fontSize: 14 },
+  bio: { paddingHorizontal: 24, paddingTop: 36, paddingBottom: 32, gap: 12 },
+  quote: { fontFamily: F.displayItalic, fontSize: 27, lineHeight: 35, letterSpacing: -0.3, color: '#14151a' },
+  photo: { width: '100%', aspectRatio: 4 / 5, overflow: 'hidden' },
+  workRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 8 },
+  check: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.goodBg, alignItems: 'center', justifyContent: 'center' },
+  workT: { fontSize: 17, fontWeight: '700', color: C.ink },
+  small: { fontSize: 14, color: C.mute, lineHeight: 20 },
 });

@@ -1,13 +1,16 @@
 'use client';
 import { useState } from 'react';
+import Link from 'next/link';
 import type { Card } from '@/lib/format';
-import { fmtDate } from '@/lib/format';
-import { overlapTag, roleLine, daysUntil, inDays } from '@/lib/overlap';
+import { dayParts, fmtDate } from '@/lib/format';
+import { overlapTag, roleLine } from '@/lib/overlap';
 import { usePhotoUrls } from './usePhotoUrls';
 
-const TONES = ['#9fb0f5', '#f2b9a0', '#9fd1bb', '#e3d4f7', '#f5d98f'];
+const TONES = ['#46557c', '#6b5a4e', '#4f6458', '#5a6488', '#7a5a6e'];
+const LIGHT = ['#d6d2c9', '#cfd3de', '#d9d4cc'];
 
-/** Full, scrolling profile: photos alternate with what people say about themselves. */
+/** Immersive, photo-led profile (stage 4, approved 19 Dec): the first photo with the name on it, where you cross
+ *  paths, their perfect off day, further photos edge to edge, then work. */
 export default function ProfileView({ card }: { card: Card }) {
   const urls = usePhotoUrls(card.photo_paths);
   const photos = card.photo_paths.map((p) => urls[p]).filter(Boolean) as string[];
@@ -15,41 +18,67 @@ export default function ProfileView({ card }: { card: Card }) {
   const [allDates, setAllDates] = useState(false);
   const role = roleLine(card.role_title, card.role_category);
   const dates = allDates ? card.shared : card.shared.slice(0, 3);
-  const Photo = ({ i, tall }: { i: number; tall?: boolean }) => (
-    <div className={tall ? 'pv-photo hero' : 'pv-photo'} style={{ background: tone }}>
-      {photos[i] ? <img src={photos[i]} alt={`Photo ${i + 1} of ${card.first_name}`} /> : <span>{card.first_name.charAt(0)}</span>}
-      {i === 0 && card.verified && <span className="badge">Work checked</span>}
-    </div>
-  );
+  const first = card.shared[0];
+  const firstTag = first ? overlapTag(first.my_day, first.their_day) : null;
+  const name = card.first_name;
   return (
     <article className="pv">
-      <Photo i={0} tall />
-      <h1 className="pv-name">{card.first_name}, {card.age}</h1>
+      <div className="pv-hero" style={{ background: tone }}>
+        {photos[0] ? <img src={photos[0]} alt={`Photo 1 of ${name}`} /> : <span className="pv-ini" aria-hidden="true">{name.charAt(0)}</span>}
+        <div className="pv-hero-text">
+          <div className="pv-hero-chips">
+            {firstTag?.on && <span className="pv-chip-blue">Both off · {fmtDate(first!.date)}</span>}
+            {card.verified && <span className="pv-chip-green">Work checked</span>}
+          </div>
+          <h1 className="pv-name">{name} <span>{card.age}</span></h1>
+          {(role || card.home_city) && <p className="pv-role">{[role, card.home_city ? `based in ${card.home_city}` : ''].filter(Boolean).join(' · ')}</p>}
+        </div>
+      </div>
+
       {card.shared.length > 0 ? (
         <section className="pv-cross" aria-label="Where you cross paths">
           <div className="pv-k">{card.shared.length === 1 ? 'WHERE YOU CROSS PATHS' : `YOU CROSS PATHS ${card.shared.length} TIMES`}</div>
           {dates.map((s) => {
             const tag = overlapTag(s.my_day, s.their_day);
+            const p = dayParts(s.date);
             return (
-              <div className="pv-stop" key={s.date}>
-                <div><b>{s.city}</b><small>{fmtDate(s.date)} · {inDays(daysUntil(s.date))}</small></div>
-                <span className={tag.on ? 'tag on' : 'tag'}>{tag.text}</span>
-              </div>
+              <Link className="pv-stop" key={s.date} href={`/day/${s.date}`} aria-label={`${s.city}, ${fmtDate(s.date)}, ${tag.text}. Open the day`}>
+                <span className="pv-when"><small>{p.dow}</small><b>{p.day}</b></span>
+                <span className="pv-where"><b>{s.city}</b><small className={tag.on ? 'on' : ''}>{tag.text}</small></span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8a8d9c" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+              </Link>
             );
           })}
           {card.shared.length > 3 && !allDates && (
             <button type="button" className="pv-more" onClick={() => setAllDates(true)}>+{card.shared.length - 3} more</button>
           )}
+          <p className="pv-lock">Only the days you share are shown, to both of you.</p>
         </section>
       ) : (
         <p className="pv-noroute">Not on your route yet</p>
       )}
-      <div className="pv-chips">
-        {role && <span>{role}</span>}
-        {card.home_city && <span>{card.home_city}</span>}
-      </div>
-      {card.bio && <section className="pv-prompt"><small>My perfect off day</small><p>{card.bio}</p></section>}
-      {photos.slice(1).map((_, k) => <Photo key={k} i={k + 1} />)}
+
+      {card.bio && (
+        <section className="pv-bio">
+          <div className="pv-k">{name.toUpperCase()}’S PERFECT OFF DAY</div>
+          <p>“{card.bio}”</p>
+        </section>
+      )}
+
+      {photos.slice(1).map((src, k) => (
+        <div className="pv-photo" key={k} style={{ background: LIGHT[k % LIGHT.length] }}><img src={src} alt={`Photo ${k + 2} of ${name}`} /></div>
+      ))}
+
+      {role && (
+        <section className="pv-work">
+          <div className="pv-k">WORK</div>
+          <div className="pv-work-row">
+            {card.verified && <span className="pv-check" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5 9-10" /></svg></span>}
+            <div><b>{role}</b>{card.verified && <small>Work checked by the Off Day team</small>}</div>
+          </div>
+          <small>Tour and company names stay private unless {name} shares them.</small>
+        </section>
+      )}
     </article>
   );
 }

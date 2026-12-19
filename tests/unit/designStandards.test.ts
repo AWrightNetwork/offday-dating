@@ -38,3 +38,10 @@ test('Fraunces stays out of Messages (familiar, functional)', () => {
   const chat = ['mobile/src/app/chat/[id].tsx', 'mobile/src/app/matches.tsx', 'app/styles/chat.css', 'app/styles/matches.css'];
   for (const f of chat) { const s = readFileSync(f, 'utf8'); assert.doesNotMatch(s, /Fraunces|F\.display|var\(--display\)/, `${f}: no display face in Messages`); }
 });
+
+// Profile stage 4: calendar-style day blocks
+{
+  const { dayParts } = await import('../../lib/format');
+  assert.deepEqual(dayParts('2026-12-19'), { dow: 'SAT', day: '19' });
+  assert.deepEqual(dayParts('2027-01-03'), { dow: 'SUN', day: '3' });
+}

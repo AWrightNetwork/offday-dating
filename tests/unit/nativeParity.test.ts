@@ -107,8 +107,12 @@ console.log('nativeParity (screens): all checks passed');
   const person = src('app/people/[id].tsx');
   assert.match(person, /NO_BACKGROUND_CHECKS/, 'profile shows the no-background-checks disclosure');
   assert.match(person, /rpc\('get_profile_card'/);
-  const pv = src('components/ProfileView.tsx');
-  for (const words of ['WHERE YOU CROSS PATHS', 'YOU CROSS PATHS', 'Not on your route yet', 'My perfect off day', 'Work checked']) assert.ok(pv.includes(words), `profile says "${words}"`);
+  const pv = readFileSync(new URL('../../components/ProfileView.tsx', import.meta.url), 'utf8');
+  const npv = src('components/ProfileView.tsx');
+  for (const words of ['WHERE YOU CROSS PATHS', 'YOU CROSS PATHS', 'Not on your route yet', 'S PERFECT OFF DAY', 'Work checked', 'Only the days you share are shown, to both of you.', 'Tour and company names stay private unless', 'based in']) {
+    assert.ok(pv.includes(words), `web profile says "${words}"`); assert.ok(npv.includes(words), `app profile says "${words}"`);
+  }
+  for (const f of [pv, npv]) assert.match(f, /\/day\//, 'each shared day opens its day page');
 }
 console.log('nativeParity (profiles and safety): all checks passed');
 

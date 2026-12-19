@@ -7,6 +7,21 @@ appId: com.offdaydating.app
     visible: "Cal, .*"
     timeout: 30000
 - takeScreenshot: 12d-discover
+# Stage 4: open Cal's full profile, check the new layout, then come back to the same card.
+- tapOn: "Open Cal's profile"
+- extendedWaitUntil:
+    visible: "Pass on Cal"
+    timeout: 20000
+- assertVisible: ".*CROSS PATHS.*"
+- takeScreenshot: 12d1-profile-top
+- scrollUntilVisible:
+    element: "Report or block Cal"
+    timeout: 20000
+- takeScreenshot: 12d2-profile-end
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Cal, .*"
+    timeout: 20000
 # A swipe gesture is occasionally dropped by the emulator right after the screen opens: one retry.
 - retry:
     maxRetries: 1

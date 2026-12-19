@@ -23,3 +23,9 @@ export type Card = {
   home_city: string | null; bio: string | null; mode: 'date' | 'crew' | 'both'; verified: boolean;
   photo_paths: string[]; shared: Shared[]; match_id?: string | null;
 };
+
+/** A date split for a calendar-style block: { dow: 'SAT', day: '19' }. */
+export function dayParts(iso: string): { dow: string; day: string } {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  return { dow: DAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()].toUpperCase(), day: String(d) };
+}
