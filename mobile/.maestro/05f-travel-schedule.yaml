@@ -10,9 +10,9 @@ appId: com.offdaydating.app
     timeout: 60000
 - tapOn: "Me"
 - scrollUntilVisible:
-    element: "My travel schedule"
+    element: "Edit my travel schedule"
     centerElement: true   # not behind the floating tab bar
-- tapOn: "My travel schedule"
+- tapOn: "Edit my travel schedule"
 - extendedWaitUntil:
     visible: "Add a date"
     timeout: 20000

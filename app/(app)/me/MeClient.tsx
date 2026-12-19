@@ -15,7 +15,7 @@ import { createClient } from '@/lib/supabase/client';
 import { limitMessage } from '@/lib/errors';
 import { profileEditPatch } from '@/lib/profileEdit';
 
-export default function MeClient({ uid, profile, discretion, verification, founding = false }: { uid: string; profile: ProfileValues; discretion: Discretion; verification: string; founding?: boolean }) {
+export default function MeClient({ uid, profile, discretion, verification, founding = false, hero = null }: { uid: string; profile: ProfileValues; discretion: Discretion; verification: string; founding?: boolean; hero?: React.ReactNode }) {
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
   async function save(v: ProfileValues) {
@@ -26,12 +26,13 @@ export default function MeClient({ uid, profile, discretion, verification, found
   }
   return (
     <>
-      <h1 style={{ display: 'flex', alignItems: 'center', gap: 10 }}>Me{founding && <span className="pill" style={{ fontSize: 13 }}>Founding member</span>}</h1>
+      <h1 className="me-title" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>Me{founding && <span className="pill" style={{ fontSize: 13 }}>Founding member</span>}</h1>
+      {hero}
       {verification === 'verified' ? <div className="note good">Work checked by the Off Day team</div>
         : <div className="note">Not yet verified. The Off Day team verifies members by hand; you&apos;ll get a badge once confirmed.</div>}
       <h2>Photos</h2>
       <PhotoManager uid={uid} />
-      <h2>Profile</h2>
+      <h2 id="profile">Profile</h2>
       {msg && <div className="note good" role="status">{msg}</div>}
       <ProfileForm isNew={false} saving={saving} onSave={save} initial={profile} />
       <h2 id="schedule">My travel schedule</h2>

@@ -18,7 +18,7 @@ const LIGHT = ['#d6d2c9', '#cfd3de', '#d9d4cc'];
 /** Height of the first photo: tall, but never more than the screen less room for the bottom bar. */
 export function heroHeight(width: number, height: number): number { return Math.round(Math.min(height * 0.78, width * 1.7)); }
 
-export default function ProfileView({ card }: { card: Card }) {
+export default function ProfileView({ card, preview = false }: { card: Card; preview?: boolean }) {
   const { width, height } = useWindowDimensions();
   const urls = usePhotoUrls(card.photo_paths ?? []);
   const photos = (card.photo_paths ?? []).map((p) => urls[p]).filter(Boolean) as string[];
@@ -72,6 +72,9 @@ export default function ProfileView({ card }: { card: Card }) {
             <Text style={s.lockT}>Only the days you share are shown, to both of you.</Text>
           </View>
         </View>
+      ) : preview ? (
+        <View style={s.previewNote}><Text style={s.k}>WHERE YOU CROSS PATHS</Text>
+          <Text style={s.small}>Each member sees only the days you’re both in the same city. Your full schedule is never shown.</Text></View>
       ) : <Text style={s.noroute}>Not on your route yet</Text>}
 
       {card.bio ? (
@@ -128,6 +131,7 @@ const s = StyleSheet.create({
   more: { color: C.blueInk, fontWeight: '800', fontSize: 14, paddingVertical: 8 },
   lock: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
   lockT: { fontSize: 12, color: C.mute, flex: 1 },
+  previewNote: { marginHorizontal: 16, marginTop: 24, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#c9cee0', borderRadius: 20, padding: 16, gap: 6 },
   noroute: { marginTop: 20, marginHorizontal: 24, color: C.mute, fontWeight: '700', fontSize: 14 },
   bio: { paddingHorizontal: 24, paddingTop: 36, paddingBottom: 32, gap: 12 },
   quote: { fontFamily: F.displayItalic, fontSize: 27, lineHeight: 35, letterSpacing: -0.3, color: '#14151a' },

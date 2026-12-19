@@ -11,7 +11,7 @@ const LIGHT = ['#d6d2c9', '#cfd3de', '#d9d4cc'];
 
 /** Immersive, photo-led profile (stage 4, approved 19 Dec): the first photo with the name on it, where you cross
  *  paths, their perfect off day, further photos edge to edge, then work. */
-export default function ProfileView({ card }: { card: Card }) {
+export default function ProfileView({ card, preview = false }: { card: Card; preview?: boolean }) {
   const urls = usePhotoUrls(card.photo_paths);
   const photos = card.photo_paths.map((p) => urls[p]).filter(Boolean) as string[];
   const tone = TONES[card.first_name.length % TONES.length];
@@ -54,6 +54,8 @@ export default function ProfileView({ card }: { card: Card }) {
           )}
           <p className="pv-lock">Only the days you share are shown, to both of you.</p>
         </section>
+      ) : preview ? (
+        <section className="pv-preview-note"><div className="pv-k">WHERE YOU CROSS PATHS</div><p>Each member sees only the days you’re both in the same city. Your full schedule is never shown.</p></section>
       ) : (
         <p className="pv-noroute">Not on your route yet</p>
       )}

@@ -46,6 +46,7 @@ function RootLayout() {
           <Stack.Screen name="route" options={{ title: 'My travel schedule', headerShown: false }} />
           <Stack.Screen name="day/[date]" options={{ title: 'My Off Day', headerShown: false }} />
           <Stack.Screen name="me/profile" options={{ title: 'Edit profile', headerShown: false }} />
+          <Stack.Screen name="me/preview" options={{ title: 'Preview', headerShown: false }} />
           <Stack.Screen name="me/privacy" options={{ title: 'Privacy', headerShown: false }} />
           <Stack.Screen name="me/blocked" options={{ title: 'Blocked people', headerShown: false }} />
           <Stack.Screen name="me/account" options={{ title: 'Account', headerShown: false }} />
