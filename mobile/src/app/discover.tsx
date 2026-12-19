@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { supabase } from '../lib/supabase';
+import { usePhotoUrls } from '../lib/photos';
 import { UNDO_FOR_MS } from '../../../lib/swipe';
 import SwipeDeck, { type Card } from '../components/SwipeDeck';
 import Press from '../components/Press';
@@ -18,7 +19,6 @@ import { easeEnter, reducedMotion } from '../lib/motion';
 
 export default function Discover() {
   const [cards, setCards] = useState<Card[] | null>(null);
-  const [photos, setPhotos] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [match, setMatch] = useState<{ id: string; name: string; city?: string; date?: string; myDay?: string; theirDay?: string; photo?: string } | null>(null);
@@ -35,12 +35,8 @@ export default function Discover() {
   useFocusEffect(useCallback(() => { load(); }, [load]));
   useEffect(() => () => clearTimeout(undoTimer.current), []);
 
-  // Signed photo links for the top two cards.
-  const want = [cards?.[0]?.photo_paths?.[0], cards?.[1]?.photo_paths?.[0]].filter((p): p is string => !!p && !photos[p]);
-  useEffect(() => {
-    for (const path of want) supabase.storage.from('photos').createSignedUrl(path, 3600)
-      .then(({ data }) => { if (data?.signedUrl) setPhotos((m) => ({ ...m, [path]: data.signedUrl })); });
-  }, [want.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Signed photo links for the next three cards, from the session cache when already seen (lib/photoCache).
+  const photos = usePhotoUrls((cards ?? []).slice(0, 3).map((c) => c.photo_paths?.[0]));
 
   useEffect(() => {
     if (!undo) return;

@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { usePhotoUrls } from './usePhotoUrls';
+import { movePhoto, changedPositions } from '@/lib/photoOrder';
 import { IconX } from './icons';
 
 type Photo = { id: string; storage_path: string; position: number };
@@ -37,16 +38,31 @@ export default function PhotoManager({ uid, onCount }: { uid: string; onCount?: 
       const sb = createClient();
       const up = await sb.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
       if (up.error) throw up.error;
-      const pos = photos.length ? Math.max(...photos.map((p) => p.position)) + 1 : 0;
+      const pos = photos.length;   // positions stay 0..n-1 (reordering and removing renumber), so this is always last and within 0–5
       const ins = await sb.from('photos').insert({ id, user_id: uid, storage_path: path, position: pos });
       if (ins.error) { await sb.storage.from('photos').remove([path]); throw ins.error; }
       setMsg(''); load();
     } catch { setMsg('Upload failed. Try a different photo.'); }
   }
+  // Main photo and order: saved at once, shown at once (the first photo is the main one everywhere).
+  async function move(p: Photo, to: number) {
+    const next = movePhoto(photos, p.id, to);
+    const changes = changedPositions(photos, next);
+    setPhotos(next);
+    const sb = createClient();
+    const results = await Promise.all(changes.map((c) => sb.from('photos').update({ position: c.position }).eq('id', c.id)));
+    if (results.some((r) => r.error)) setMsg('Could not save the new order. Try again.');
+    load();
+  }
   async function remove(p: Photo) {
     const sb = createClient();
     await sb.storage.from('photos').remove([p.storage_path]);  // file deleted, not orphaned
-    await sb.from('photos').delete().eq('id', p.id);
+    const { error } = await sb.from('photos').delete().eq('id', p.id);
+    if (!error) {   // close the gap, so the next photo is numbered within 0–5 and the order holds
+      const rest = photos.filter((x) => x.id !== p.id);
+      const renum = movePhoto(rest, rest[0]?.id ?? '', 0);
+      await Promise.all(changedPositions(rest, renum).map((c) => sb.from('photos').update({ position: c.position }).eq('id', c.id)));
+    }
     load();
   }
   return (
@@ -61,7 +77,15 @@ export default function PhotoManager({ uid, onCount }: { uid: string; onCount?: 
                 <div><button className="btn small danger" onClick={() => { setConfirming(null); remove(p); }}>Remove</button>
                   <button className="btn small ghost" onClick={() => setConfirming(null)}>Keep</button></div>
               </div>
-            ) : <button className="x" aria-label={`Remove photo ${i + 1}`} onClick={() => setConfirming(p.id)}><IconX /></button>}
+            ) : <>
+              <button className="x" aria-label={`Remove photo ${i + 1}`} onClick={() => setConfirming(p.id)}><IconX /></button>
+              {i === 0 ? <span className="photo-main">Main</span> : (
+                <div className="photo-order">
+                  <button type="button" className="photo-btn" onClick={() => move(p, 0)}>Make main</button>
+                  <button type="button" className="photo-btn" aria-label={`Move photo ${i + 1} earlier`} onClick={() => move(p, i - 1)}>←</button>
+                  {i < photos.length - 1 && <button type="button" className="photo-btn" aria-label={`Move photo ${i + 1} later`} onClick={() => move(p, i + 1)}>→</button>}
+                </div>)}
+            </>}
           </div>
         ))}
         {photos.length < 6 && (

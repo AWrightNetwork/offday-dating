@@ -2,6 +2,7 @@
 // register_device_push (database update pending approval, W2); until that exists turning it on fails quietly and
 // nothing else is affected. Signing out forgets this phone first, so a shared or handed-on phone stops getting this
 // member's notifications.
+import { clearPhotoCache } from '../../../lib/photoCache';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
@@ -53,5 +54,6 @@ export async function disablePush(): Promise<void> {
 /** Sign out on this phone, forgetting it for push first. */
 export async function signOutHere(): Promise<void> {
   await disablePush();
+  clearPhotoCache();   // signed photo links belong to this member
   await supabase.auth.signOut();
 }
