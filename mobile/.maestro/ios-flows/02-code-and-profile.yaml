@@ -27,8 +27,16 @@ appId: com.offdaydating.app
     id: "first-name"
 - inputText: "Ari"
 - tapOn: "Welcome to Off Day"
+# The inline calendar can still be opening when the day is tapped (attempt 3, 19 Dec: the tap missed and the date
+# stayed empty). Wait for it, then retry until the field shows a date.
 - tapOn: "Choose a date"
-- tapOn: ".*\\b15\\b.*"
+- waitForAnimationToEnd
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: ".*\\b15\\b.*"
+      - waitForAnimationToEnd
+      - assertNotVisible: "Choose a date"
 - tapOn:
     id: "city-home-base"
 - inputText: "Denv"
