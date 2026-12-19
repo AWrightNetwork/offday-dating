@@ -25,7 +25,7 @@ jobs:
       - name: Rehearse
         shell: bash
         run: |
-          set -o pipefail
+          set +e   # the safety steps are meant to fail; keep going and report each exit code
           DB=$(supabase status -o env | sed -n 's/^DB_URL="\(.*\)"/\1/p')
           R=supabase/release/W10
           run() { echo; echo "### $1"; psql "$DB" -X -x -v ON_ERROR_STOP=1 -f "$2" 2>&1; echo "exit: $?"; }
