@@ -52,8 +52,7 @@ async function person(key, first, { home = 'Denver', bio = null, role = 'Lightin
 // ---- the cast ----
 const boss = await person('boss', 'Rhea', { status: 'submit', hue: 10 });
 ok(await admin.from('admins').insert({ user_id: boss.id }), 'admin');
-ok(await boss.c.rpc('admin_approve', { target: boss.id, note: 'tour' }), 'approve boss');
-const approve = async (p) => ok(await boss.c.rpc('admin_approve', { target: p.id, note: 'tour' }), 'approve ' + p.key);
+const approve = async (p) => ok(await boss.c.rpc('admin_approve', { target: p.id, note: 'ux audit tour' }), 'approve ' + p.key);
 const route = [[0, 'Denver', 'off'], [1, 'Denver', 'show'], [3, 'Austin', 'show'], [4, 'Austin', 'off'], [9, 'Nashville', 'off'], [10, 'Nashville', 'show'], [24, 'New York', 'off'], [40, 'Denver', 'off']];
 const ari = await person('ari', 'Ari', { bio: 'Lighting on the road since 2014. Coffee first, then the record shops.', stops: route, hue: 220 });
 const bea = await person('bea', 'Bea', { bio: 'Monitor engineer. Rooftops, vinyl and a good walk.', role: 'Audio', title: 'Monitor engineer', stops: [[0, 'Denver', 'off'], [4, 'Austin', 'show'], [24, 'New York', 'off']], hue: 330 });

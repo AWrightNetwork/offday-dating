@@ -2,7 +2,7 @@
 # test backend (as e2e.yml). Runs only on the ux-audit branch. Screenshots go to the audit-shots-web branch.
 name: web-audit
 on:
-  push: { branches: [ux-audit] }
+  push: { branches: [ux-audit, ux-audit-web] }
 permissions: { contents: write }
 jobs:
   tour:
