@@ -93,7 +93,7 @@ export default function RouteEditor({ embedded = false }: { embedded?: boolean }
                 <Text style={s.chev}>›</Text>
               </Press>))}
           </View>))}
-        {shown.length > 0 && <Press onPress={() => router.push('/')} accessibilityRole="link" style={s.linkRow}><Text style={s.link}>See who crosses your route →</Text></Press>}
+        {shown.length > 0 && !embedded && <Press onPress={() => router.push('/')} accessibilityRole="link" style={s.linkRow}><Text style={s.link}>See who crosses your route →</Text></Press>}
         {(stops?.length ?? 0) > shown.length && <Press onPress={() => setPast(true)} accessibilityRole="button" style={s.linkRow}><Text style={s.link}>Show past dates</Text></Press>}
 
         <Text style={[s.h2]}>Add a date</Text>

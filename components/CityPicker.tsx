@@ -14,6 +14,8 @@ export default function CityPicker({ value, onChange, label, placeholder = 'Sear
   const [hits, setHits] = useState<Hit[]>([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const [searched, setSearched] = useState(false);   // a search finished for what's typed now
+  const typed = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const list = useRef<HTMLUListElement>(null);
   const shown = open && hits.length > 0;
@@ -24,18 +26,19 @@ export default function CityPicker({ value, onChange, label, placeholder = 'Sear
 
   // Show the current city's name.
   useEffect(() => {
-    if (!value) { setText(''); return; }
+    if (!value) { if (!typed.current) setText(''); typed.current = false; return; }   // keep what they're typing
     createClient().from('cities').select('id, name, region, country').eq('id', value).maybeSingle()
       .then(({ data }) => { if (data) setText(cityLabel(data)); });
   }, [value]);
 
   function search(q: string) {
-    setText(q); setOpen(true); setActive(0);
+    setText(q); setOpen(true); setActive(0); setSearched(false);
+    if (value) { typed.current = true; onChange(null); }   // typed text is not a city until a suggestion is picked (it used to keep the old one)
     clearTimeout(timer.current);
     if (q.trim().length < 2) { setHits([]); return; }
     timer.current = setTimeout(async () => {
       const { data } = await createClient().rpc('search_cities', { q: q.trim(), max_results: 8 });
-      setHits((data ?? []) as Hit[]);
+      setHits((data ?? []) as Hit[]); setSearched(true);
     }, 160);
   }
   function choose(h: Hit) { onChange(h.id); setText(cityLabel(h)); setOpen(false); setHits([]); }
@@ -65,6 +68,8 @@ export default function CityPicker({ value, onChange, label, placeholder = 'Sear
           ))}
         </ul>
       )}
+      {!value && searched && hits.length === 0 && text.trim().length >= 2 && <small className="meta">No match. Try the nearest big city.</small>}
+      {!value && text.trim().length >= 2 && hits.length > 0 && !open && <small className="meta">Pick your city from the list.</small>}
     </div>
   );
 }

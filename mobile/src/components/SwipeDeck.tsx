@@ -8,6 +8,7 @@ import { follow, verdict, tilt } from '../../../lib/swipe';
 import { cardOverlap, roleLine, type SharedDay } from '../../../lib/overlap';
 import { LinearGradient } from 'expo-linear-gradient';
 import Press from './Press';
+import { IconHeart } from './Icons';
 import { C, F, TYPE, T_MOVE, T_REDUCED_FADE } from '../lib/motionTokens';
 import { easeMove, reducedMotion } from '../lib/motion';
 import { play } from '../lib/feedback';
@@ -106,7 +107,8 @@ export default function SwipeDeck({ cards, photos, busy, onDecide, onOpen }: {
         <Press style={[s.round, s.infoBtn]} accessibilityRole="button" accessibilityLabel={`Open ${top.first_name}'s profile`} onPress={() => onOpen?.(top)}>
           <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={C.ink} strokeWidth={2.4} strokeLinecap="round"><Circle cx={12} cy={12} r={9.5} /><Path d="M12 11v6M12 7.5v.01" /></Svg></Press>
         <Press style={[s.round, s.like]} accessibilityRole="button" accessibilityLabel={`Like ${top.first_name}`} disabled={busy || leaving} busy={busy || leaving} onPress={() => commit(true)}>
-          <Animated.Text style={[s.heart, { transform: [{ scale: heart }] }]}>♥</Animated.Text></Press>
+          {/* The brand's white heart as a drawing: the ♥ character renders as a red emoji on Android. */}
+          <Animated.View style={{ transform: [{ scale: heart }] }}><IconHeart size={28} /></Animated.View></Press>
       </View>
     </View>
   );
@@ -137,5 +139,4 @@ const s = StyleSheet.create({
   like: { backgroundColor: C.blue, borderColor: C.blue },
   infoBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#eceef4', borderColor: '#eceef4' },
   x: { fontSize: 24, fontWeight: '700', color: C.ink },
-  heart: { fontSize: 28, color: '#fff' },
 });

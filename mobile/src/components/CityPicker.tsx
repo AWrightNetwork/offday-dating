@@ -15,6 +15,8 @@ export default function CityPicker({ value, onChange, label, placeholder = 'Sear
 }) {
   const [text, setText] = useState('');
   const [hits, setHits] = useState<Hit[]>([]);
+  const [searched, setSearched] = useState(false);   // a search finished for what's typed now
+  const typed = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const wrap = useRef<HostInstance>(null);
   const reveal = useReveal();
@@ -24,16 +26,18 @@ export default function CityPicker({ value, onChange, label, placeholder = 'Sear
     return () => cancelAnimationFrame(f);
   }, [hits.length, reveal]);
   useEffect(() => {
-    if (!value) { setText(''); return; }
+    if (!value) { if (!typed.current) setText(''); typed.current = false; return; }   // keep what they're typing
     supabase.from('cities').select('id, name, region, country').eq('id', value).maybeSingle()
       .then(({ data }) => { if (data) setText(cityLabel(data as Hit)); });
   }, [value]);
   function search(q: string) {
     setText(q); clearTimeout(timer.current);
+    setSearched(false);
+    if (value) { typed.current = true; onChange(null); }   // typed text is not a city until a suggestion is picked (it used to keep the old one)
     if (q.trim().length < 2) { setHits([]); return; }
     timer.current = setTimeout(async () => {
       const { data } = await supabase.rpc('search_cities', { q: q.trim(), max_results: 8 });
-      setHits((data ?? []) as Hit[]);
+      setHits((data ?? []) as Hit[]); setSearched(true);
     }, 160);
   }
   return (
@@ -48,6 +52,8 @@ export default function CityPicker({ value, onChange, label, placeholder = 'Sear
               {h.metro_name ? <Text style={s.hitS}>Counts as {h.metro_name}</Text> : null}
             </Press>))}
         </View>)}
+      {!value && searched && hits.length === 0 && text.trim().length >= 2 ? <Text style={s.hitS}>No match. Try the nearest big city.</Text>
+        : !value && hits.length > 0 ? <Text style={s.hitS}>Pick your city from the list.</Text> : null}
     </View>
   );
 }
