@@ -38,7 +38,8 @@ const players: Partial<Record<SoundEvent, AudioPlayer>> = {};
 export function play(ev: SoundEvent, force = false) {
   if (!force && !sound) return;
   const now = Date.now();
-  if (!force && now - last < 1000) return;   // never two sounds within a second
+  // Never two sounds within a second, except the match: the Glass chime always plays when Sounds are on (Aubrey, 19 Dec).
+  if (!force && ev !== 'match' && now - last < 1000) return;
   last = now;
   try {
     if (!ready) { ready = true; setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' }).catch(() => {}); }

@@ -24,7 +24,7 @@ export function cleanCode(raw: string): string | null {
 // "Signups not allowed for otp". Members see a waitlist message instead.
 export function sendErrorMessage(raw: string | undefined): string {
   if (raw && /signups? not allowed|signup.*disabled/i.test(raw)) {
-    return 'Off Day is in private testing right now. Join the waitlist at offdaydating.com and we’ll email you when we open.';
+    return 'You’re on the waitlist. Access to Off Day is currently limited.';
   }
   return raw || 'Could not send the link. Try again.';
 }

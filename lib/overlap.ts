@@ -74,10 +74,10 @@ export function matchLine(myDay: Day | undefined, theirDay: Day | undefined, cit
   return `You cross paths in ${city} on ${wd}.`;
 }
 
-/** Editorial dateline: "SAT 19 DEC · IN 2 DAYS". */
+/** Editorial dateline: "SAT, DEC 19 · IN 2 DAYS" (one date convention everywhere: SAT, DEC 19; Aubrey, 19 Dec). */
 export function dateline(iso: string, today = localToday()): string {
   const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
-  return `${DAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${d} ${MONTHS[m - 1]} · ${inDays(daysUntil(iso, today))}`.toUpperCase();
+  return `${DAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}, ${MONTHS[m - 1]} ${d} · ${inDays(daysUntil(iso, today))}`.toUpperCase();
 }
 
 /** "Your day in [City]" prompts: the existing plan types, nothing new (design standard 7). */

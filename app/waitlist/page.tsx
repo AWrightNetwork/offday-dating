@@ -10,7 +10,7 @@ export default function Waitlist() {
     <main className="shell">
       <Brand />
       <h1>You&apos;re on the waitlist</h1>
-      <p className="sub">Off Day is in private testing right now. We&apos;ll email you when we open the doors. There&apos;s nothing else you need to do.</p>
+      <p className="sub">Access to Off Day is currently limited. There&apos;s nothing else you need to do.</p>
       <p className="meta">Questions? <a href="mailto:hello@offdaydating.com">hello@offdaydating.com</a></p>
       <div style={{ marginTop: 20 }}><SignOutButton /></div>
     </main>

@@ -22,8 +22,8 @@ test('"both off" sentences are written only in the shared wording file', () => {
 });
 
 test('dateline and day ideas', () => {
-  assert.equal(dateline('2026-12-19', '2026-12-17'), 'SAT 19 DEC · IN 2 DAYS');
-  assert.equal(dateline('2026-12-17', '2026-12-17'), 'THU 17 DEC · TODAY');
+  assert.equal(dateline('2026-12-19', '2026-12-17'), 'SAT, DEC 19 · IN 2 DAYS');
+  assert.equal(dateline('2026-12-17', '2026-12-17'), 'THU, DEC 17 · TODAY');
   assert.deepEqual([...DAY_IDEAS], ['Coffee', 'A walk', 'Food', 'Live music']);
 });
 

@@ -50,8 +50,8 @@ export function runDates(r: Pick<CityRun, 'start' | 'end'>): string {
   const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const p = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return { m, d, wd: WD[new Date(Date.UTC(y, m - 1, d)).getUTCDay()] }; };
   const a = p(r.start); const b = p(r.end);
-  if (r.start === r.end) return `${a.wd} ${a.d}`;
-  return a.m === b.m ? `${a.wd} ${a.d} – ${b.wd} ${b.d}` : `${a.wd} ${MO[a.m - 1]} ${a.d} – ${b.wd} ${MO[b.m - 1]} ${b.d}`;
+  const f = (x: typeof a) => `${x.wd}, ${MO[x.m - 1]} ${x.d}`;   // one convention everywhere: Sat, Dec 19
+  return r.start === r.end ? f(a) : `${f(a)} – ${f(b)}`;
 }
 
 /** "Maya and Jordan are off too. Sam lives there." for the hero. */

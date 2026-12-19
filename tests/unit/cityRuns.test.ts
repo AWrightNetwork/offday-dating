@@ -24,9 +24,9 @@ assert.equal(chi.people[0].date, '2026-12-26', 'Maya shown on her both-off day')
 assert.equal(chi.people[0].my_day, 'off');
 assert.equal(chi.days.length, 3);
 
-assert.equal(runDates({ start: '2026-12-25', end: '2026-12-26' }), 'Fri 25 – Sat 26');
-assert.equal(runDates({ start: '2026-12-10', end: '2026-12-10' }), 'Thu 10');
-assert.equal(runDates({ start: '2026-12-31', end: '2027-01-01' }), 'Thu Dec 31 – Fri Jan 1');
+assert.equal(runDates({ start: '2026-12-25', end: '2026-12-26' }), 'Fri, Dec 25 – Sat, Dec 26');
+assert.equal(runDates({ start: '2026-12-10', end: '2026-12-10' }), 'Thu, Dec 10');
+assert.equal(runDates({ start: '2026-12-31', end: '2027-01-01' }), 'Thu, Dec 31 – Fri, Jan 1');
 
 assert.equal(heroLine(chi), 'Maya and Jo are off too. 1 more is in town.');
 assert.equal(heroLine(runs[0]), 'Sam lives there.');

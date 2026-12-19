@@ -122,14 +122,15 @@ export default function Crossroads() {
               <button type="button" className="btn xr-cta" onClick={() => jump(next.key)}>
                 {next.people.some((p) => p.their_day === 'off') ? 'See who’s off with you' : 'See who’s there'}
               </button>
-              <div className="xr-idea">
-                <div className="xr-idea-head">
+              {/* The whole card opens the day; the ideas are words, not buttons (Aubrey, 19 Dec). */}
+              <Link className="xr-idea" href={`/day/${next.start}`}>
+                <span className="xr-idea-head">
                   <span className="xr-label">YOUR {fullDay(next.start).toUpperCase()} IN {next.city_name.toUpperCase()}</span>
-                  <Link href={`/day/${next.start}`}>Open the day</Link>
-                </div>
-                <div className="xr-chips">{DAY_IDEAS.map((k) => <span key={k}>{k}</span>)}</div>
-                <p className="meta">Keep first meetups somewhere public.</p>
-              </div>
+                  <span className="xr-open">Open the day →</span>
+                </span>
+                <span className="xr-ideas">{DAY_IDEAS.join(' · ')}</span>
+                <span className="meta">Keep first meetups somewhere public.</span>
+              </Link>
             </section>
           ) : (
             <div className="xr-hero quiet">

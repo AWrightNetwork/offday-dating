@@ -66,7 +66,7 @@ export default function Crossroads() {
 
   if (loading) return <Skeleton kind="runs" />;
   if (!session) return <Redirect href="/sign-in" />;
-  if (access === false) return <Note title="You’re on the waitlist" body="Off Day is in private testing. We’ll email you when your city opens." action={<Press onPress={() => { signOutHere(); }} accessibilityRole="button" style={s.tap}><Text style={s.link}>Sign out</Text></Press>} />;
+  if (access === false) return <Note title="You’re on the waitlist" body="Access to Off Day is currently limited." action={<Press onPress={() => { signOutHere(); }} accessibilityRole="button" style={s.tap}><Text style={s.link}>Sign out</Text></Press>} />;
   if (access === null) return <Skeleton kind="runs" />;
   // Same routing as the website's requireMember: no profile → onboarding; suspended or removed → account review;
   // anything else that isn't approved → the waiting screen.
@@ -125,14 +125,16 @@ export default function Crossroads() {
               <Press onPress={() => { const i = rows.findIndex((x) => x.r.key === next.key); if (i >= 0) list.current?.scrollToIndex({ index: i, animated: !reducedMotion(), viewOffset: 8 }); }}
                 accessibilityRole="button" style={s.cta}>
                 <Text style={s.ctaT}>{next.people.some((p) => p.their_day === 'off') ? 'See who’s off with you' : 'See who’s there'}</Text></Press>
-              <View style={s.idea}>
+              {/* The whole card opens the day; the ideas are words, not buttons (Aubrey, 19 Dec). */}
+              <Press onPress={() => router.push({ pathname: '/day/[date]', params: { date: next.start } })} accessibilityRole="link"
+                accessibilityLabel={`Open your ${fullDay(next.start)} in ${next.city_name}`} style={s.idea}>
                 <View style={s.ideaHead}>
                   <Text style={s.label}>YOUR {fullDay(next.start).toUpperCase()} IN {next.city_name.toUpperCase()}</Text>
-                  <Press onPress={() => router.push({ pathname: '/day/[date]', params: { date: next.start } })} accessibilityRole="link" style={s.openDay}><Text style={s.openDayT}>Open the day</Text></Press>
+                  <Text style={s.openDayT}>Open the day →</Text>
                 </View>
-                <View style={s.chips}>{DAY_IDEAS.map((k) => <Text key={k} style={s.chip}>{k}</Text>)}</View>
+                <Text style={s.ideas}>{DAY_IDEAS.join(' · ')}</Text>
                 <Text style={s.small}>Keep first meetups somewhere public.</Text>
-              </View>
+              </Press>
             </View>
           ) : (
             <View style={s.ed}><Text style={s.dl}>NO CROSSROADS YET</Text>
@@ -229,8 +231,7 @@ const s = StyleSheet.create({
   idea: { backgroundColor: '#fff', borderRadius: 18, padding: 14, marginTop: 14, gap: 8 },
   ideaHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   label: { flex: 1, fontSize: TYPE.label + 1, fontWeight: '800', letterSpacing: 1.2, color: C.mute },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { fontSize: 13, fontWeight: '600', color: C.ink, backgroundColor: C.soft, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7, overflow: 'hidden' },
+  ideas: { fontSize: 15, fontWeight: '600', color: C.ink },
   seg: { flexDirection: 'row', backgroundColor: '#eceef4', borderRadius: 999, padding: 4, marginBottom: 14 },
   segB: { flex: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   segOn: { backgroundColor: '#fff', shadowColor: '#1b1b1f', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
