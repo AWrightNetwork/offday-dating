@@ -699,6 +699,28 @@ await test('Pilot numbers: admins see totals only; members are refused', async (
       'opening the chat leaves check-in questions until they are answered');
     await db.query('delete from public.plans where id in ($1, $2)', [a, b]);
   });
+  await test('Check-in: an open “Did you meet?” never makes a chat unread, even after the 14 days to answer it (iPhone QA #21)', async () => {
+    const { unreadChats } = await import('../../lib/unread.ts');
+    const p = await plan(xy, X, '2027-02-20', DEN);
+    await run('2027-02-21 18:07+00');
+    assert.equal(await asked(Y, p), 1, 'Yara is asked');
+    await as(Y, 'select public.mark_match_read($1)', [xy]);                       // she opens the chat
+    await as(Y, 'insert into public.messages (match_id, body) values ($1, $2)', [xy, 'Great to meet you!']);
+    const row = (await as(Y, 'select unread, last_from_me from public.my_matches() where match_id = $1', [xy]))[0];
+    assert.equal(row.last_from_me, true, 'her own message is the last one');
+    // The database keeps the question unread until it's answered (on purpose), and my_matches counts it: this is
+    // the dot she saw. The app and website take the dot and the badge from lib/unread instead.
+    assert.equal(row.unread, true, 'my_matches still reports the open question');
+    const notes = await as(Y, 'select match_id, kind from public.notifications where read_at is null and match_id is not null');
+    assert.ok(notes.some((n) => n.kind === 'checkin' && n.match_id === xy), 'the question stays open');
+    assert.equal(unreadChats(notes).has(xy), false, 'no dot and no badge for that chat');
+    // A message from Xan still makes it unread.
+    await as(X, 'insert into public.messages (match_id, body) values ($1, $2)', [xy, 'You too']);
+    const after = await as(Y, 'select match_id, kind from public.notifications where read_at is null and match_id is not null');
+    assert.equal(unreadChats(after).has(xy), true, 'a new message from Xan is a dot again');
+    await as(Y, 'select public.mark_match_read($1)', [xy]);
+    await db.query('delete from public.plans where id = $1', [p]);
+  });
   await test('Check-in: the hourly job is idempotent; running it again, or inserting a duplicate, never makes a second question', async () => {
     const p = await plan(xy, X, '2027-02-10', DEN);
     for (let i = 0; i < 3; i++) await run('2027-02-11 18:07+00');

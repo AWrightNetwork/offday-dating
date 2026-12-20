@@ -10,6 +10,7 @@ import ActionMenu from '@/components/ActionMenu';
 import PushToggle from '@/components/PushToggle';
 import { usePhotoUrls } from '@/components/usePhotoUrls';
 import { fmtDate } from '@/lib/format';
+import { unreadChats, type UnreadRow } from '@/lib/unread';
 
 type M = { match_id: string; other_id: string; first_name: string; photo_path: string | null; last_body: string | null;
   last_from_me: boolean | null; unread: boolean; next_shared: string | null };
@@ -22,7 +23,14 @@ export default function Matches() {
   const [menu, setMenu] = useState<{ row: M; start: 'menu' | 'report' | 'confirm-unmatch' } | null>(null);
   const load = useCallback(() => {
     const sb = createClient();
-    sb.rpc('my_matches').then(({ data }) => setRows((data ?? []) as M[]));
+    // my_matches also counts an unanswered "Did you meet?" as unread; the dot follows lib/unread instead, like the tab badge.
+    Promise.all([
+      sb.rpc('my_matches'),
+      sb.from('notifications').select('match_id, kind').is('read_at', null).not('match_id', 'is', null),
+    ]).then(([{ data }, { data: notes }]) => {
+      const fresh = unreadChats(notes as UnreadRow[] | null);
+      setRows(((data ?? []) as M[]).map((r) => ({ ...r, unread: r.unread && fresh.has(r.match_id) })));
+    });
     sb.rpc('ended_matches').then(({ data }) => setEnded((data ?? []) as Ended[]));
     sb.from('match_mutes').select('match_id').then(({ data }) => setMuted(new Set((data ?? []).map((d) => d.match_id as string))));
   }, []);

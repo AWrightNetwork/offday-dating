@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { unreadChats, type UnreadRow } from '@/lib/unread';
 import { IconCards, IconCross, IconChat, IconMe } from './icons';
 
 const TABS = [
@@ -21,8 +22,9 @@ export default function TabBar({ userId }: { userId: string }) {
     const sb = createClient();
     const load = () => {
       // Unread conversations, not notifications: a new match, two messages and a plan from one person are one chat to read.
-      sb.from('notifications').select('match_id').is('read_at', null).not('match_id', 'is', null)
-        .then(({ data }) => setUnread(new Set((data ?? []).map((n: { match_id: string }) => n.match_id)).size));
+      // A "Did you meet?" question is not something new to read (lib/unread).
+      sb.from('notifications').select('match_id, kind').is('read_at', null).not('match_id', 'is', null)
+        .then(({ data }) => setUnread(unreadChats(data as UnreadRow[] | null).size));
       sb.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null).eq('kind', 'crossroad')
         .then(({ count }) => setNewCross((count ?? 0) > 0));
     };

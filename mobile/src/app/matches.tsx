@@ -16,6 +16,7 @@ import SwipeRow from '../components/SwipeRow';
 import ActionMenu from '../components/ActionMenu';
 import { usePhotoUrls } from '../lib/photos';
 import { fmtDate } from '../../../lib/format';
+import { unreadChats, type UnreadRow } from '../../../lib/unread';
 
 type M = { match_id: string; other_id: string; first_name: string; photo_path: string | null; last_body: string | null; last_from_me: boolean | null; unread: boolean; next_shared: string | null };
 type Ended = { match_id: string; other_id: string; first_name: string; ended_at: string };
@@ -29,9 +30,14 @@ export default function Matches() {
   const [error, setError] = useState<string | null>(null);
   const urls = usePhotoUrls((rows ?? []).map((r) => r.photo_path).filter(Boolean) as string[]);
   const load = useCallback(() => {
-    supabase.rpc('my_matches').then(({ data, error: e }) => {
+    // my_matches also counts an unanswered "Did you meet?" as unread; the dot follows lib/unread instead, like the tab badge.
+    Promise.all([
+      supabase.rpc('my_matches'),
+      supabase.from('notifications').select('match_id, kind').is('read_at', null).not('match_id', 'is', null),
+    ]).then(([{ data, error: e }, { data: notes }]) => {
       if (e) { setError('Could not load your matches. Try again shortly.'); setRows((r) => r ?? []); return; }
-      setError(null); setRows((data ?? []) as M[]);
+      const fresh = unreadChats(notes as UnreadRow[] | null);
+      setError(null); setRows(((data ?? []) as M[]).map((r) => ({ ...r, unread: r.unread && fresh.has(r.match_id) })));
     });
     supabase.rpc('ended_matches').then(({ data }) => setEnded((data ?? []) as Ended[]));
     supabase.from('match_mutes').select('match_id').then(({ data }) => setMuted(new Set((data ?? []).map((d: { match_id: string }) => d.match_id))));

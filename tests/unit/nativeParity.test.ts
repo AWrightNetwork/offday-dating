@@ -230,3 +230,17 @@ console.log('nativeParity (push on, push off at sign-out): all checks passed');
   for (const t of [webDay, src('app/day/[date].tsx')]) assert.doesNotMatch(t, /YOU(&apos;|’|')RE \{/, 'no hand-built YOU’RE label');
 }
 console.log('nativeParity (day dateline): all checks passed');
+// iPhone QA #21: what counts as an unread chat comes from one shared rule (lib/unread) on web, app and the push badge,
+// so an open "Did you meet?" never leaves a dot or a number behind.
+{
+  const web = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
+  for (const [name, t] of [
+    ['app TabBar', src('components/TabBar.tsx')], ['app Messages', src('app/matches.tsx')],
+    ['web TabBar', web('components/TabBar.tsx')], ['web Messages', web('app/(app)/matches/page.tsx')],
+    ['push badge', web('app/api/push/dispatch/route.ts')],
+  ] as const) {
+    assert.match(t, /unreadChats\(/, `${name} counts unread chats with lib/unread`);
+    assert.match(t, /select\('match_id, kind'\)/, `${name} reads each notification's kind`);
+  }
+}
+console.log('nativeParity (unread chats): all checks passed');

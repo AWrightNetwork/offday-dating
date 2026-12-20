@@ -6,6 +6,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Notifications from 'expo-notifications';
+import { unreadChats, type UnreadRow } from '../../../lib/unread';
 import { supabase } from '../lib/supabase';
 import { ownChannel } from '../lib/realtime';
 import { useSession } from '../lib/session';
@@ -34,8 +35,9 @@ export default function TabBar() {
     if (!uid) return;
     const load = () => {
       // Unread conversations, not notifications: a new match, two messages and a plan from one person are one chat to read.
-      supabase.from('notifications').select('match_id').is('read_at', null).not('match_id', 'is', null)
-        .then(({ data }) => { const n = new Set((data ?? []).map((x: { match_id: string }) => x.match_id)).size; setUnread(n); Notifications.setBadgeCountAsync(n).catch(() => {}); });   // the app icon's number follows it
+      // A "Did you meet?" question is not something new to read (lib/unread).
+      supabase.from('notifications').select('match_id, kind').is('read_at', null).not('match_id', 'is', null)
+        .then(({ data }) => { const n = unreadChats(data as UnreadRow[] | null).size; setUnread(n); Notifications.setBadgeCountAsync(n).catch(() => {}); });   // the app icon's number follows it
       supabase.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null).eq('kind', 'crossroad')
         .then(({ count }) => setNewCross((count ?? 0) > 0));
     };
