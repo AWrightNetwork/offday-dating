@@ -1,15 +1,19 @@
-// Native twin of components/SwipeDeck.tsx. The physics are the web's own (../../../lib/swipe): commit past 35% of the
-// card width or on a deliberate flick, gentle resistance past 40%, tilt = dx / 40, LIKE / PASS stamps fade in.
-// Under reduced motion the card still follows the finger (that is the gesture itself) but leaves with a 120 ms fade.
+// Native twin of components/SwipeDeck.tsx. Full-screen Discover (approved 19 Dec): the photo fills the screen and each
+// photo says something different (lib/discoverPhoto). The swipe physics are unchanged and the web's own (../../../lib/swipe):
+// commit past 35% of the card width or on a deliberate flick, gentle resistance past 40%, tilt = dx / 40, LIKE / PASS
+// stamps fade in. Under reduced motion the card still follows the finger but leaves with a 120 ms fade.
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Image, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 import { follow, verdict, tilt } from '../../../lib/swipe';
-import { cardOverlap, roleLine, type SharedDay } from '../../../lib/overlap';
+import { cardOverlap, overlapTag, roleLine, type SharedDay } from '../../../lib/overlap';
+import { fmtDate } from '../../../lib/format';
+import { isSmallScreen, layerFor, photoFit, stepPhoto } from '../../../lib/discoverPhoto';
 import { LinearGradient } from 'expo-linear-gradient';
 import Press from './Press';
 import { IconHeart } from './Icons';
-import { C, F, TYPE, T_MOVE, T_REDUCED_FADE } from '../lib/motionTokens';
+import { C, F, T_MOVE, T_REDUCED_FADE } from '../lib/motionTokens';
 import { easeMove, reducedMotion } from '../lib/motion';
 import { play } from '../lib/feedback';
 
@@ -17,25 +21,67 @@ export type Card = {
   id: string; first_name: string; age: number; role_title: string | null; role_category: string | null;
   home_city: string | null; bio: string | null; verified: boolean; photo_paths: string[] | null; shared: SharedDay[] | null;
 };
-const TONES = ['#9fb0f5', '#f2b9a0', '#9fd1bb', '#e3d4f7', '#f5d98f'];
+const TONES = ['#46557c', '#6b5a4e', '#4f6458', '#5a6488', '#7a5a6e'];
 
 export function overlapLabel(c: Card) {
   const o = cardOverlap(c.shared ?? []);
   return o ? `${o.lead}${o.more ? ` · +${o.more} more` : ''}` : null;
 }
 
+/** Where the words, buttons and tab bar sit, measured from the bottom of the screen. */
+export function deckLayout(height: number, bottomInset: number) {
+  const tab = Math.max(bottomInset, 12) + 6;          // the tab bar's own bottom (TabBar)
+  const actions = tab + 64 + 18;                        // buttons sit above the tab bar
+  const small = isSmallScreen(height);
+  return { small, actions, text: actions + 66 + (small ? 10 : 18) };
+}
+
+/** Width / height of each photo, read from the image itself (nothing is stored). */
+function useShapes(urls: string[]) {
+  const [shapes, setShapes] = useState<Record<string, number>>({});
+  useEffect(() => {
+    let live = true;
+    for (const u of urls) {
+      if (!u || shapes[u] !== undefined) continue;
+      Image.getSize(u, (w, h) => { if (live) setShapes((m) => ({ ...m, [u]: w / h })); }, () => { if (live) setShapes((m) => ({ ...m, [u]: 0 })); });
+    }
+    return () => { live = false; };
+  }, [urls.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  return shapes;
+}
+
+function Photo({ uri, shape, top, width, tone, initial }: { uri?: string; shape?: number; top: number; width: number; tone: string; initial: string }) {
+  if (!uri) return <View style={[StyleSheet.absoluteFill, s.center, { backgroundColor: tone }]}><Text style={s.ini}>{initial}</Text></View>;
+  const fit = shape ? photoFit(shape, 1) : 'fill';
+  if (fit === 'fill') return <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors />;
+  // Square and landscape photos: the 4:5 card on a dark ground, so nothing important is cropped away.
+  return (
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: '#141a2e' }]}>
+      <Image source={{ uri }} resizeMode="cover" accessibilityIgnoresInvertColors
+        style={{ position: 'absolute', left: 16, top, width: width - 32, aspectRatio: 4 / 5, borderRadius: 24 }} />
+    </View>
+  );
+}
+
 export default function SwipeDeck({ cards, photos, busy, onDecide, onOpen }: {
   cards: Card[]; photos: Record<string, string>; busy: boolean; onDecide: (card: Card, like: boolean) => Promise<boolean>; onOpen?: (card: Card) => void;
 }) {
-  const { width: screenW } = useWindowDimensions();
+  const { width: screenW, height: screenH } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const L = deckLayout(screenH, insets.bottom);
   const top = cards[0], next = cards[1];
   const x = useRef(new Animated.Value(0)).current;
   const fade = useRef(new Animated.Value(1)).current;
   const heart = useRef(new Animated.Value(1)).current;   // the like heart pops once (240 ms)
-  const [cardW, setCardW] = useState(screenW - 32);
   const [leaving, setLeaving] = useState(false);
-  const st = useRef({ leaving: false, busy, cardW, lastMove: 0, top }); st.current = { ...st.current, leaving, busy, cardW, top };
+  const [at, setAt] = useState<{ id?: string; i: number }>({ i: 0 });   // which photo of the top card is showing
+  const st = useRef({ leaving: false, busy, cardW: screenW, lastMove: 0, top }); st.current = { ...st.current, leaving, busy, cardW: screenW, top };
   useEffect(() => { x.setValue(0); fade.setValue(1); }, [top?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const paths = top?.photo_paths ?? [];
+  const urls = paths.map((p) => photos[p]);
+  const shapes = useShapes([...urls, next?.photo_paths?.[0] ? photos[next.photo_paths[0]] : ''].filter(Boolean) as string[]);
+  const i = at.id === top?.id ? Math.min(at.i, Math.max(0, paths.length - 1)) : 0;
 
   const spring = () => Animated.timing(x, { toValue: 0, duration: 280, easing: (t) => 1 - Math.pow(1 - t, 3), useNativeDriver: true }).start();
 
@@ -68,45 +114,76 @@ export default function SwipeDeck({ cards, photos, busy, onDecide, onOpen }: {
 
   if (!top) return null;
   const rotate = x.interpolate({ inputRange: [-1000, 1000], outputRange: [`${tilt(-1000)}deg`, `${tilt(1000)}deg`] });
-  const w4 = Math.max(1, cardW * 0.4);
+  const w4 = Math.max(1, screenW * 0.4);
   const likeOp = x.interpolate({ inputRange: [0, w4], outputRange: [0, 1], extrapolate: 'clamp' });
   const passOp = x.interpolate({ inputRange: [-w4, 0], outputRange: [1, 0], extrapolate: 'clamp' });
   const calm = reducedMotion();
   const label = overlapLabel(top);
-  const topPhoto = top.photo_paths?.[0] ? photos[top.photo_paths[0]] : undefined;
-  const nextPhoto = next?.photo_paths?.[0] ? photos[next.photo_paths[0]] : undefined;
+  const shared = top.shared ?? [];
+  const layer = layerFor(i, shared.length > 0);
+  const cardTop = insets.top + 92;
+  const role = roleLine(top.role_title, top.role_category);
+  const nextUri = next?.photo_paths?.[0] ? photos[next.photo_paths[0]] : undefined;
+  const go = (d: -1 | 1) => setAt({ id: top.id, i: Math.max(0, Math.min(paths.length - 1, i + d)) });
 
   return (
-    <View style={s.deck}>
-      <View style={s.stack} onLayout={(e) => setCardW(e.nativeEvent.layout.width)}>
-        {next && <View style={[s.card, s.behind, { backgroundColor: TONES[(next.first_name.length + 2) % TONES.length] }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {nextPhoto && <Image source={{ uri: nextPhoto }} style={s.img} />}</View>}
-        <Animated.View key={top.id} {...pan.panHandlers}
-          style={[s.card, { backgroundColor: TONES[top.first_name.length % TONES.length], opacity: fade,
-            transform: calm ? [{ translateX: x }] : [{ translateX: x }, { rotate }] }]}
-          accessible accessibilityLabel={`${top.first_name}, ${top.age}. Swipe right to like, left to pass, or tap to open.`}
-          accessibilityActions={[{ name: 'activate', label: 'Open profile' }, { name: 'like', label: `Like ${top.first_name}` }, { name: 'pass', label: `Pass on ${top.first_name}` }]}
-          onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'activate' ? onOpen?.(top) : commit(e.nativeEvent.actionName === 'like'))}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => onOpen?.(top)} accessible={false} />
-          {topPhoto ? <Image source={{ uri: topPhoto }} style={s.img} accessibilityIgnoresInvertColors />
-            : <Text style={s.ini}>{top.first_name.charAt(0).toUpperCase()}</Text>}
-          {top.verified && <Text style={s.badge}>Work checked</Text>}
-          <Animated.Text style={[s.stamp, s.stampLike, { opacity: likeOp }]}>LIKE</Animated.Text>
-          <Animated.Text style={[s.stamp, s.stampPass, { opacity: passOp }]}>PASS</Animated.Text>
-          <LinearGradient colors={['rgba(17,26,51,0)', 'rgba(17,26,51,.88)']} locations={[0, 0.58]} style={s.info} pointerEvents="none">
-            <Text style={[s.overlap, !label && s.offRoute]}>{label ?? 'Not on your route yet'}</Text>
-            <View style={s.nameRow} accessibilityLabel={`${top.first_name}, ${top.age}`} accessible><Text style={s.name}>{top.first_name}</Text><Text style={s.age}>{top.age}</Text></View>
-            <Text style={s.role}>{roleLine(top.role_title, top.role_category)}</Text>
-            {top.home_city ? <Text style={s.home}>Based in {top.home_city}</Text> : null}
-          </LinearGradient>
-        </Animated.View>
-      </View>
-      <View style={s.actions}>
-        <Press style={s.round} accessibilityRole="button" accessibilityLabel={`Pass on ${top.first_name}`} disabled={busy || leaving} busy={busy || leaving} onPress={() => commit(false)}>
-          <Text style={s.x}>✕</Text></Press>
-        <Press style={[s.round, s.infoBtn]} accessibilityRole="button" accessibilityLabel={`Open ${top.first_name}'s profile`} onPress={() => onOpen?.(top)}>
-          <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={C.ink} strokeWidth={2.4} strokeLinecap="round"><Circle cx={12} cy={12} r={9.5} /><Path d="M12 11v6M12 7.5v.01" /></Svg></Press>
-        <Press style={[s.round, s.like]} accessibilityRole="button" accessibilityLabel={`Like ${top.first_name}`} disabled={busy || leaving} busy={busy || leaving} onPress={() => commit(true)}>
+    <View style={StyleSheet.absoluteFill}>
+      {next && <View style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Photo uri={nextUri} shape={nextUri ? shapes[nextUri] : undefined} top={cardTop} width={screenW} tone={TONES[next.first_name.length % TONES.length]} initial={next.first_name.charAt(0)} /></View>}
+      <Animated.View key={top.id} {...pan.panHandlers}
+        style={[StyleSheet.absoluteFill, { opacity: fade, transform: calm ? [{ translateX: x }] : [{ translateX: x }, { rotate }] }]}
+        accessible accessibilityLabel={`${top.first_name}, ${top.age}. Photo ${i + 1} of ${Math.max(1, paths.length)}. Swipe right to like, left to pass.`}
+        accessibilityActions={[{ name: 'activate', label: 'Open profile' }, { name: 'increment', label: 'Next photo' }, { name: 'decrement', label: 'Previous photo' },
+          { name: 'like', label: `Like ${top.first_name}` }, { name: 'pass', label: `Pass on ${top.first_name}` }]}
+        onAccessibilityAction={(e) => {
+          const a = e.nativeEvent.actionName;
+          if (a === 'activate') onOpen?.(top); else if (a === 'increment') go(1); else if (a === 'decrement') go(-1); else commit(a === 'like');
+        }}>
+        <Photo uri={urls[i]} shape={urls[i] ? shapes[urls[i]!] : undefined} top={cardTop} width={screenW} tone={TONES[top.first_name.length % TONES.length]} initial={top.first_name.charAt(0)} />
+        <LinearGradient pointerEvents="none" colors={['rgba(8,12,26,0.6)', 'rgba(8,12,26,0)']} style={[s.fade, { top: 0, height: insets.top + 130 }]} />
+        <LinearGradient pointerEvents="none" colors={['rgba(8,12,26,0)', 'rgba(8,12,26,0.78)', 'rgba(8,12,26,0.96)']} locations={[0, 0.42, 0.78]}
+          style={[s.fade, { bottom: 0, height: L.small ? 420 : 560 }]} />
+        {/* Tap the right of the photo for the next one, the left to go back. */}
+        <Pressable style={StyleSheet.absoluteFill} accessible={false}
+          onPress={(e) => setAt({ id: top.id, i: stepPhoto(i, paths.length, e.nativeEvent.locationX, screenW) })} />
+        {paths.length > 1 && <View style={[s.bars, { top: insets.top + 72 }]} pointerEvents="none">
+          {paths.map((_, k) => <View key={k} style={[s.bar, k === i && s.barOn]} />)}</View>}
+        <Animated.Text style={[s.stamp, s.stampLike, { top: insets.top + 110, opacity: likeOp }]}>LIKE</Animated.Text>
+        <Animated.Text style={[s.stamp, s.stampPass, { top: insets.top + 110, opacity: passOp }]}>PASS</Animated.Text>
+        <View style={[s.words, { bottom: L.text }]} pointerEvents="none">
+          {layer === 'identity' ? <>
+            <View style={s.chips}>
+              <Text style={[s.chipBlue, !label && s.offRoute]} numberOfLines={1}>{label ?? 'Not on your route yet'}</Text>
+              {top.verified && <Text style={s.chipGreen}>Work checked</Text>}
+            </View>
+            <Text style={[s.name, L.small && s.nameSmall]} accessible accessibilityLabel={`${top.first_name}, ${top.age}`}>{top.first_name} <Text style={s.age}>{top.age}</Text></Text>
+            {(role || top.home_city) ? <Text style={s.role} numberOfLines={1}>{[role, top.home_city ? `based in ${top.home_city}` : ''].filter(Boolean).join(' · ')}</Text> : null}
+            {top.bio ? <>
+              <Text style={s.k}>{top.first_name.toUpperCase()}’S PERFECT OFF DAY</Text>
+              <Text style={s.quote} numberOfLines={L.small ? 1 : 2}>“{top.bio}”</Text>
+            </> : null}
+          </> : <>
+            <Text style={s.nameRow}>{top.first_name} <Text style={s.age2}>{top.age}{label && layer === 'name' ? `  ·  ${label}` : ''}</Text></Text>
+            {layer === 'cross' && <View style={s.glass}>
+              <Text style={s.k}>WHERE YOU CROSS PATHS</Text>
+              {shared.slice(0, L.small ? 1 : 2).map((d) => {
+                const t = overlapTag(d.my_day as never, d.their_day as never);
+                return <View key={d.date} style={s.crossRow}>
+                  <Text style={s.crossCity} numberOfLines={1}>{d.city} <Text style={s.crossDate}>· {fmtDate(d.date)}</Text></Text>
+                  <Text style={[s.crossTag, t.on && { color: '#fff' }]} numberOfLines={1}>{t.on ? 'Both off' : t.text}</Text></View>;
+              })}
+              {shared.length > (L.small ? 1 : 2) && <Text style={s.crossMore}>+{shared.length - (L.small ? 1 : 2)} more</Text>}
+            </View>}
+          </>}
+        </View>
+      </Animated.View>
+      <View style={[s.actions, { bottom: L.actions }]}>
+        <Press style={s.pass} accessibilityRole="button" accessibilityLabel={`Pass on ${top.first_name}`} disabled={busy || leaving} busy={busy || leaving} onPress={() => commit(false)}>
+          <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={C.ink} strokeWidth={2.6} strokeLinecap="round"><Path d="M6 6l12 12M18 6L6 18" /></Svg></Press>
+        <Press style={s.full} accessibilityRole="button" accessibilityLabel={`Open ${top.first_name}'s profile`} onPress={() => onOpen?.(top)}>
+          <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.8} strokeLinecap="round"><Path d="M6 15l6-6 6 6" /></Svg>
+          <Text style={s.fullT}>Full profile</Text></Press>
+        <Press style={s.like} accessibilityRole="button" accessibilityLabel={`Like ${top.first_name}`} disabled={busy || leaving} busy={busy || leaving} onPress={() => commit(true)}>
           {/* The brand's white heart as a drawing: the ♥ character renders as a red emoji on Android. */}
           <Animated.View style={{ transform: [{ scale: heart }] }}><IconHeart size={28} /></Animated.View></Press>
       </View>
@@ -114,29 +191,41 @@ export default function SwipeDeck({ cards, photos, busy, onDecide, onOpen }: {
   );
 }
 
+const GLASS = { backgroundColor: 'rgba(255,255,255,.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,.24)' } as const;
 const s = StyleSheet.create({
-  deck: { flex: 1 },
-  stack: { flex: 1 },
-  card: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 28, overflow: 'hidden', justifyContent: 'center', alignItems: 'center',
-    shadowColor: '#1b1b1f', shadowOpacity: 0.16, shadowRadius: 20, shadowOffset: { width: 0, height: 18 }, elevation: 6 },
-  behind: { top: 14, left: 10, right: 10, transform: [{ scale: 0.96 }], shadowOpacity: 0.08, elevation: 2 },
-  img: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
-  ini: { fontFamily: F.display, fontSize: 120, color: 'rgba(255,255,255,.85)', marginBottom: 120 },
-  badge: { position: 'absolute', top: 16, left: 16, backgroundColor: C.goodBg, color: C.good, fontWeight: '700', fontSize: 13, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, overflow: 'hidden' },
-  stamp: { position: 'absolute', top: 72, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 12, fontSize: 30, fontWeight: '800', letterSpacing: 2, backgroundColor: 'rgba(255,255,255,.92)', borderWidth: 3, overflow: 'hidden' },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  ini: { fontFamily: F.display, fontSize: 140, color: 'rgba(255,255,255,.55)', marginBottom: 220 },
+  fade: { position: 'absolute', left: 0, right: 0 },
+  bars: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', gap: 4 },
+  bar: { flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.38)' },
+  barOn: { backgroundColor: '#fff' },
+  stamp: { position: 'absolute', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 12, fontSize: 30, fontWeight: '800', letterSpacing: 2, backgroundColor: 'rgba(255,255,255,.92)', borderWidth: 3, overflow: 'hidden' },
   stampLike: { left: 22, color: C.blue, borderColor: C.blue, transform: [{ rotate: '-12deg' }] },
   stampPass: { right: 22, color: C.mute, borderColor: C.mute, transform: [{ rotate: '12deg' }] },
-  info: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 80, paddingHorizontal: 20, paddingBottom: 20 },
-  overlap: { alignSelf: 'flex-start', backgroundColor: '#fff', color: C.blueInk, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, fontSize: 13, fontWeight: '800', marginBottom: 10, overflow: 'hidden' },
+  words: { position: 'absolute', left: 20, right: 20, gap: 6 },
+  chips: { flexDirection: 'row', gap: 8, marginBottom: 4, flexWrap: 'wrap' },
+  chipBlue: { backgroundColor: '#fff', color: C.blueInk, fontSize: 12, fontWeight: '800', borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6, overflow: 'hidden', maxWidth: '100%' },
   offRoute: { color: C.mute },
-  name: { fontFamily: F.display, fontSize: TYPE.title, color: '#fff', letterSpacing: -0.4 },
-  nameRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  age: { fontSize: 22, fontWeight: '600', color: 'rgba(255,255,255,.8)' },
-  role: { fontSize: 15, fontWeight: '600', color: 'rgba(255,255,255,.92)', marginTop: 4 },
-  home: { fontSize: 14, color: 'rgba(255,255,255,.8)', marginTop: 2 },
-  actions: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 28, marginTop: 18 },
-  round: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: C.line },
-  like: { backgroundColor: C.blue, borderColor: C.blue },
-  infoBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#eceef4', borderColor: '#eceef4' },
-  x: { fontSize: 24, fontWeight: '700', color: C.ink },
+  chipGreen: { backgroundColor: C.goodBg, color: C.good, fontSize: 12, fontWeight: '700', borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6, overflow: 'hidden' },
+  name: { fontFamily: F.display, fontSize: 46, lineHeight: 52, letterSpacing: -0.8, color: '#fff' },
+  nameSmall: { fontSize: 38, lineHeight: 44 },
+  age: { fontFamily: undefined, fontSize: 24, fontWeight: '600', color: 'rgba(255,255,255,.78)' },
+  role: { fontSize: 16, fontWeight: '600', color: 'rgba(255,255,255,.92)' },
+  k: { marginTop: 8, fontSize: 11, fontWeight: '800', letterSpacing: 1.3, color: 'rgba(255,255,255,.66)' },
+  quote: { fontFamily: F.displayItalic, fontSize: 19, lineHeight: 25, color: '#fff' },
+  nameRow: { fontFamily: F.display, fontSize: 26, color: '#fff' },
+  age2: { fontFamily: undefined, fontSize: 15, fontWeight: '600', color: 'rgba(255,255,255,.8)' },
+  glass: { ...GLASS, borderRadius: 20, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 12, gap: 6, marginTop: 4 },
+  crossRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 },
+  crossCity: { flex: 1, fontFamily: F.display, fontSize: 19, color: '#fff' },
+  crossDate: { fontFamily: undefined, fontSize: 15, color: 'rgba(255,255,255,.85)' },
+  crossTag: { fontSize: 14, fontWeight: '700', color: 'rgba(255,255,255,.78)', maxWidth: '45%' },
+  crossMore: { fontSize: 13, fontWeight: '700', color: 'rgba(255,255,255,.78)' },
+  actions: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 20 },
+  pass: { width: 60, height: 60, borderRadius: 30, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center',
+    shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 11, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
+  full: { ...GLASS, height: 44, paddingHorizontal: 16, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  fullT: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  like: { width: 66, height: 66, borderRadius: 33, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center',
+    shadowColor: C.blue, shadowOpacity: 0.5, shadowRadius: 13, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
 });

@@ -7,6 +7,8 @@ import Svg, { Path } from 'react-native-svg';
 import ProfileView from '../../components/ProfileView';
 import Press from '../../components/Press';
 import Skeleton from '../../components/Skeleton';
+import EditPreviewSwitch from '../../components/EditPreviewSwitch';
+import DiscoverStrip from '../../components/DiscoverStrip';
 import { supabase } from '../../lib/supabase';
 import { useSession } from '../../lib/session';
 import { localToday, type Card } from '../../../../lib/format';
@@ -33,11 +35,13 @@ export default function Preview() {
         <View style={[s.head, { paddingTop: insets.top + 6 }]}>
           <Press onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" style={s.circle}>
             <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={C.ink} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round"><Path d="M15 5l-7 7 7 7" /></Svg></Press>
-          <Text style={s.title} accessibilityRole="header">Preview</Text>
-          <Press onPress={() => router.replace('/me/profile')} accessibilityRole="button" style={s.edit}><Text style={s.editT}>Edit</Text></Press>
+          <Text style={s.title} accessibilityRole="header">Edit profile</Text>
+          <View style={{ width: 44 }} />
         </View>
+        <View style={{ paddingHorizontal: 16 }}><EditPreviewSwitch on="preview" /></View>
         <View style={s.note}><Text style={s.noteB}>This is what other members see.</Text>
           <Text style={s.noteT}>Shared days are worked out for each member, so they aren’t shown here.</Text></View>
+        {card ? <View style={{ paddingHorizontal: 16 }}><DiscoverStrip card={card} /></View> : null}
         {card ? <ProfileView card={card} preview /> : <View style={{ padding: 16 }}><Skeleton kind="card" /></View>}
       </ScrollView>
     </View>

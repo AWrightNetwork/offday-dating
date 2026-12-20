@@ -3,27 +3,34 @@ import { useEffect, useRef, useState } from 'react';
 import { play } from '@/lib/feedback';
 import { useRouter } from 'next/navigation';
 import type { Card } from '@/lib/format';
-import { cardOverlap, roleLine } from '@/lib/overlap';
+import { cardOverlap, overlapTag, roleLine } from '@/lib/overlap';
+import { fmtDate } from '@/lib/format';
+import { isSmallScreen, layerFor, photoFit, stepPhoto } from '@/lib/discoverPhoto';
 import { usePhotoUrls } from './usePhotoUrls';
 import { IconX } from './icons';
 import { prefersReducedMotion, popHeart, markOrigin } from '@/lib/motion';
 import { follow, verdict, tilt } from '@/lib/swipe';
 
-const TONES = ['#9fb0f5', '#f2b9a0', '#9fd1bb', '#e3d4f7', '#f5d98f'];
+const TONES = ['#46557c', '#6b5a4e', '#4f6458', '#5a6488', '#7a5a6e'];
 
 export function overlapLabel(c: Card) {
   const o = cardOverlap(c.shared);
   return o ? `${o.lead}${o.more ? ` · +${o.more} more` : ''}` : null;
 }
 
-/** A Tinder/Bumble-style stack: drag or flick right to like, left to pass, tap to open the profile. Arrow keys work on desktop. */
+/** Full-screen Discover (approved 19 Dec): drag or flick right to like, left to pass; tap the photo's right side for the
+ *  next photo, its left side to go back; Full profile opens the profile. Arrow keys like and pass on desktop. */
 export default function SwipeDeck({ cards, onDecide, busy }: {
   cards: Card[]; busy: boolean; onDecide: (card: Card, like: boolean) => Promise<boolean>;
 }) {
   const router = useRouter();
   const top = cards[0];
   const next = cards[1];
-  const urls = usePhotoUrls([top?.photo_paths[0], next?.photo_paths[0]]);
+  const urls = usePhotoUrls([...(top?.photo_paths ?? []), next?.photo_paths[0]]);
+  const [at, setAt] = useState<{ id?: string; i: number }>({ i: 0 });     // which photo of the top card is showing
+  const [shapes, setShapes] = useState<Record<string, number>>({});        // width / height, read from each image as it loads
+  const [small, setSmall] = useState(false);
+  useEffect(() => { const on = () => setSmall(isSmallScreen(window.innerHeight)); on(); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on); }, []);
   const el = useRef<HTMLDivElement>(null);
   const likeStamp = useRef<HTMLDivElement>(null);
   const passStamp = useRef<HTMLDivElement>(null);
@@ -71,7 +78,10 @@ export default function SwipeDeck({ cards, onDecide, busy }: {
   function onUp(e: React.PointerEvent) {
     const d = drag.current; drag.current = null;
     if (!d || d.id !== e.pointerId) return;
-    if (!d.moved) { if (top) { markOrigin(el.current); router.push(`/people/${top.id}`); } return; }
+    if (!d.moved) {   // a tap: step through the photos
+      if (top && el.current) { const r = el.current.getBoundingClientRect(); setAt({ id: top.id, i: stepPhoto(at.id === top.id ? at.i : 0, top.photo_paths.length, e.clientX - r.left, r.width) }); }
+      return;
+    }
     const still = e.timeStamp - d.lt > 80;  // finger paused before lifting: not a flick
     const v = verdict(d.dx, still ? 0 : d.v, el.current?.offsetWidth ?? 360);
     if (v) commit(v === 'like'); else paint(0, true);
@@ -91,37 +101,56 @@ export default function SwipeDeck({ cards, onDecide, busy }: {
   }, []);
 
   if (!top) return null;
-  const topPhoto = top.photo_paths[0] ? urls[top.photo_paths[0]] : undefined;
-  const nextPhoto = next?.photo_paths[0] ? urls[next.photo_paths[0]] : undefined;
+  const paths = top.photo_paths;
+  const i = at.id === top.id ? Math.min(at.i, Math.max(0, paths.length - 1)) : 0;
   const label = overlapLabel(top);
+  const layer = layerFor(i, top.shared.length > 0);
+  const role = roleLine(top.role_title, top.role_category);
+  const nShared = small ? 1 : 2;
+  const photo = (uri: string | undefined, tone: string, initial: string, alt: string) => {
+    if (!uri) return <div className="dz-photo" style={{ background: tone }}><span className="swipe-ini" aria-hidden="true">{initial}</span></div>;
+    const fit = shapes[uri] ? photoFit(shapes[uri], 1) : 'fill';
+    return (
+      <div className={`dz-photo ${fit === 'card' ? 'is-card' : ''}`} style={{ background: fit === 'card' ? '#141a2e' : tone }}>
+        <img src={uri} alt={alt} draggable={false} onLoad={(e) => { const im = e.currentTarget; if (im.naturalWidth) setShapes((m) => ({ ...m, [uri]: im.naturalWidth / im.naturalHeight })); }} />
+      </div>
+    );
+  };
   return (
-    <div className="deck">
-      <div className="deck-stack">
-        {next && (
-          <div className="swipe-card behind" aria-hidden="true" style={{ background: TONES[(next.first_name.length + 2) % TONES.length] }}>
-            {nextPhoto && <img src={nextPhoto} alt="" />}
-          </div>
-        )}
-        <div ref={el} key={top.id} className="swipe-card" style={{ background: TONES[top.first_name.length % TONES.length] }}
-          onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { drag.current = null; paint(0, true); }}
-          role="group" aria-roledescription="profile card" aria-label={`${top.first_name}, ${top.age}. Swipe right to like, left to pass, or tap to open.`}>
-          {topPhoto ? <img src={topPhoto} alt={`Photo of ${top.first_name}`} draggable={false} />
-            : <span className="swipe-ini" aria-hidden="true">{top.first_name.charAt(0).toUpperCase()}</span>}
-          {top.verified && <span className="badge">Work checked</span>}
-          <div ref={likeStamp} className="stamp like" aria-hidden="true">LIKE</div>
-          <div ref={passStamp} className="stamp pass" aria-hidden="true">PASS</div>
-          <div className="swipe-info">
-            {label ? <span className="overlap">{label}</span> : <span className="overlap off-route">Not on your route yet</span>}
+    <div className={`deck dz ${small ? 'small' : ''}`}>
+      {next && <div className="swipe-card behind" aria-hidden="true">{photo(next.photo_paths[0] ? urls[next.photo_paths[0]] : undefined, TONES[next.first_name.length % TONES.length], next.first_name.charAt(0), '')}</div>}
+      <div ref={el} key={top.id} className="swipe-card"
+        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { drag.current = null; paint(0, true); }}
+        role="group" aria-roledescription="profile card" aria-label={`${top.first_name}, ${top.age}. Photo ${i + 1} of ${Math.max(1, paths.length)}. Swipe right to like, left to pass.`}>
+        {photo(paths[i] ? urls[paths[i]] : undefined, TONES[top.first_name.length % TONES.length], top.first_name.charAt(0).toUpperCase(), `Photo ${i + 1} of ${top.first_name}`)}
+        <div className="dz-fade-top" aria-hidden="true" /><div className="dz-fade" aria-hidden="true" />
+        {paths.length > 1 && <div className="dz-bars" aria-hidden="true">{paths.map((_, k) => <span key={k} className={k === i ? 'on' : ''} />)}</div>}
+        <div ref={likeStamp} className="stamp like" aria-hidden="true">LIKE</div>
+        <div ref={passStamp} className="stamp pass" aria-hidden="true">PASS</div>
+        <div className="dz-words">
+          {layer === 'identity' ? <>
+            <div className="dz-chips">
+              {label ? <span className="overlap">{label}</span> : <span className="overlap off-route">Not on your route yet</span>}
+              {top.verified && <span className="dz-green">Work checked</span>}
+            </div>
             <div className="swipe-name" aria-label={`${top.first_name}, ${top.age}`}>{top.first_name}<span className="swipe-age">{top.age}</span></div>
-            <div className="swipe-role">{roleLine(top.role_title, top.role_category)}</div>
-            {top.home_city && <div className="swipe-home">Based in {top.home_city}</div>}
-          </div>
+            {(role || top.home_city) && <div className="swipe-role">{[role, top.home_city ? `based in ${top.home_city}` : ''].filter(Boolean).join(' · ')}</div>}
+            {top.bio && <><div className="dz-k">{top.first_name.toUpperCase()}’S PERFECT OFF DAY</div><p className="dz-quote">“{top.bio}”</p></>}
+          </> : <>
+            <div className="dz-name2">{top.first_name} <span>{top.age}{label && layer === 'name' ? ` · ${label}` : ''}</span></div>
+            {layer === 'cross' && <div className="dz-glass">
+              <div className="dz-k">WHERE YOU CROSS PATHS</div>
+              {top.shared.slice(0, nShared).map((d) => { const t = overlapTag(d.my_day, d.their_day); return (
+                <div className="dz-cross" key={d.date}><span><b>{d.city}</b> · {fmtDate(d.date)}</span><span className={t.on ? 'on' : ''}>{t.on ? 'Both off' : t.text}</span></div>); })}
+              {top.shared.length > nShared && <div className="dz-more">+{top.shared.length - nShared} more</div>}
+            </div>}
+          </>}
         </div>
       </div>
-      <div className="actions">
+      <div className="dz-actions">
         <button className="round" aria-label={`Pass on ${top.first_name}`} disabled={busy || leaving} onClick={() => commit(false)}><IconX /></button>
-        <button className="round info" aria-label={`Open ${top.first_name}'s profile`} onClick={() => { markOrigin(el.current); router.push(`/people/${top.id}`); }}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 11v6M12 7.5v.01" /><circle cx="12" cy="12" r="9.5" /></svg>
+        <button className="dz-full" aria-label={`Open ${top.first_name}'s profile`} onClick={() => { markOrigin(el.current); router.push(`/people/${top.id}`); }}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>Full profile
         </button>
         <button ref={likeBtn} className="round like" aria-label={`Like ${top.first_name}`} disabled={busy || leaving} onClick={() => commit(true)}>
           <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-8-5.2-8-11.2A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8C20 15.8 12 21 12 21z" /></svg>

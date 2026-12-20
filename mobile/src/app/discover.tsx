@@ -14,7 +14,8 @@ import MatchScreen from '../components/MatchScreen';
 import Skeleton from '../components/Skeleton';
 import TabBar from '../components/TabBar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { C, T_MOVE, T_REDUCED_FADE } from '../lib/motionTokens';
+import { C, F, T_MOVE, T_REDUCED_FADE } from '../lib/motionTokens';
+import { fmtDate } from '../../../lib/format';
 import { easeEnter, reducedMotion } from '../lib/motion';
 
 export default function Discover() {
@@ -35,8 +36,9 @@ export default function Discover() {
   useFocusEffect(useCallback(() => { load(); }, [load]));
   useEffect(() => () => clearTimeout(undoTimer.current), []);
 
-  // Signed photo links for the next three cards, from the session cache when already seen (lib/photoCache).
-  const photos = usePhotoUrls((cards ?? []).slice(0, 3).map((c) => c.photo_paths?.[0]));
+  // Signed photo links: every photo of the card on top (you can tap through them) and the first of the next two,
+  // from the session cache when already seen (lib/photoCache).
+  const photos = usePhotoUrls([...((cards?.[0]?.photo_paths) ?? []), ...(cards ?? []).slice(1, 3).map((c) => c.photo_paths?.[0])]);
 
   useEffect(() => {
     if (!undo) return;
@@ -68,23 +70,30 @@ export default function Discover() {
   }
 
   const offRoute = !!cards?.length && (cards[0].shared ?? []).length === 0;
+  const lead = cards?.[0]?.shared?.[0];
+  const full = !!cards?.length;   // a card fills the screen: words and controls go white over the photo
   return (
-    <View style={[s.wrap, { paddingTop: insets.top + 8, paddingBottom: Math.max(insets.bottom, 12) + 88 }]}>
-      <Text style={s.srOnly} accessibilityRole="header">Discover</Text>
-      {error && <Text style={s.error} accessibilityRole="alert">{error}</Text>}
-      {offRoute && <View style={s.divider} accessibilityRole="text">
-        <Text style={s.dividerB}>That’s everyone on your route for now.</Text>
-        <Text style={s.dividerT}>These people travel for work too, but don’t share a city and date with you yet.</Text></View>}
-      {cards === null ? <Skeleton kind="card" />
+    <View style={[s.wrap, full && s.dark]}>
+      {cards === null ? <View style={{ paddingTop: insets.top + 80, paddingHorizontal: 16 }}><Skeleton kind="card" /></View>
         : cards.length ? <SwipeDeck cards={cards} photos={photos} busy={busy} onDecide={decide} onOpen={(c) => router.push({ pathname: '/people/[id]', params: { id: c.id } })} />
-        : <View style={s.end}>
+        : <View style={[s.end, { paddingTop: insets.top }]}>
             <Text style={s.endB}>You’ve seen everyone for now</Text>
             <Text style={s.endT}>Add more dates to your route to meet people in more cities. New members show up here as soon as they’re approved.</Text>
             <Press onPress={() => router.push('/route')} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>
               <Text style={[s.endT, { color: C.blueInk, fontWeight: '800' }]}>Add travel dates →</Text></Press>
           </View>}
+      <View style={[s.head, { top: insets.top + 8 }]} pointerEvents="none">
+        {lead ? <Text style={s.dateline} numberOfLines={1}>{`${lead.city} · ${fmtDate(lead.date)}`.toUpperCase()}</Text> : null}
+        <Text style={[s.title, !full && { color: C.ink }]} accessibilityRole="header">Discover</Text>
+      </View>
+      <View style={[s.notes, { top: insets.top + 96 }]} pointerEvents="box-none">
+        {error && <Text style={s.error} accessibilityRole="alert">{error}</Text>}
+        {offRoute && <View style={s.divider} accessibilityRole="text">
+          <Text style={s.dividerB}>That’s everyone on your route for now.</Text>
+          <Text style={s.dividerT}>These people travel for work too, but don’t share a city and date with you yet.</Text></View>}
+      </View>
       {undo && (
-        <Animated.View style={[s.toast, { opacity: toast, transform: reducedMotion() ? [] : [{ translateY: toast.interpolate({ inputRange: [0, 1], outputRange: [-12, 0] }) }] }]}
+        <Animated.View style={[s.toast, { top: insets.top + 96, opacity: toast, transform: reducedMotion() ? [] : [{ translateY: toast.interpolate({ inputRange: [0, 1], outputRange: [-12, 0] }) }] }]}
           accessibilityLiveRegion="polite">
           <Text style={s.toastT}>Passed on {undo.first_name}</Text>
           <Press onPress={takeBack} accessibilityRole="button" accessibilityLabel={`Undo pass on ${undo.first_name}`} style={s.undoBtn}>
@@ -99,15 +108,19 @@ export default function Discover() {
 }
 
 const s = StyleSheet.create({
-  wrap: { flex: 1, paddingHorizontal: 16, gap: 12, backgroundColor: C.page },
-  srOnly: { position: 'absolute', width: 1, height: 1, opacity: 0 },
+  wrap: { flex: 1, backgroundColor: C.page },
+  dark: { backgroundColor: '#0b1020' },
+  head: { position: 'absolute', left: 16, right: 16 },
+  dateline: { fontSize: 11, fontWeight: '800', letterSpacing: 1.4, color: 'rgba(255,255,255,.85)' },
+  title: { fontFamily: F.display, fontSize: 26, color: '#fff', marginTop: 2 },
+  notes: { position: 'absolute', left: 16, right: 16, gap: 8 },
   error: { color: C.warn, backgroundColor: C.warnBg, padding: 12, borderRadius: 12 },
   divider: { backgroundColor: C.tint, borderRadius: 14, padding: 12, gap: 2 },
   dividerB: { fontWeight: '700', color: C.blueInk }, dividerT: { color: C.blueInk, fontSize: 14 },
   end: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 24 },
   endB: { fontSize: 20, fontWeight: '800', color: C.ink, textAlign: 'center' },
   endT: { fontSize: 15, color: C.mute, textAlign: 'center', lineHeight: 21 },
-  toast: { position: 'absolute', top: 56, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#1c1f33',
+  toast: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#1c1f33',
     paddingLeft: 18, paddingRight: 6, paddingVertical: 6, borderRadius: 999, shadowColor: '#141623', shadowOpacity: 0.25, shadowRadius: 12, elevation: 8 },
   toastT: { color: '#fff', fontSize: 15 },
   undoBtn: { height: 44, paddingHorizontal: 18, borderRadius: 999, backgroundColor: '#fff', justifyContent: 'center' },

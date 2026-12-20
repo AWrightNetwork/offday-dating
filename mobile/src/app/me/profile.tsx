@@ -5,6 +5,7 @@ import SubScreen, { sub } from '../../components/SubScreen';
 import PhotoManager from '../../components/PhotoManager';
 import ProfileForm, { type ProfileValues } from '../../components/ProfileForm';
 import Skeleton from '../../components/Skeleton';
+import EditPreviewSwitch from '../../components/EditPreviewSwitch';
 import { supabase } from '../../lib/supabase';
 import { useSession } from '../../lib/session';
 import { limitMessage } from '../../../../lib/errors';
@@ -29,6 +30,7 @@ export default function EditProfile() {
   }
   return (
     <SubScreen title="Edit profile">
+      <EditPreviewSwitch on="edit" />
       {!p || !uid ? <Skeleton kind="rows" /> : <>
         <Text style={p.verification === 'verified' ? sub.good : sub.note}>{p.verification === 'verified' ? 'Work checked by the Off Day team' : 'Not yet verified. The Off Day team verifies members by hand; you’ll get a badge once confirmed.'}</Text>
         <Text style={sub.h2}>Photos</Text>

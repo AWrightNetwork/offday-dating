@@ -7,7 +7,7 @@ import { limitMessage } from '@/lib/errors';
 import SwipeDeck from '@/components/SwipeDeck';
 import MatchScreen from '@/components/MatchScreen';
 import PrivacyLine from '@/components/PrivacyLine';
-import type { Card } from '@/lib/format';
+import { fmtDate, type Card } from '@/lib/format';
 import { UNDO_FOR_MS } from '@/lib/swipe';
 
 export default function Discover() {
@@ -61,17 +61,25 @@ export default function Discover() {
   }, [takeBack]);
   useEffect(() => () => clearTimeout(undoTimer.current), []);
 
+  const lead = cards?.[0]?.shared[0];
+  const full = !!cards?.length;
   return (
-    <>
-      <h1 className="sr">Discover</h1>
-      <PrivacyLine />
-      {error && <div className="note warn" role="alert">{error}</div>}
-      {cards && cards.length > 0 && cards[0].shared.length === 0 && (
-        <div className="route-divider" role="note">
-          <b>That&apos;s everyone on your route for now.</b>
-          These people travel for work too, but don&apos;t share a city and date with you yet.
+    <div className={full ? 'dz-wrap' : ''}>
+      {full ? (
+        <div className="dz-head">
+          {lead && <div className="dz-dateline">{`${lead.city} · ${fmtDate(lead.date)}`.toUpperCase()}</div>}
+          <h1>Discover</h1>
         </div>
-      )}
+      ) : <><h1 className="sr">Discover</h1><PrivacyLine /></>}
+      <div className={full ? 'dz-notes' : ''}>
+        {error && <div className="note warn" role="alert">{error}</div>}
+        {cards && cards.length > 0 && cards[0].shared.length === 0 && (
+          <div className="route-divider" role="note">
+            <b>That&apos;s everyone on your route for now.</b>
+            These people travel for work too, but don&apos;t share a city and date with you yet.
+          </div>
+        )}
+      </div>
       {cards === null ? <Skeleton kind="card" /> : cards.length ? (
         <SwipeDeck cards={cards} busy={busy} onDecide={decide} />
       ) : (
@@ -89,6 +97,6 @@ export default function Discover() {
         </div>
       )}
       {match && <MatchScreen name={match.name} city={match.city} date={match.date} myDay={match.myDay} theirDay={match.theirDay} photoPath={match.photoPath} matchId={match.id} onClose={() => setMatch(null)} />}
-    </>
+    </div>
   );
 }

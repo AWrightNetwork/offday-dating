@@ -28,3 +28,17 @@ appId: com.offdaydating.app
     visible: "Profile saved."
     timeout: 20000
 - takeScreenshot: 12b-profile-saved
+# Edit ⇄ Preview: Preview shows the profile as others see it, with how each photo appears in Discover.
+- scrollUntilVisible:
+    element: "Preview"
+    direction: UP
+- tapOn: "Preview"
+- extendedWaitUntil:
+    visible: "This is what other members see."
+    timeout: 20000
+- assertVisible: "Stage manager.*"
+- takeScreenshot: 12b1-preview
+- tapOn: "Edit"
+- extendedWaitUntil:
+    visible: "Save profile|Photos"
+    timeout: 20000

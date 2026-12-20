@@ -33,6 +33,7 @@ export default function MeClient({ uid, profile, discretion, verification, found
       <h2>Photos</h2>
       <PhotoManager uid={uid} />
       <h2 id="profile">Profile</h2>
+      <nav className="ep-switch" aria-label="Edit or preview"><a href="#profile" aria-current="page">Edit</a><a href="/me/preview">Preview</a></nav>
       {msg && <div className="note good" role="status">{msg}</div>}
       <ProfileForm isNew={false} saving={saving} onSave={save} initial={profile} />
       <h2 id="schedule">My travel schedule</h2>
