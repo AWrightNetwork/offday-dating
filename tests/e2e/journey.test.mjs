@@ -220,6 +220,26 @@ async function onboard(m, first, city, photo = true) {
     const st = ok(await bea.c.from('plans').select('id, status').in('id', open), 'st').map((r) => r.status).sort();
     assert.deepEqual(st, ['cancelled', 'cancelled', 'declined']);
   });
+  // iPhone QA, 19 Dec: chats showed unread while the member's own message was the last one. Replay that session:
+  // open the chat (mark read), send messages, propose plans, cancel them, change a day on the route. The sender
+  // must never end up with an unread chat from her own actions.
+  await t('Your own messages, plans, cancellations and route edits never mark a chat unread for you', async () => {
+    ok(await ari.c.rpc('mark_match_read', { target_match: mid }), 'open the chat');
+    const unread = async () => (ok(await ari.c.rpc('my_matches'), 'my_matches').find((r) => r.match_id === mid) ?? {}).unread;
+    assert.equal(await unread(), false, 'after opening the chat');
+    ok(await ari.c.from('messages').insert({ match_id: mid, body: 'What no way' }), 'send');
+    ok(await ari.c.from('messages').insert({ match_id: mid, body: 'How are you' }), 'send');
+    assert.equal(await unread(), false, 'after sending messages');
+    const pl = ok(await ari.c.rpc('propose_plan', { target_match: mid, on_date: day(10), at_slot: 'evening', at_time: '19:30', what: 'coffee', at_place: 'Union station', plan_note: null }), 'propose');
+    assert.equal(await unread(), false, 'after proposing a plan');
+    ok(await ari.c.rpc('respond_plan', { target_plan: pl, new_status: 'cancelled' }), 'cancel');
+    assert.equal(await unread(), false, 'after cancelling her own plan');
+    ok(await ari.c.from('stops').update({ day_type: 'off' }).eq('user_id', ari.id).eq('stop_date', day(11)), 'route edit');
+    ok(await ari.c.from('stops').update({ day_type: 'show' }).eq('user_id', ari.id).eq('stop_date', day(11)), 'route edit back');
+    assert.equal(await unread(), false, 'after editing her route');
+    const left = ok(await admin.from('notifications').select('kind').eq('user_id', ari.id).eq('match_id', mid).is('read_at', null), 'left');
+    assert.deepEqual(left.map((n) => n.kind), [], 'no unread chat notifications of her own making');
+  });
   await t('“Did you meet?” only after the day; each answer is private to its owner', async () => {
     await fails(ari.c.rpc('answer_meet_checkin', { target_plan: p2, did_meet: true }), /not yet/, 'answering before the day');
     ok(await admin.from('plans').update({ plan_date: day(-1) }).eq('id', p2), 'harness: the date passes');
