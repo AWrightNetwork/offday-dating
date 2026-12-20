@@ -54,6 +54,18 @@ export function runDates(r: Pick<CityRun, 'start' | 'end'>): string {
   return r.start === r.end ? f(a) : `${f(a)} – ${f(b)}`;
 }
 
+/** The route strip's short dates (approved 19 Dec): "Dec 19", "Dec 29–30", "Dec 31–Jan 1". */
+export function stripDates(r: Pick<CityRun, 'start' | 'end'>): string {
+  const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const p = (iso: string) => { const [, m, d] = iso.split('-').map(Number); return { m, d }; };
+  const a = p(r.start), b = p(r.end);
+  if (r.start === r.end) return `${MO[a.m - 1]} ${a.d}`;
+  return a.m === b.m ? `${MO[a.m - 1]} ${a.d}–${b.d}` : `${MO[a.m - 1]} ${a.d}–${MO[b.m - 1]} ${b.d}`;
+}
+
+/** Date ideas show only when you're off that day (approved 19 Dec). */
+export function offOn(r: Pick<CityRun, 'days'>, date: string): boolean { return r.days.some((d) => d.date === date && d.my_day === 'off'); }
+
 /** True when someone in the run is off on a day you're off too (the hero's "See who's off with you"). */
 export function anyBothOff(r: CityRun): boolean { return r.people.some((p) => p.their_day === 'off' && p.my_day === 'off'); }
 

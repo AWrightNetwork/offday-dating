@@ -66,9 +66,9 @@ export default function PlanSheet({ open, onClose, matchId, name, shared, onSent
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title={counter ? 'Suggest another time' : 'Plan our off day'}>
+    <Sheet open={open} onClose={onClose} title={counter ? 'Suggest another time' : 'Plan our off day'} titleHidden>
       <View>
-        <Text style={f.h}>{counter ? 'Suggest another time' : 'Plan our off day'}</Text>
+        <Text style={f.h} accessibilityRole="header">{counter ? 'Suggest another time' : 'Plan our off day'}</Text>
         <Text style={f.meta}>{counter ? `Change what doesn't work for you. ${name} can accept or suggest another time.` : `Suggest a time and a public place. ${name} can accept or suggest another time.`}</Text>
         <Text style={f.label}>Which day</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={p.bleed} contentContainerStyle={[p.row, p.bleedIn]} accessibilityRole="radiogroup" accessibilityLabel="Which day">

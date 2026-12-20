@@ -12,7 +12,7 @@ import { usePhotoUrls } from '@/components/usePhotoUrls';
 import { DAY_LABEL } from '@/lib/format';
 import { limitMessage } from '@/lib/errors';
 import { overlapTag, dateline, DAY_IDEAS } from '@/lib/overlap';
-import { anyBothOff, cityRuns, runDates, heroLine, type RunStop, type CityRun } from '@/lib/cityRuns';
+import { anyBothOff, offOn, cityRuns, runDates, stripDates, heroLine, type RunStop, type CityRun } from '@/lib/cityRuns';
 
 const FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const fullDay = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return FULL[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]; };
@@ -26,7 +26,6 @@ const regionName = (() => {
   return (r: { region: string | null; country: string }) => (r.country === 'US' || r.country === 'CA' ? r.region ?? r.country : dn?.of(r.country) ?? r.country);
 })();
 const dayName = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return WD[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]; };
-const short = (s: string) => (s.length > 11 ? s.split(/[\s-]/)[0] : s);
 
 export default function Crossroads() {
   const [stops, setStops] = useState<RunStop[] | null>(null);
@@ -104,7 +103,7 @@ export default function Crossroads() {
               <button key={r.key} data-key={r.key} type="button" className={`route-stop${r.people.length ? ' has' : ''}${next && r.key === next.key ? ' next' : ''}`}
                 onClick={() => r.people.length && jump(r.key)} aria-label={`${r.city_name}, ${runDates(r)}, ${r.people.length} ${r.people.length === 1 ? 'person' : 'people'}`}>
                 <span className="dot">{r.people.length || ''}</span>
-                <b>{short(r.city_name)}</b><small>{runDates(r)}</small>
+                <b>{r.city_name}</b><small>{stripDates(r)}</small>
               </button>
             ))}
           </nav>
@@ -128,7 +127,7 @@ export default function Crossroads() {
                   <span className="xr-label">YOUR {fullDay(next.start).toUpperCase()} IN {next.city_name.toUpperCase()}</span>
                   <span className="xr-open">Open the day →</span>
                 </span>
-                <span className="xr-ideas">{DAY_IDEAS.join(' · ')}</span>
+                {offOn(next, next.start) && <span className="xr-ideas">{DAY_IDEAS.join(' · ')}</span>}
                 <span className="meta">Keep first meetups somewhere public.</span>
               </Link>
             </section>

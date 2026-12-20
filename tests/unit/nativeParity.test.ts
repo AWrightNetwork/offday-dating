@@ -159,6 +159,12 @@ console.log('nativeParity (day, route, me, plans): all checks passed');
   for (const f of ['app/onboarding.tsx', 'components/RouteEditor.tsx']) assert.match(src(f), /revealAboveKeyboard\(scroller\)/, `${f} reveals within its own scroller`);
   // A tap on a city suggestion must land while the keyboard is open (lost once in the QA fixes, caught by the journey).
   for (const f of ['app/onboarding.tsx', 'components/RouteEditor.tsx', 'components/SubScreen.tsx', 'app/day/[date].tsx', 'components/Sheet.tsx']) assert.match(src(f), /keyboardShouldPersistTaps="handled"/, `${f} keeps taps while the keyboard is open`);
+  // Approved 19 Dec: one title on the plan sheet; whole city names in the route strip; ideas only on days off.
+  assert.match(src('components/PlanSheet.tsx'), /titleHidden>/, 'plan sheet shows only its bold heading');
+  assert.doesNotMatch(src('components/RouteStrip.tsx'), /const short =/, 'route strip shows whole city names');
+  assert.match(src('components/RouteStrip.tsx'), /stripDates\(r\)/, 'route strip uses the short dates');
+  assert.match(src('app/index.tsx'), /offOn\(next, next\.start\) &&/, 'date ideas only on a day off');
+  assert.match(src('../../app/(app)/crossroads/page.tsx'), /offOn\(next, next\.start\) &&/, 'web: date ideas only on a day off');
   // iPhone QA, 19 Dec: Crossroads pads for the status bar itself, so iOS must not add the same space again.
   assert.doesNotMatch(src('app/index.tsx'), /contentInsetAdjustmentBehavior="automatic"/, 'no doubled top space on Crossroads');
   // iPhone QA, 19 Dec: a sheet sits on the keyboard on iOS and scrolls the focused field into its own view.

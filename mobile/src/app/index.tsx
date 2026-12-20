@@ -11,7 +11,7 @@ import Skeleton from '../components/Skeleton';
 import { reducedMotion } from '../lib/motion';
 import { supabase } from '../lib/supabase';
 import { signOutHere } from '../lib/push';
-import { anyBothOff, cityRuns, heroLine, runDates, type CityRun, type RunStop } from '../../../lib/cityRuns';
+import { anyBothOff, offOn, cityRuns, heroLine, runDates, type CityRun, type RunStop } from '../../../lib/cityRuns';
 import { overlapTag, dateline, DAY_IDEAS } from '../../../lib/overlap';
 import { DAY_LABEL } from '../../../lib/format';
 import { limitMessage } from '../../../lib/errors';
@@ -132,7 +132,7 @@ export default function Crossroads() {
                   <Text style={s.label}>YOUR {fullDay(next.start).toUpperCase()} IN {next.city_name.toUpperCase()}</Text>
                   <Text style={s.openDayT}>Open the day →</Text>
                 </View>
-                <Text style={s.ideas}>{DAY_IDEAS.join(' · ')}</Text>
+                {offOn(next, next.start) && <Text style={s.ideas}>{DAY_IDEAS.join(' · ')}</Text>}
                 <Text style={s.small}>Keep first meetups somewhere public.</Text>
               </Press>
             </View>

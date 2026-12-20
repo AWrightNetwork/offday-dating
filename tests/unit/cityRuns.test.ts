@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { anyBothOff, cityRuns, runDates, heroLine, type RunStop, type RunPerson } from '../../lib/cityRuns.ts';
+import { anyBothOff, offOn, stripDates, cityRuns, runDates, heroLine, type RunStop, type RunPerson } from '../../lib/cityRuns.ts';
 
 const P = (id: string, tier: 0 | 1 | 2, extra: Partial<RunPerson> = {}): RunPerson => ({
   id, first_name: id[0].toUpperCase() + id.slice(1), role_title: null, their_day: tier === 0 ? 'off' : 'show', photo: null,
@@ -35,4 +35,10 @@ const dal = cityRuns([S('2026-12-29', 'Dallas', 'show', [P('jess', 1, { their_da
 assert.equal(heroLine(dal), 'Jess is off.');
 assert.equal(anyBothOff(dal), false);
 assert.equal(anyBothOff(chi), true);
+// Approved 19 Dec: short route-strip dates; date ideas only on your days off.
+assert.equal(stripDates({ start: '2026-12-19', end: '2026-12-19' }), 'Dec 19');
+assert.equal(stripDates({ start: '2026-12-29', end: '2026-12-30' }), 'Dec 29–30');
+assert.equal(stripDates({ start: '2026-12-31', end: '2027-01-01' }), 'Dec 31–Jan 1');
+assert.equal(offOn(dal, '2026-12-29'), false, 'working in Dallas: no date ideas');
+assert.equal(offOn(chi, '2026-12-26'), true);
 console.log('cityRuns: all checks passed');

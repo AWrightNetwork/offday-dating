@@ -9,7 +9,9 @@ import { C, T_MOVE, T_REDUCED_FADE } from '../lib/motionTokens';
 import { easeEnter, easeExit, reducedMotion } from '../lib/motion';
 import { RevealContext, REVEAL_GAP } from '../lib/reveal';
 
-export default function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+// `titleHidden`: the sheet's own content opens with the same words as a bold heading, so the grey title is left out
+// (approved 19 Dec for Plan our off day); screen readers still hear the title as the sheet's name.
+export default function Sheet({ open, onClose, title, children, titleHidden = false }: { open: boolean; onClose: () => void; title: string; children: ReactNode; titleHidden?: boolean }) {
   const [shown, setShown] = useState(open);
   const y = useRef(new Animated.Value(600)).current;
   const fade = useRef(new Animated.Value(0)).current;
@@ -72,8 +74,8 @@ export default function Sheet({ open, onClose, title, children }: { open: boolea
           <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" />
         </Animated.View>
         <Animated.View style={[s.sheet, ios && { bottom: kb, maxHeight: maxH }, { opacity: fade, transform: [{ translateY: y }] }]} onLayout={(e) => { h.current = e.nativeEvent.layout.height; }}
-          accessibilityViewIsModal>
-          <View {...pan.panHandlers} style={s.grab}><View style={s.handle} /><Text style={s.title} accessibilityRole="header">{title}</Text></View>
+          accessibilityViewIsModal accessibilityLabel={titleHidden ? title : undefined}>
+          <View {...pan.panHandlers} style={s.grab}><View style={s.handle} />{!titleHidden && <Text style={s.title} accessibilityRole="header">{title}</Text>}</View>
           <RevealContext.Provider value={reveal}><ScrollView ref={scroller} style={{ flexShrink: 1 }} contentContainerStyle={[s.body, kb > 0 && { paddingBottom: 16 }]}
             keyboardShouldPersistTaps="handled" keyboardDismissMode={ios ? 'interactive' : 'on-drag'} nestedScrollEnabled scrollEventThrottle={32}
             onScroll={(e) => { offset.current = e.nativeEvent.contentOffset.y; }}
