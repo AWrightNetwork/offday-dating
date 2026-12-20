@@ -68,7 +68,7 @@
 .dz-more { font-size: 13px; font-weight: 700; color: rgba(255,255,255,.78); }
 .dz-actions { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 112px); display: flex; justify-content: center; align-items: center; gap: 20px; z-index: 2; }
 .dz-actions .round { width: 60px; height: 60px; background: #fff; box-shadow: 0 8px 22px rgba(0,0,0,.3); }
-.dz-actions .round.like { width: 66px; height: 66px; box-shadow: 0 10px 26px rgba(41,68,230,.5); }
+.dz-actions .round.like { width: 66px; height: 66px; background: var(--blue); color: #fff; box-shadow: 0 10px 26px rgba(41,68,230,.5); }
 .dz-full { height: 44px; padding: 0 16px; border-radius: 22px; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.24); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); color: #fff; font: inherit; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
 .dz-head { position: fixed; left: 16px; right: 16px; top: calc(env(safe-area-inset-top) + 18px); z-index: 4; color: #fff; pointer-events: none; }
 .dz-head .dz-dateline { font-size: 11px; font-weight: 800; letter-spacing: .12em; opacity: .85; }
