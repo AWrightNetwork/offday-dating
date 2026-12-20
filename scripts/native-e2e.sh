@@ -26,11 +26,9 @@ diagnose() {
 # Timing marks from the test build (mobile/src/lib/perf.ts): a bigger log buffer for the whole run, read once at the
 # end. Nothing runs in the background, so the step finishes cleanly.
 adb logcat -G 16M 2>/dev/null || true; adb logcat -c 2>/dev/null || true
-perf_summary() {
-  { echo; echo "## Timing marks (Android emulator, release build, private test backend)"
-    adb logcat -d -s ReactNativeJS:V 2>/dev/null | grep '\[perf\]' | sed -E 's/^.*\[perf\] //' | tail -400 || true; } >> "$OUT/results.txt"
-}
-run() { if ! maestro test --format junit --output "$OUT/$(basename "$1" .yaml).xml" --test-output-dir "$OUT" "$@"; then diagnose; exit 1; fi; }
+perf_grab() { adb logcat -d -s ReactNativeJS:V 2>/dev/null | grep '\[perf\]' | sed -E "s/^.*\[perf\] /$1: /" >> "$OUT/perf.txt" || true; adb logcat -c 2>/dev/null || true; }
+perf_summary() { { echo; echo "## Timing marks (Android emulator, release build, private test backend)"; tail -400 "$OUT/perf.txt" 2>/dev/null || true; } >> "$OUT/results.txt"; }
+run() { if ! maestro test --format junit --output "$OUT/$(basename "$1" .yaml).xml" --test-output-dir "$OUT" "$@"; then diagnose; exit 1; fi; perf_grab "$(basename "$1" .yaml)"; }
 
 # A fresh emulator is busy for a while after boot; "Pixel Launcher isn't responding" once covered the app. Let it
 # settle, hide system error dialogs, and press Home before the first flow.
