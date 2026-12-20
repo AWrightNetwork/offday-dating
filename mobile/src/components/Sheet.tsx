@@ -4,7 +4,7 @@
 // scroller couldn't be scrolled on Android, which hid the Send button on phone-sized screens).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Animated, Keyboard, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type HostInstance, type ScrollViewInstance } from 'react-native';
+import { Animated, Keyboard, KeyboardAvoidingView, LayoutAnimation, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type HostInstance, type ScrollViewInstance } from 'react-native';
 import { C, T_MOVE, T_REDUCED_FADE } from '../lib/motionTokens';
 import { easeEnter, easeExit, reducedMotion } from '../lib/motion';
 import { RevealContext, REVEAL_GAP } from '../lib/reveal';
@@ -37,8 +37,13 @@ export default function Sheet({ open, onClose, title, children, titleHidden = fa
   }, []);
   useEffect(() => {
     if (!ios) return;
-    const a = Keyboard.addListener('keyboardWillShow', (e) => setKb(e.endCoordinates.height));
-    const b = Keyboard.addListener('keyboardWillHide', () => { setKb(0); focused.current = null; });
+    // Move with the keyboard, same duration and curve (as React Native's KeyboardAvoidingView does), so the sheet
+    // never jumps ahead of it or lags behind.
+    const follow = (e: { duration?: number; easing?: string }) => {
+      if (e.duration) LayoutAnimation.configureNext({ duration: e.duration, update: { duration: e.duration, type: (e.easing as 'keyboard') ?? 'keyboard' } });
+    };
+    const a = Keyboard.addListener('keyboardWillShow', (e) => { follow(e); setKb(e.endCoordinates.height); });
+    const b = Keyboard.addListener('keyboardWillHide', (e) => { follow(e); setKb(0); focused.current = null; });
     return () => { a.remove(); b.remove(); };
   }, [ios]);
   const maxH = ios ? Math.min(win.height * 0.88, win.height - kb - insets.top - 12) : undefined;
@@ -59,7 +64,8 @@ export default function Sheet({ open, onClose, title, children, titleHidden = fa
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const closeRef = useRef(onClose); closeRef.current = onClose;
   // Swipe down to close (iPhone QA, 19 Dec): from the handle, and from the content too once it is scrolled to the
-  // top (as iOS sheets do). If the system takes the gesture away part-way, the sheet springs back instead of
+  // top (as iOS sheets do). The content doesn't bounce, so at the top a downward drag has nothing to scroll and
+  // reaches the sheet instead of the scroller (iOS hands a bouncing scroller the gesture first). If the system takes the gesture away part-way, the sheet springs back instead of
   // staying half pulled down.
   const settle = () => Animated.timing(y, { toValue: 0, duration: 200, easing: easeEnter, useNativeDriver: true }).start();
   const drag = {
@@ -91,9 +97,9 @@ export default function Sheet({ open, onClose, title, children, titleHidden = fa
           accessibilityViewIsModal accessibilityLabel={titleHidden ? title : undefined}>
           <View {...pan.panHandlers} style={s.grab}><View style={s.handle} />{!titleHidden && <Text style={s.title} accessibilityRole="header">{title}</Text>}</View>
           <RevealContext.Provider value={reveal}><View style={{ flexShrink: 1 }} {...bodyPan.panHandlers}><ScrollView ref={scroller} style={{ flexShrink: 1 }} contentContainerStyle={[s.body, kb > 0 && { paddingBottom: 16 }]}
-            keyboardShouldPersistTaps="handled" keyboardDismissMode={ios ? 'interactive' : 'on-drag'} nestedScrollEnabled scrollEventThrottle={32}
+            keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" nestedScrollEnabled scrollEventThrottle={32}
+            bounces={false} overScrollMode="never"
             onScroll={(e) => { offset.current = e.nativeEvent.contentOffset.y; }}
-            onScrollEndDrag={(e) => { if (ios && e.nativeEvent.contentOffset.y < -70) closeRef.current(); }}
             onLayout={(e) => { viewH.current = e.nativeEvent.layout.height; if (focused.current) setTimeout(() => reveal(focused.current), 30); }}>{children}</ScrollView></View></RevealContext.Provider>
         </Animated.View>
       </KeyboardAvoidingView>

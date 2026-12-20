@@ -81,9 +81,9 @@ export default function PasteSchedule({ uid, existing, onDone }: { uid: string; 
   return (
     <>
       <Press onPress={() => setOpen(true)} accessibilityRole="button" style={s.open}><Text style={s.openT}>Paste a whole schedule</Text></Press>
-      <Sheet open={open} onClose={() => setOpen(false)} title="Add your whole schedule">
+      <Sheet open={open} onClose={() => setOpen(false)} title="Add your whole schedule" titleHidden>
         <View>
-          <Text style={s.h}>Add your whole schedule</Text>
+          <Text style={s.h} accessibilityRole="header">Add your whole schedule</Text>
           <Text style={s.meta}>Upload or paste a day sheet, itinerary, call sheet or routing. We’ll find the dates and cities. Nothing is saved until you tap Add.</Text>
           <Press onPress={pickFile} accessibilityRole="button" style={s.upload}>
             <Text style={s.uploadB}>Upload a file</Text><Text style={s.meta}>.txt or .csv · read on your phone, never uploaded</Text></Press>

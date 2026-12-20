@@ -53,8 +53,8 @@ export default function ProfileForm({ initial, isNew, onSave, saveLabel }: { ini
         </View>
       </>}
       <ActionButton label={saveLabel ?? (isNew ? 'Create my profile' : 'Save profile')} done={isNew ? undefined : 'Saved'} disabled={!ok} onAction={() => onSave(v)} />
-      <Sheet open={rolesOpen} onClose={() => setRolesOpen(false)} title="Industry and department">
-        <Text style={s.sheetH}>Industry and department</Text>
+      <Sheet open={rolesOpen} onClose={() => setRolesOpen(false)} title="Industry and department" titleHidden>
+        <Text style={s.sheetH} accessibilityRole="header">Industry and department</Text>
         <View>
           {industries.map((ind) => (
             <View key={ind}>

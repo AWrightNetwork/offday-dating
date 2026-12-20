@@ -106,9 +106,9 @@ export default function RouteEditor({ embedded = false }: { embedded?: boolean }
         <ActionButton label="+ Add stop" done="Added" variant="ghost" disabled={!c || !d || d < today} onAction={add} />
         <Text style={[s.meta, { marginTop: 8 }]}>Your travel schedule is private. Others only ever see the days you share a city with them.</Text>
 </>);
-  const sheet = (      <Sheet open={!!edit} onClose={() => setEdit(null)} title={edit ? fmtDate(edit.stop_date) : ''}>
+  const sheet = (      <Sheet open={!!edit} onClose={() => setEdit(null)} title={edit ? fmtDate(edit.stop_date) : ''} titleHidden>
         {edit && <>
-          <Text style={s.sheetH}>{fmtDate(edit.stop_date)}</Text>
+          <Text style={s.sheetH} accessibilityRole="header">{fmtDate(edit.stop_date)}</Text>
           <CityPicker label="City" value={edit.city_id} onChange={(id) => id && update(edit, { city_id: id })} />
           <Text style={s.label}>Day</Text>
           <Seg value={edit.day_type} onChange={(k) => update(edit, { day_type: k })} label="Day" />
@@ -122,7 +122,7 @@ export default function RouteEditor({ embedded = false }: { embedded?: boolean }
           <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={C.ink} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round"><Path d="M15 5l-7 7 7 7" /></Svg></Press>
         <Text style={s.h1} accessibilityRole="header">My travel schedule</Text>
       </View>
-      <RevealContext.Provider value={reveal}><ScrollView keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" ref={scroller} contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40 }} automaticallyAdjustKeyboardInsets>{body}</ScrollView></RevealContext.Provider>
+      <RevealContext.Provider value={reveal}><ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" ref={scroller} contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40 }} automaticallyAdjustKeyboardInsets>{body}</ScrollView></RevealContext.Provider>
       {sheet}
     </View>
   );

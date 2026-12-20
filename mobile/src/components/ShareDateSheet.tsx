@@ -13,8 +13,8 @@ export default function ShareDateSheet({ open, onClose, name, whenPlaceholder = 
 }) {
   const [who, setWho] = useState(''); const [when, setWhen] = useState(''); const [where, setWhere] = useState('');
   return (
-    <Sheet open={open} onClose={onClose} title="Share My Date">
-      <Text style={f.h}>Share My Date</Text>
+    <Sheet open={open} onClose={onClose} title="Share My Date" titleHidden>
+      <Text style={f.h} accessibilityRole="header">Share My Date</Text>
       {name ? <Text style={f.meta}>Send a friend where you’ll be. Nothing is shared with {name} or Off Day.</Text> : (
         <Field label="Who you’re meeting (first name)" value={who} onChange={setWho} max={40} />)}
       <Field label="When" value={when} onChange={setWhen} max={60} placeholder={whenPlaceholder} />

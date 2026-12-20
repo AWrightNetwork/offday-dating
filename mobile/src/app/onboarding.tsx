@@ -108,7 +108,7 @@ export default function Onboarding() {
   return (
     <View style={s.page}>
       <RevealContext.Provider value={reveal}>
-      <ScrollView keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" ref={scroller} contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }} automaticallyAdjustKeyboardInsets>
+      <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" ref={scroller} contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }} automaticallyAdjustKeyboardInsets>
         <Text style={s.brand}>Off Day</Text>
         {step < DONE && <>
           <View style={s.steps} accessibilityLabel={`Step ${step + 1} of ${STEPS.length}: ${STEPS[step]}`}>
@@ -166,8 +166,8 @@ export default function Onboarding() {
           <Nav back={() => setStep(0)}>
             <ActionButton label="Continue" disabled={!roleCat} style={{ flex: 1 }} onAction={() => update({ role_category_id: roleCat, role_title: roleTitle.trim() || null, tour_name: tour.trim() || null, company: company.trim() || null, hide_from_own_tour: hideTour, hide_from_company: hideCompany }, 2)} />
           </Nav>
-          <Sheet open={deptOpen} onClose={() => setDeptOpen(false)} title="Department">
-            <Text style={s.sheetH}>Department</Text>
+          <Sheet open={deptOpen} onClose={() => setDeptOpen(false)} title="Department" titleHidden>
+            <Text style={s.sheetH} accessibilityRole="header">Department</Text>
             <View>{roles.filter((r) => r.industry === industry).map((r) => (
               <Press key={r.id} onPress={() => { setRoleCat(r.id); setDeptOpen(false); }} accessibilityRole="radio" accessibilityState={{ checked: roleCat === r.id }} style={s.roleRow}>
                 <Text style={[s.roleT, roleCat === r.id && { color: C.blueInk, fontWeight: '800' }]}>{r.name}</Text>{roleCat === r.id && <Text style={{ color: C.blue, fontWeight: '800' }}>✓</Text>}</Press>))}

@@ -160,7 +160,8 @@ console.log('nativeParity (day, route, me, plans): all checks passed');
   // A tap on a city suggestion must land while the keyboard is open (lost once in the QA fixes, caught by the journey).
   for (const f of ['app/onboarding.tsx', 'components/RouteEditor.tsx', 'components/SubScreen.tsx', 'app/day/[date].tsx', 'components/Sheet.tsx']) assert.match(src(f), /keyboardShouldPersistTaps="handled"/, `${f} keeps taps while the keyboard is open`);
   // Approved 19 Dec: one title on the plan sheet; whole city names in the route strip; ideas only on days off.
-  assert.match(src('components/PlanSheet.tsx'), /titleHidden>/, 'plan sheet shows only its bold heading');
+  for (const f of ['components/PlanSheet.tsx', 'components/PasteSchedule.tsx', 'components/ShareDateSheet.tsx', 'components/RouteEditor.tsx', 'components/ProfileForm.tsx', 'app/onboarding.tsx'])
+    assert.match(src(f), /titleHidden>/, `${f}: one heading per sheet (approved 19 Dec, wherever it repeats)`);
   assert.doesNotMatch(src('components/RouteStrip.tsx'), /const short =/, 'route strip shows whole city names');
   assert.match(src('components/RouteStrip.tsx'), /stripDates\(r\)/, 'route strip uses the short dates');
   assert.match(src('app/index.tsx'), /offOn\(next, next\.start\) &&/, 'date ideas only on a day off');
@@ -169,7 +170,8 @@ console.log('nativeParity (day, route, me, plans): all checks passed');
   const sheetSrc = src('components/Sheet.tsx');
   assert.match(sheetSrc, /onMoveShouldSetPanResponderCapture: \(_e, g\) => offset\.current <= 0/, 'sheet closes by dragging its content down from the top');
   assert.match(sheetSrc, /onPanResponderTerminate: settle/, 'an interrupted drag springs back');
-  assert.match(sheetSrc, /contentOffset\.y < -70\) closeRef\.current\(\)/, 'a firm pull past the top closes on iPhone');
+  assert.match(sheetSrc, /bounces=\{false\}/, 'no bounce at the top, so a downward drag reaches the sheet on iPhone');
+  assert.match(sheetSrc, /LayoutAnimation\.configureNext/, 'the sheet moves with the keyboard instead of jumping');
   // iPhone QA, 19 Dec (Build 5): chat stays on the latest message when the keyboard opens; no gap above the keyboard.
   const chat = src('app/chat/[id].tsx');
   assert.match(chat, /keyboardDidShow', \(\) => toEnd\(true\)/, 'opening the keyboard scrolls to the latest message');

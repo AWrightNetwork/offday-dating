@@ -270,7 +270,7 @@ export default function Chat() {
         data={rows}
         keyExtractor={(r) => r.k}
         contentContainerStyle={s.list}
-        keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
+        keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
         onContentSizeChange={() => toEnd()}
         onLayout={() => toEnd()}
         scrollEventThrottle={64}
