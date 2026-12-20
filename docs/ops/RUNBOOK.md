@@ -9,7 +9,7 @@ needs to carry on without re-learning: where things are, how to build and test, 
 - Journey levels per item: Claude Doc "Off Day recovery roadmap", project 2b9b84fc-4dbc-488a-a74a-d15de32fcb1f,
   node 709e8203-875a, status table m265gwfgz3f.634.
 - Design mockups: artifact c6f5fa3f-7008-4fae-abdb-0a304a5cc210 (Design canvas, https://claude.ai/artifact/RZyYo4RYor79yvFZmXQMB5).
-  Pages, newest first: Heart pin (19 Dec, for review), Premium (19 Dec), Next to build (19 Dec), Refined (18 Dec), 17 Dec. Design review: Claude Doc ebb5c6b3-095e-4af7-954a-6bc9e4ed682e.
+  Pages, newest first: For review (20 Dec: month line, quiet Crossroads, Discover end of deck), Heart pin (19 Dec, for review), Premium (19 Dec), Next to build (19 Dec), Refined (18 Dec), 17 Dec. Design review: Claude Doc ebb5c6b3-095e-4af7-954a-6bc9e4ed682e.
 - Two-phone test log (sheet): artifact 1d334ec8-690e-46b0-899e-85bcd9bfc6a0.
 - Repo AWrightNetwork/offday-dating. Integration branch: native-journey (web + app). main = live website.
   mobile-app = app release branch.
@@ -92,4 +92,9 @@ needs to carry on without re-learning: where things are, how to build and test, 
 - Sentry (read-only, connector works): org off-day-dating, projects offday-app and offday-web. 20 Dec: no issues
   at all in 30 days. The app sends only from store builds (EXPO_PUBLIC_SENTRY_DSN in eas.json, never in dev); the
   website has no Sentry SDK, so offday-web receives nothing and website errors are only in Vercel's logs.
+- Website errors (read-only, Vercel connector works): team team_SizDmxbk5dz3ZYNsA37srooo, project
+  prj_1xwQGJoAbLYVIFUAocsEmFIu5PSd (offday-dating). get_runtime_errors with since "7d" (max 7 days) is the website's
+  only error check until it reports to Sentry. 20 Dec pm: no runtime errors in 7 days. Never change Vercel settings.
+- iOS flows (mobile/.maestro/ios-flows) must follow every Android flow change that touches the same screens. Before a
+  run, diff each against its Android twin and check new targets against accessibilityLabel (see the selector trap).
 - CI on mobile-app has the same hashFiles bug; it is fixed when native-journey is merged into it at release.
