@@ -1,11 +1,15 @@
 'use client';
 import { useEffect, useId, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { makeCityLookup, type CityRow } from '@/lib/cityLookup';
 import { cityLabel } from './useReference';
 
 type Hit = { id: number; name: string; region: string | null; country: string; metro_name: string | null };
 
 /** Type-ahead city search over the world city list. Calls onChange with the chosen city id. */
+// One request for all the city fields on a page, kept for the session (lib/cityLookup).
+const cityById = makeCityLookup(async (ids) => ((await createClient().from('cities').select('id, name, region, country').in('id', ids)).data ?? []) as CityRow[]);
+
 export default function CityPicker({ value, onChange, label, placeholder = 'Search any city', required = false, compact = false }: {
   value: number | null; onChange: (id: number | null) => void; label: string; placeholder?: string; required?: boolean; compact?: boolean;
 }) {
@@ -27,8 +31,7 @@ export default function CityPicker({ value, onChange, label, placeholder = 'Sear
   // Show the current city's name.
   useEffect(() => {
     if (!value) { if (!typed.current) setText(''); typed.current = false; return; }   // keep what they're typing
-    createClient().from('cities').select('id, name, region, country').eq('id', value).maybeSingle()
-      .then(({ data }) => { if (data) setText(cityLabel(data)); });
+    cityById(value).then((c) => { if (c) setText(cityLabel(c)); });
   }, [value]);
 
   function search(q: string) {

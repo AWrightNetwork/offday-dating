@@ -5,11 +5,15 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View, type HostInstance } from 'react-native';
 import Press from './Press';
 import { supabase } from '../lib/supabase';
+import { makeCityLookup, type CityRow } from '../../../lib/cityLookup';
 import { useReveal } from '../lib/reveal';
 import { cityLabel } from '../../../lib/cityLabel';
 import { C } from '../lib/motionTokens';
 
 type Hit = { id: number; name: string; region: string | null; country: string; metro_name: string | null };
+// One request for all the city fields on a screen, kept for the session (lib/cityLookup).
+const cityById = makeCityLookup(async (ids) => ((await supabase.from('cities').select('id, name, region, country').in('id', ids)).data ?? []) as CityRow[]);
+
 export default function CityPicker({ value, onChange, label, placeholder = 'Search any city' }: {
   value: number | null; onChange: (id: number | null) => void; label: string; placeholder?: string;
 }) {
@@ -27,8 +31,7 @@ export default function CityPicker({ value, onChange, label, placeholder = 'Sear
   }, [hits.length, reveal]);
   useEffect(() => {
     if (!value) { if (!typed.current) setText(''); typed.current = false; return; }   // keep what they're typing
-    supabase.from('cities').select('id, name, region, country').eq('id', value).maybeSingle()
-      .then(({ data }) => { if (data) setText(cityLabel(data as Hit)); });
+    cityById(value).then((c) => { if (c) setText(cityLabel(c as Hit)); });
   }, [value]);
   function search(q: string) {
     setText(q); clearTimeout(timer.current);

@@ -51,13 +51,18 @@ export default function Crossroads() {
   const load = useCallback(async () => {
     if (!session) return;
     // Private testing: the database refuses everyone not on the access list. Ask first so the screen says why.
-    const ok = await supabase.rpc('has_app_access');
+    // The three requests go out together (performance audit, 20 Dec: one after another cost three round trips on
+    // every return to the tab, about 0.5 s on a slow connection). Results are applied in the same order as before.
+    const [ok, me, cr] = await Promise.all([
+      supabase.rpc('has_app_access'),
+      supabase.from('profiles').select('status, hide_from_own_tour, hide_from_company, reveal_city_on_day').eq('id', session.user.id).maybeSingle(),
+      supabase.rpc('crossroads'),
+    ]);
     setAccess(ok.data === true);
     if (ok.data !== true) return;
-    const me = await supabase.from('profiles').select('status, hide_from_own_tour, hide_from_company, reveal_city_on_day').eq('id', session.user.id).maybeSingle();
     setStatus(me.data?.status ?? 'none');
     setPrivacyOn(!!me.data && !!(me.data.hide_from_own_tour || me.data.hide_from_company || me.data.reveal_city_on_day));
-    const { data, error: e } = await supabase.rpc('crossroads');
+    const { data, error: e } = cr;
     if (e) { setError('Could not load Crossroads. Pull down to try again.'); setRuns((r) => r ?? []); return; }
     setRuns(cityRuns((data ?? []) as RunStop[]));
     perfReady();
