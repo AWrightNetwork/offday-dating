@@ -24,8 +24,14 @@ diagnose() {
 }
 
 # Timing marks from the test build (mobile/src/lib/perf.ts), streamed so a long run doesn't overflow the log.
-adb logcat -c 2>/dev/null; (adb logcat -s ReactNativeJS:V 2>/dev/null | grep --line-buffered '\[perf\]' > "$OUT/perf.log") &
-perf_summary() { { echo; echo "## Timing marks (Android emulator, release build, private test backend)"; sed -E 's/^.*\[perf\] //' "$OUT/perf.log" 2>/dev/null | tail -400; } >> "$OUT/results.txt"; }
+# The reader holds none of the script's output open and is stopped at the end, so the step can finish.
+adb logcat -c 2>/dev/null
+adb logcat -s ReactNativeJS:V > "$OUT/logcat-js.txt" 2>/dev/null < /dev/null &
+PERF_PID=$!
+perf_summary() {
+  kill "$PERF_PID" 2>/dev/null; wait "$PERF_PID" 2>/dev/null
+  { echo; echo "## Timing marks (Android emulator, release build, private test backend)"; grep '\[perf\]' "$OUT/logcat-js.txt" 2>/dev/null | sed -E 's/^.*\[perf\] //' | tail -400; } >> "$OUT/results.txt"
+}
 trap perf_summary EXIT
 run() { if ! maestro test --format junit --output "$OUT/$(basename "$1" .yaml).xml" --test-output-dir "$OUT" "$@"; then diagnose; exit 1; fi; }
 
