@@ -165,6 +165,11 @@ console.log('nativeParity (day, route, me, plans): all checks passed');
   assert.match(src('components/RouteStrip.tsx'), /stripDates\(r\)/, 'route strip uses the short dates');
   assert.match(src('app/index.tsx'), /offOn\(next, next\.start\) &&/, 'date ideas only on a day off');
   assert.match(src('../../app/(app)/crossroads/page.tsx'), /offOn\(next, next\.start\) &&/, 'web: date ideas only on a day off');
+  // iPhone QA, 19 Dec (Build 5): chat stays on the latest message when the keyboard opens; no gap above the keyboard.
+  const chat = src('app/chat/[id].tsx');
+  assert.match(chat, /keyboardDidShow', \(\) => toEnd\(true\)/, 'opening the keyboard scrolls to the latest message');
+  assert.match(chat, /paddingBottom: kbOpen \? 8/, 'no home-bar gap above the keyboard');
+  assert.match(chat, /atEnd\.current = true;/, 'sending returns to the latest message');
   // iPhone QA, 19 Dec: Crossroads pads for the status bar itself, so iOS must not add the same space again.
   assert.doesNotMatch(src('app/index.tsx'), /contentInsetAdjustmentBehavior="automatic"/, 'no doubled top space on Crossroads');
   // iPhone QA, 19 Dec: a sheet sits on the keyboard on iOS and scrolls the focused field into its own view.

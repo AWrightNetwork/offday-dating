@@ -4,7 +4,7 @@
 // "Sent"; on failure it stays, marked "Not sent", with Retry and Delete. Replies arrive with a soft rise, after a
 // typing indicator. The typing signal is an empty broadcast: never stored.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, FlatList, KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Easing, FlatList, Keyboard, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -80,6 +80,22 @@ export default function Chat() {
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const list = useRef<FlatList<Row>>(null);
+  // iPhone QA, 19 Dec: the conversation stays on the latest message when the keyboard opens and while plan cards
+  // load in; once you scroll up to read, it stays where you are. With the keyboard open the composer drops the
+  // home-bar space (it sat a finger's width above the keyboard).
+  const atEnd = useRef(true);
+  const [kbOpen, setKbOpen] = useState(false);
+  const toEnd = useCallback((animated = false) => {
+    if (!atEnd.current) return;
+    list.current?.scrollToEnd({ animated });
+    setTimeout(() => { if (atEnd.current) list.current?.scrollToEnd({ animated: false }); }, 120);   // after tall cards measure
+  }, []);
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKbOpen(true));
+    const shown = Keyboard.addListener('keyboardDidShow', () => toEnd(true));
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKbOpen(false));
+    return () => { show.remove(); shown.remove(); hide.remove(); };
+  }, [toEnd]);
   const chan = useRef<RealtimeChannel | null>(null);
   const typingOff = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const lastTypingSent = useRef(0);
@@ -183,6 +199,7 @@ export default function Chat() {
     play('sent');
   }
   function send(confirmed = false) {
+    atEnd.current = true;   // your own message always brings you back to the latest
     const body = text.trim();
     if (!body || !id) return;
     if (!confirmed && hurtful(body)) { setNudge(true); return; }
@@ -254,7 +271,10 @@ export default function Chat() {
         keyExtractor={(r) => r.k}
         contentContainerStyle={s.list}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
-        onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
+        onContentSizeChange={() => toEnd()}
+        onLayout={() => toEnd()}
+        scrollEventThrottle={64}
+        onScroll={(e) => { const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent; atEnd.current = contentSize.height - contentOffset.y - layoutMeasurement.height < 80; }}
         ListHeaderComponent={<>{shared[0] && <Press onPress={() => router.push({ pathname: '/day/[date]', params: { date: shared[0].date } })} accessibilityRole="link" style={{ alignSelf: 'center', minHeight: 36, justifyContent: 'center' }}><Text style={[s.sys, { color: C.blueInk, fontWeight: '800' }]}>Open your day in {shared[0].city}, {fmtDate(shared[0].date)} →</Text></Press>}<Text style={s.sys}>You matched. Keep first meetups in public places, and tell a friend or someone you work with where you’re going.</Text></>}
         renderItem={({ item }) => withStamp(item, (() => {
           if (item.typing) return <Typing name={who} />;
@@ -293,7 +313,7 @@ export default function Chat() {
           </View>) : undefined}
       />
       {error && <Text style={s.error} accessibilityRole="alert">{error}</Text>}
-      <View style={[s.composerWrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+      <View style={[s.composerWrap, { paddingBottom: kbOpen ? 8 : Math.max(insets.bottom, 10) }]}>
         <View style={s.chatbar}>
           {shared.length > 0 && <Press onPress={() => { setCounter(null); setPlanOpen(true); }} accessibilityRole="button" style={s.chip}><Text style={s.chipT}>Plan our off day</Text></Press>}
           <Press onPress={shareDate} accessibilityRole="button" style={s.chip}><Text style={s.chipT}>Share My Date</Text></Press>
