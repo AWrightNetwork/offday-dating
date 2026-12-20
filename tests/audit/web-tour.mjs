@@ -147,6 +147,88 @@ for (const [w, h] of [[390, 844], [1280, 900]]) {
   await shot(ap, dir, '30-admin', '/admin');
   await actx.close();
 }
+// ---- performance (20 Dec): measured, not judged. Three connection speeds; each page cold (empty cache) and warm. ----
+// "ready" = the network has gone quiet after the page opened (nothing in flight for 500 ms), which is when a member
+// can use it; also the browser's own largest-paint time. Requests to the backend and photos are counted and timed.
+const PERF = [];
+const NETS = { normal: null, '4g': { latency: 60, down: 9e6 / 8, up: 3e6 / 8 }, 'slow-4g': { latency: 150, down: 1.6e6 / 8, up: 0.75e6 / 8 } };
+const PAGES = [['crossroads', '/crossroads'], ['discover', '/discover'], ['messages', '/matches'], ['chat', `/matches/${m.match_id}`],
+  ['profile', `/people/${cal.id}`], ['me', '/me'], ['day', `/day/${day(0)}`]];
+async function measure(page, path) {
+  const reqs = [];
+  const onReq = (r) => reqs.push({ url: r.url(), t0: Date.now() });
+  page.on('request', onReq);
+  const t0 = Date.now();
+  await page.goto(SITE + path, { waitUntil: 'networkidle', timeout: 60000 });
+  const ready = Date.now() - t0 - 500;
+  page.off('request', onReq);
+  const lcp = await page.evaluate(() => new Promise((res) => {
+    let v = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) v = e.startTime; }).observe({ type: 'largest-contentful-paint', buffered: true });
+    setTimeout(() => res(Math.round(v)), 50);
+  }));
+  const res = await page.evaluate(() => performance.getEntriesByType('resource').map((e) => ({ n: e.name, d: Math.round(e.duration), b: e.transferSize })));
+  const api = res.filter((e) => e.n.includes(':54321') && !e.n.includes('/storage/'));
+  const img = res.filter((e) => e.n.includes('/storage/v1/object'));
+  const key = (u) => { const x = new URL(u); return x.pathname + (x.pathname.includes('/rest/') ? '?' + [...x.searchParams.keys()].join(',') : ''); };
+  const counts = {}; for (const e of api) counts[key(e.n)] = (counts[key(e.n)] ?? 0) + 1;
+  const dup = Object.entries(counts).filter(([, n]) => n > 1).map(([k, n]) => `${k.replace(/^\/(rest|auth)\/v1\//, '')}×${n}`);
+  const slow = api.filter((e) => e.d > 300).map((e) => `${key(e.n).replace(/^\/(rest|auth)\/v1\//, '')} ${e.d}ms`);
+  return { ready, lcp, api: api.length, apiMs: api.reduce((a, e) => Math.max(a, e.d), 0), imgs: img.length,
+    imgMs: img.reduce((a, e) => Math.max(a, e.d), 0), kb: Math.round(res.reduce((a, e) => a + (e.b || 0), 0) / 1024), dup, slow, total: reqs.length };
+}
+for (const [net, cond] of Object.entries(NETS)) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await signedIn(ctx, ari);
+  await page.waitForLoadState('networkidle').catch(() => {});
+  const cdp = await ctx.newCDPSession(page);
+  if (cond) await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: cond.latency, downloadThroughput: cond.down, uploadThroughput: cond.up });
+  for (const pass of ['cold', 'warm']) {
+    if (pass === 'cold') await cdp.send('Network.clearBrowserCache');
+    for (const [name, path] of PAGES) {
+      try { const r = await measure(page, path); PERF.push({ net, pass, name, ...r }); log(`perf ${net} ${pass} ${name}: ${JSON.stringify(r)}`); }
+      catch (e) { log(`perf ${net} ${pass} ${name}: failed ${String(e.message).split('\n')[0]}`); }
+    }
+  }
+  // Tab to tab, as a member moves around (client-side navigation, warm).
+  for (const [from, to, label] of [['/crossroads', /discover/i, 'tab crossroads→discover'], ['/discover', /messages|matches/i, 'tab discover→messages'], ['/matches', /^me$/i, 'tab messages→me']]) {
+    try {
+      await page.goto(SITE + from, { waitUntil: 'networkidle' });
+      const t0 = Date.now();
+      await page.getByRole('link', { name: to }).first().click();
+      await page.waitForLoadState('networkidle');
+      log(`perf ${net} ${label}: ${Date.now() - t0 - 500}ms`); PERF.push({ net, pass: 'nav', name: label, ready: Date.now() - t0 - 500 });
+    } catch (e) { log(`perf ${net} ${label}: failed ${String(e.message).split('\n')[0]}`); }
+  }
+  // Sending a message: tap Send to the message showing in the conversation.
+  try {
+    await page.goto(SITE + `/matches/${m.match_id}`, { waitUntil: 'networkidle' });
+    const body = `perf ${net} ${Date.now()}`;
+    await page.locator('#msg').fill(body);
+    const t0 = Date.now();
+    await page.keyboard.press('Enter');
+    await page.getByText(body).first().waitFor({ timeout: 20000 });
+    const shown = Date.now() - t0;
+    await page.waitForLoadState('networkidle');
+    log(`perf ${net} send: shown ${shown}ms, saved ${Date.now() - t0 - 500}ms`); PERF.push({ net, pass: 'send', name: 'send', ready: shown });
+  } catch (e) { log(`perf ${net} send: failed ${String(e.message).split('\n')[0]}`); }
+  if (net === 'normal') {   // dropped connection and recovery
+    try {
+      await ctx.setOffline(true);
+      const body = 'sent while offline';
+      await page.locator('#msg').fill(body); await page.keyboard.press('Enter'); await page.waitForTimeout(3000);
+      await page.screenshot({ path: 'audit-shots/web/390/40-offline-send.png', fullPage: true });
+      log('offline send, visible text: ' + JSON.stringify((await page.locator('main').innerText()).split('\n').slice(-6)));
+      await ctx.setOffline(false); await page.waitForTimeout(4000);
+      await page.screenshot({ path: 'audit-shots/web/390/41-back-online.png', fullPage: true });
+      const saved = ok(await admin.from('messages').select('id').eq('match_id', m.match_id).eq('body', body), 'offline msg');
+      log(`back online: offline message saved on server = ${saved.length > 0}`);
+      await page.goto(SITE + '/crossroads', { waitUntil: 'networkidle' }); log('back online: crossroads loads again');
+    } catch (e) { log(`offline test: ${String(e.message).split('\n')[0]}`); }
+  }
+  await ctx.close();
+}
+appendFileSync('audit-shots/web/perf.json', JSON.stringify(PERF, null, 1));
+
 const unread = ok(await admin.from('notifications').select('kind, match_id').eq('user_id', ari.id).is('read_at', null), 'unread');
 log('Ari unread notifications: ' + JSON.stringify(unread));
 await browser.close();
