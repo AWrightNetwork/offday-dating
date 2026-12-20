@@ -23,16 +23,13 @@ diagnose() {
     | head -25 | cut -c1-400 | tee -a "$OUT/results.txt"
 }
 
-# Timing marks from the test build (mobile/src/lib/perf.ts), streamed so a long run doesn't overflow the log.
-# The reader holds none of the script's output open and is stopped at the end, so the step can finish.
-adb logcat -c 2>/dev/null
-adb logcat -s ReactNativeJS:V > "$OUT/logcat-js.txt" 2>/dev/null < /dev/null &
-PERF_PID=$!
+# Timing marks from the test build (mobile/src/lib/perf.ts): a bigger log buffer for the whole run, read once at the
+# end. Nothing runs in the background, so the step finishes cleanly.
+adb logcat -G 16M 2>/dev/null || true; adb logcat -c 2>/dev/null || true
 perf_summary() {
-  kill "$PERF_PID" 2>/dev/null; wait "$PERF_PID" 2>/dev/null
-  { echo; echo "## Timing marks (Android emulator, release build, private test backend)"; grep '\[perf\]' "$OUT/logcat-js.txt" 2>/dev/null | sed -E 's/^.*\[perf\] //' | tail -400; } >> "$OUT/results.txt"
+  { echo; echo "## Timing marks (Android emulator, release build, private test backend)"
+    adb logcat -d -s ReactNativeJS:V 2>/dev/null | grep '\[perf\]' | sed -E 's/^.*\[perf\] //' | tail -400 || true; } >> "$OUT/results.txt"
 }
-trap perf_summary EXIT
 run() { if ! maestro test --format junit --output "$OUT/$(basename "$1" .yaml).xml" --test-output-dir "$OUT" "$@"; then diagnose; exit 1; fi; }
 
 # A fresh emulator is busy for a while after boot; "Pixel Launcher isn't responding" once covered the app. Let it
@@ -87,3 +84,4 @@ run "$F/05i-code-back-in.yaml" -e CODE="$CODE";               pass "Signed back 
 run "$F/06-delete-account.yaml";                              pass "Account deleted from the phone; back at sign-in"
 $H checkDeleted;                                              pass "Backend: account, profile, photos and files, dates, messages and plans removed"
 echo "ALL NATIVE JOURNEY STEPS PASSED" | tee -a "$OUT/results.txt"
+perf_summary
