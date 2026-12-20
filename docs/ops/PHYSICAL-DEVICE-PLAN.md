@@ -104,6 +104,16 @@ with an off day.
    - VoiceOver or TalkBack reads each shared day as one item ("Denver, Sat, Dec 19, Both off. Open the day").
 7b. **Message times.** Times show in each phone's own time zone, with Today and Yesterday dividers. Set one phone to
    another time zone: its times move, the other phone's don't.
+7c. **Build 6 retest (the 20 Dec iPhone QA fixes; sheet rows 4.11 to 5.13).**
+   - Unread: the day after an accepted plan, before answering "Did you meet?", send the last message in that chat.
+     No dot on the chat and no number on the app icon; the question still waits on the plan card.
+   - Chat: the latest message stays above the message box when the keyboard opens and as plan cards load; no white
+     gap above the keyboard.
+   - Sheets: drag down from the content at its top to close; a drag let go halfway springs back; the sheet rises with
+     the keyboard; each sheet shows its title once.
+   - Crossroads: the line under the filters explains each one; the pull-to-refresh spinner sits below the status bar;
+     your day and its links on their own row; date ideas only on days off; whole city names with short dates.
+   - Discover: a swipe in progress keeps following the finger.
 8. **Account deletion.**
    - Delete one test account: you're back at sign-in.
    - The admin confirms that the profile, photos and messages are gone.

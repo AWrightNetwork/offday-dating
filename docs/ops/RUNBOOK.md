@@ -58,6 +58,9 @@ needs to carry on without re-learning: where things are, how to build and test, 
   baked in at build time, so they must be set before `next build`.
 - The database keeps one unread message notification per chat: a test that sends several messages must mark the
   previous one read (as opening the chat does) or no new notification is made.
+- What makes a chat unread (Messages dots, tab badge, app icon, pushed badge) is lib/unread on web, app and
+  /api/push/dispatch. my_matches.unread also counts an open "Did you meet?" (kept unread in the database until
+  answered, on purpose), so never show my_matches.unread on its own; nativeParity and a PGlite test guard this.
 - Signing out must go through signOutHere (web lib/signOutHere.ts, app mobile/src/lib/push.ts), which forgets the
   device for push first. nativeParity fails on any other auth.signOut() in the app.
 - Unit tests can import shared lib files with extensionless imports (scripts/ts-resolve.mjs, test-only).
@@ -86,4 +89,7 @@ needs to carry on without re-learning: where things are, how to build and test, 
   against the component's accessibilityLabel before spending a 50-minute run.
 - Production Supabase read-only checks: the Supabase connector refused list_migrations on the production project on
   18 Dec (no permission), so which migrations are live can't be confirmed from a session.
+- Sentry (read-only, connector works): org off-day-dating, projects offday-app and offday-web. 20 Dec: no issues
+  at all in 30 days. The app sends only from store builds (EXPO_PUBLIC_SENTRY_DSN in eas.json, never in dev); the
+  website has no Sentry SDK, so offday-web receives nothing and website errors are only in Vercel's logs.
 - CI on mobile-app has the same hashFiles bug; it is fixed when native-journey is merged into it at release.
