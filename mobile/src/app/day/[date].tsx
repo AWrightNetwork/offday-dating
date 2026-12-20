@@ -2,6 +2,7 @@
 // that day, a private note, and safety. Same data: your stop, the `crossroads` people for that date, your
 // proposed and accepted plans, and the note saved to the stop (only you can read it).
 import { useEffect, useState } from 'react';
+import { screenTimer } from '../../lib/perf';
 import { emergencyNumber } from '../../../../lib/emergency';
 import { Linking, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -29,6 +30,7 @@ export default function Day() {
   const { date } = useLocalSearchParams<{ date: string }>();
   const insets = useSafeAreaInsets();
   const [stop, setStop] = useState<MyStop | null | undefined>(undefined);
+  const [perfReady] = useState(() => screenTimer('day'));
   const sos = emergencyNumber(stop?.city?.country);
   const [people, setPeople] = useState<RunStop['people']>([]);
   const [plans, setPlans] = useState<(Plan & { name: string })[]>([]);
@@ -42,7 +44,7 @@ export default function Day() {
   useEffect(() => {
     if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { setStop(null); return; }
     supabase.from('stops').select('id, stop_date, day_type, note, city:cities(name, region, country)').eq('stop_date', date).maybeSingle()
-      .then(({ data }) => { setStop((data as unknown as MyStop) ?? null); setNote((data as unknown as MyStop | null)?.note ?? ''); });
+      .then(({ data }) => { setStop((data as unknown as MyStop) ?? null); setNote((data as unknown as MyStop | null)?.note ?? ''); perfReady(); });
     supabase.rpc('crossroads').then(({ data }) => setPeople(((data ?? []) as RunStop[]).find((x) => x.stop_date === date)?.people ?? []));
     supabase.from('likes').select('likee_id').then(({ data }) => setLiked(new Set((data ?? []).map((l: { likee_id: string }) => l.likee_id))));
     Promise.all([

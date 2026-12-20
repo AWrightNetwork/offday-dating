@@ -2,6 +2,7 @@
 // new matches as a row of circles, conversations you can swipe (left: Mute / Unmatch / Report; right: mark read;
 // long-press: the full safety menu), and chats ended in the last 30 days, which can still be reported.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { screenTimer } from '../lib/perf';
 import { Animated, Easing, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -37,11 +38,12 @@ export default function Matches() {
     ]).then(([{ data, error: e }, { data: notes }]) => {
       if (e) { setError('Could not load your matches. Try again shortly.'); setRows((r) => r ?? []); return; }
       const fresh = unreadChats(notes as UnreadRow[] | null);
-      setError(null); setRows(((data ?? []) as M[]).map((r) => ({ ...r, unread: r.unread && fresh.has(r.match_id) })));
+      setError(null); setRows(((data ?? []) as M[]).map((r) => ({ ...r, unread: r.unread && fresh.has(r.match_id) }))); perfReady();
     });
     supabase.rpc('ended_matches').then(({ data }) => setEnded((data ?? []) as Ended[]));
     supabase.from('match_mutes').select('match_id').then(({ data }) => setMuted(new Set((data ?? []).map((d: { match_id: string }) => d.match_id))));
   }, []);
+  const [perfReady] = useState(() => screenTimer('messages'));
   useFocusEffect(load);
   const open = (r: { match_id: string; first_name: string }) => router.push({ pathname: '/chat/[id]', params: { id: r.match_id, name: r.first_name } });
   async function toggleMute(r: M) {

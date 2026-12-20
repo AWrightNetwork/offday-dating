@@ -4,6 +4,7 @@
 // "Sent"; on failure it stays, marked "Not sent", with Retry and Delete. Replies arrive with a soft rise, after a
 // typing indicator. The typing signal is an empty broadcast: never stored.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { screenTimer, timeAction } from '../../lib/perf';
 import { Animated, Easing, FlatList, Keyboard, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -80,6 +81,7 @@ export default function Chat() {
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const list = useRef<FlatList<Row>>(null);
+  const [perfReady] = useState(() => screenTimer('chat'));
   // iPhone QA, 19 Dec: the conversation stays on the latest message when the keyboard opens and while plan cards
   // load in; once you scroll up to read, it stays where you are. With the keyboard open the composer drops the
   // home-bar space (it sat a finger's width above the keyboard).
@@ -155,7 +157,7 @@ export default function Chat() {
       .order('id', { ascending: false }).limit(PAGE)
       .then(({ data, error: e }) => {
         if (e) setError('Could not load this chat. Go back and try again.');
-        else setMsgs(((data ?? []) as Msg[]).reverse());
+        else { setMsgs(((data ?? []) as Msg[]).reverse()); perfReady(); }
         setLoaded(true);
       });
     supabase.rpc('mark_match_read', { target_match: id });
@@ -185,7 +187,7 @@ export default function Chat() {
   // Show the message at once, then confirm it. On failure it stays, marked "Not sent", with Retry and Delete.
   async function deliver(o: Out) {
     setOutbox((l) => [...l.filter((x) => x.key !== o.key), { ...o, state: 'sending' }]);
-    const { data, error: e } = await supabase.from('messages').insert({ match_id: id, body: o.body }).select('id, sender_id, body, created_at').single();
+    const { data, error: e } = await timeAction('send message', supabase.from('messages').insert({ match_id: id, body: o.body }).select('id, sender_id, body, created_at').single());
     if (e) {
       setOutbox((l) => l.map((x) => (x.key === o.key ? { ...x, state: 'failed' } : x)));
       setError(limitMessage(e));

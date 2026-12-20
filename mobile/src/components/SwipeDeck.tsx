@@ -3,6 +3,7 @@
 // commit past 35% of the card width or on a deliberate flick, gentle resistance past 40%, tilt = dx / 40, LIKE / PASS
 // stamps fade in. Under reduced motion the card still follows the finger but leaves with a 120 ms fade.
 import { useEffect, useRef, useState } from 'react';
+import { imageTimer } from '../lib/perf';
 import { Animated, Image, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -53,7 +54,7 @@ function useShapes(urls: string[]) {
 function Photo({ uri, shape, top, width, tone, initial }: { uri?: string; shape?: number; top: number; width: number; tone: string; initial: string }) {
   if (!uri) return <View style={[StyleSheet.absoluteFill, s.center, { backgroundColor: tone }]}><Text style={s.ini}>{initial}</Text></View>;
   const fit = shape ? photoFit(shape, 1) : 'fill';
-  if (fit === 'fill') return <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors />;
+  if (fit === 'fill') return <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors {...imageTimer('discover photo')} />;
   // Square and landscape photos: the 4:5 card on a dark ground, so nothing important is cropped away.
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: '#141a2e' }]}>

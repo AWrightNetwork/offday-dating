@@ -23,6 +23,10 @@ diagnose() {
     | head -25 | cut -c1-400 | tee -a "$OUT/results.txt"
 }
 
+# Timing marks from the test build (mobile/src/lib/perf.ts), streamed so a long run doesn't overflow the log.
+adb logcat -c 2>/dev/null; (adb logcat -s ReactNativeJS:V 2>/dev/null | grep --line-buffered '\[perf\]' > "$OUT/perf.log") &
+perf_summary() { { echo; echo "## Timing marks (Android emulator, release build, private test backend)"; sed -E 's/^.*\[perf\] //' "$OUT/perf.log" 2>/dev/null | tail -400; } >> "$OUT/results.txt"; }
+trap perf_summary EXIT
 run() { if ! maestro test --format junit --output "$OUT/$(basename "$1" .yaml).xml" --test-output-dir "$OUT" "$@"; then diagnose; exit 1; fi; }
 
 # A fresh emulator is busy for a while after boot; "Pixel Launcher isn't responding" once covered the app. Let it

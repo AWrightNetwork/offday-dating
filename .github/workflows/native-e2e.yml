@@ -59,6 +59,7 @@ jobs:
           EXPO_PUBLIC_SUPABASE_URL: http://10.0.2.2:54321
           EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.SUPABASE_ANON_KEY }}
           EXPO_PUBLIC_SITE_URL: http://10.0.2.2:3000
+          EXPO_PUBLIC_PERF_LOG: '1'   # timing marks, test build only (mobile/src/lib/perf.ts)
           SENTRY_DISABLE_AUTO_UPLOAD: 'true'
           CI: '1'
         run: |

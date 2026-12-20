@@ -3,6 +3,7 @@
 // the steady swipe deck, a free 5-second Undo after a pass, and a warm end of the deck instead of an empty screen.
 // Photos come from the private bucket as short-lived signed links, only where the database allows it.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { screenTimer } from '../lib/perf';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { supabase } from '../lib/supabase';
@@ -31,8 +32,9 @@ export default function Discover() {
   const load = useCallback(async () => {
     const { data, error: e } = await supabase.rpc('discover_feed', { max_results: 20 });
     if (e) setError('Could not load Discover. Pull down or try again shortly.');
-    else setCards((data ?? []) as Card[]);
+    else { setCards((data ?? []) as Card[]); perfReady(); }
   }, []);
+  const [perfReady] = useState(() => screenTimer('discover'));
   useFocusEffect(useCallback(() => { load(); }, [load]));
   useEffect(() => () => clearTimeout(undoTimer.current), []);
 

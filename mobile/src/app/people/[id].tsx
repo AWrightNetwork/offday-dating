@@ -1,6 +1,7 @@
 // A member's full profile: the web's `get_profile_card` function, the same layout (ProfileView), like / pass, the
 // safety menu, and the "no background checks" disclosure. Tapping a card in Discover or a person in Crossroads opens it.
 import { useEffect, useState } from 'react';
+import { screenTimer } from '../../lib/perf';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,6 +25,7 @@ export default function Person() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const [card, setCard] = useState<Card | null | undefined>(undefined);
+  const [perfReady] = useState(() => screenTimer('profile'));
   const [liked, setLiked] = useState(false);
   const [match, setMatch] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
@@ -32,7 +34,7 @@ export default function Person() {
   const { width, height } = useWindowDimensions();
   useEffect(() => {
     if (!id) return;
-    supabase.rpc('get_profile_card', { target: id }).then(({ data, error }) => setCard(error ? null : ((data ?? []) as Card[])[0] ?? null));
+    supabase.rpc('get_profile_card', { target: id }).then(({ data, error }) => { setCard(error ? null : ((data ?? []) as Card[])[0] ?? null); perfReady(); });
     supabase.from('likes').select('likee_id').eq('likee_id', id).then(({ data }) => setLiked(!!data?.length));
   }, [id]);
   async function like() {

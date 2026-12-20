@@ -1,6 +1,7 @@
 // Crossroads home: the same `crossroads` database function and the same city-run grouping (../../../lib/cityRuns.ts)
 // the website uses, so both show identical results.
 import React, { useCallback, useRef, useState } from 'react';
+import { screenTimer } from '../lib/perf';
 import { FlatList, Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -59,9 +60,11 @@ export default function Crossroads() {
     const { data, error: e } = await supabase.rpc('crossroads');
     if (e) { setError('Could not load Crossroads. Pull down to try again.'); setRuns((r) => r ?? []); return; }
     setRuns(cityRuns((data ?? []) as RunStop[]));
+    perfReady();
     supabase.from('likes').select('likee_id').then(({ data: l }) => setLiked(new Set((l ?? []).map((x) => x.likee_id as string))));
     supabase.rpc('mark_crossroads_read');   // opening Crossroads clears its alert
   }, [session]);
+  const [perfReady] = useState(() => screenTimer('crossroads'));
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   if (loading) return <Skeleton kind="runs" />;

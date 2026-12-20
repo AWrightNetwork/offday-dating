@@ -2,6 +2,7 @@
 // photo fills the top of the screen with the name on it; then where you cross paths, their perfect off day set large,
 // further photos edge to edge, and work. Lifestyle details and prompts are a later, separately approved stage.
 import { useState } from 'react';
+import { imageTimer } from '../lib/perf';
 import { Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -34,7 +35,7 @@ export default function ProfileView({ card, preview = false }: { card: Card; pre
   return (
     <View>
       <View style={[s.hero, { height: hero, backgroundColor: tone }]}>
-        {photos[0] ? <Image source={{ uri: photos[0] }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel={`Photo 1 of ${name}`} />
+        {photos[0] ? <Image source={{ uri: photos[0] }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel={`Photo 1 of ${name}`} {...imageTimer('profile hero')} />
           : <Text style={s.ini}>{name.charAt(0)}</Text>}
         <LinearGradient pointerEvents="none" colors={['rgba(8,12,26,0.55)', 'rgba(8,12,26,0)']} style={[s.fade, { top: 0, height: 150 }]} />
         <LinearGradient pointerEvents="none" colors={['rgba(8,12,26,0)', 'rgba(8,12,26,0.85)']} locations={[0, 0.7]} style={[s.fade, { bottom: 0, height: 300 }]} />
