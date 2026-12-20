@@ -108,7 +108,7 @@ export default function Onboarding() {
   return (
     <View style={s.page}>
       <RevealContext.Provider value={reveal}>
-      <ScrollView keyboardDismissMode="interactive" ref={scroller} contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }} automaticallyAdjustKeyboardInsets>
+      <ScrollView keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" ref={scroller} contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }} automaticallyAdjustKeyboardInsets>
         <Text style={s.brand}>Off Day</Text>
         {step < DONE && <>
           <View style={s.steps} accessibilityLabel={`Step ${step + 1} of ${STEPS.length}: ${STEPS[step]}`}>

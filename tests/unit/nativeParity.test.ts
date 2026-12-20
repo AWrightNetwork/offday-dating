@@ -157,6 +157,8 @@ console.log('nativeParity (day, route, me, plans): all checks passed');
     assert.match(src(f), /<RevealContext\.Provider value=\{reveal\}>/, `${f} provides reveal-above-keyboard`);
   }
   for (const f of ['app/onboarding.tsx', 'components/RouteEditor.tsx']) assert.match(src(f), /revealAboveKeyboard\(scroller\)/, `${f} reveals within its own scroller`);
+  // A tap on a city suggestion must land while the keyboard is open (lost once in the QA fixes, caught by the journey).
+  for (const f of ['app/onboarding.tsx', 'components/RouteEditor.tsx', 'components/SubScreen.tsx', 'app/day/[date].tsx', 'components/Sheet.tsx']) assert.match(src(f), /keyboardShouldPersistTaps="handled"/, `${f} keeps taps while the keyboard is open`);
   // iPhone QA, 19 Dec: Crossroads pads for the status bar itself, so iOS must not add the same space again.
   assert.doesNotMatch(src('app/index.tsx'), /contentInsetAdjustmentBehavior="automatic"/, 'no doubled top space on Crossroads');
   // iPhone QA, 19 Dec: a sheet sits on the keyboard on iOS and scrolls the focused field into its own view.
