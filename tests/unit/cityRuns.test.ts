@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cityRuns, runDates, heroLine, type RunStop, type RunPerson } from '../../lib/cityRuns.ts';
+import { anyBothOff, cityRuns, runDates, heroLine, type RunStop, type RunPerson } from '../../lib/cityRuns.ts';
 
 const P = (id: string, tier: 0 | 1 | 2, extra: Partial<RunPerson> = {}): RunPerson => ({
   id, first_name: id[0].toUpperCase() + id.slice(1), role_title: null, their_day: tier === 0 ? 'off' : 'show', photo: null,
@@ -30,4 +30,9 @@ assert.equal(runDates({ start: '2026-12-31', end: '2027-01-01' }), 'Thu, Dec 31 
 
 assert.equal(heroLine(chi), 'Maya and Jo are off too. 1 more is in town.');
 assert.equal(heroLine(runs[0]), 'Sam lives there.');
+// iPhone QA, 19 Dec: you're working in Dallas and Jess is off. Not "off too", and no "See who's off with you".
+const dal = cityRuns([S('2026-12-29', 'Dallas', 'show', [P('jess', 1, { their_day: 'off', match_id: 'm9' })])])[0];
+assert.equal(heroLine(dal), 'Jess is off.');
+assert.equal(anyBothOff(dal), false);
+assert.equal(anyBothOff(chi), true);
 console.log('cityRuns: all checks passed');

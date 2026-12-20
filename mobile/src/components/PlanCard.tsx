@@ -107,5 +107,5 @@ const c = StyleSheet.create({
   small2: { fontSize: 13, color: C.mute },
   doneRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
   linkish: { minHeight: 32, justifyContent: 'center', paddingHorizontal: 4 }, linkishT: { fontWeight: '700', color: C.blueInk, textDecorationLine: 'underline' },
-  cancel: { marginTop: 10, paddingVertical: 6, alignSelf: 'flex-start' }, cancelT: { color: C.mute, fontSize: 13, fontWeight: '700', textDecorationLine: 'underline' },
+  cancel: { marginTop: 4, alignSelf: 'flex-start', justifyContent: 'center' }, cancelT: { color: C.mute, fontSize: 13, fontWeight: '700', textDecorationLine: 'underline' },
 });

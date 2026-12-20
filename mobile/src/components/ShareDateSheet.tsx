@@ -1,6 +1,7 @@
 // Native twin of components/ShareDateSheet.tsx: Share My Date when there's no accepted plan yet.
-import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { StyleSheet, Text, TextInput, View, type HostInstance, type TextInputProps } from 'react-native';
+import { useReveal } from '../lib/reveal';
 import Sheet from './Sheet';
 import Press from './Press';
 import { freeShareText } from '../../../lib/starters';
@@ -24,11 +25,14 @@ export default function ShareDateSheet({ open, onClose, name, whenPlaceholder = 
   );
 }
 
-export function Field({ label, value, onChange, max, placeholder, hint }: { label: string; value: string; onChange: (t: string) => void; max: number; placeholder?: string; hint?: string }) {
+export function Field({ label, value, onChange, max, placeholder, hint, keyboardType }: { label: string; value: string; onChange: (t: string) => void; max: number; placeholder?: string; hint?: string; keyboardType?: TextInputProps['keyboardType'] }) {
+  const reveal = useReveal();
+  const wrap = useRef<HostInstance>(null);
   return (
-    <View style={f.field}>
+    <View style={f.field} ref={wrap}>
       <Text style={f.label}>{label}</Text>
-      <TextInput style={f.input} value={value} onChangeText={onChange} maxLength={max} placeholder={placeholder} placeholderTextColor="#9a9db0" accessibilityLabel={label} />
+      <TextInput style={f.input} value={value} onChangeText={onChange} maxLength={max} placeholder={placeholder} placeholderTextColor="#9a9db0" accessibilityLabel={label}
+        keyboardType={keyboardType} returnKeyType="done" onFocus={() => reveal(wrap.current)} />
       {hint ? <Text style={f.hint}>{hint}</Text> : null}
     </View>
   );

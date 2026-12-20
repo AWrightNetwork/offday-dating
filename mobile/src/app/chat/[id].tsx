@@ -253,7 +253,7 @@ export default function Chat() {
         data={rows}
         keyExtractor={(r) => r.k}
         contentContainerStyle={s.list}
-        keyboardShouldPersistTaps="handled"
+        keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
         onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
         ListHeaderComponent={<>{shared[0] && <Press onPress={() => router.push({ pathname: '/day/[date]', params: { date: shared[0].date } })} accessibilityRole="link" style={{ alignSelf: 'center', minHeight: 36, justifyContent: 'center' }}><Text style={[s.sys, { color: C.blueInk, fontWeight: '800' }]}>Open your day in {shared[0].city}, {fmtDate(shared[0].date)} →</Text></Press>}<Text style={s.sys}>You matched. Keep first meetups in public places, and tell a friend or someone you work with where you’re going.</Text></>}
         renderItem={({ item }) => withStamp(item, (() => {

@@ -11,7 +11,7 @@ import Skeleton from '../components/Skeleton';
 import { reducedMotion } from '../lib/motion';
 import { supabase } from '../lib/supabase';
 import { signOutHere } from '../lib/push';
-import { cityRuns, heroLine, runDates, type CityRun, type RunStop } from '../../../lib/cityRuns';
+import { anyBothOff, cityRuns, heroLine, runDates, type CityRun, type RunStop } from '../../../lib/cityRuns';
 import { overlapTag, dateline, DAY_IDEAS } from '../../../lib/overlap';
 import { DAY_LABEL } from '../../../lib/format';
 import { limitMessage } from '../../../lib/errors';
@@ -124,7 +124,7 @@ export default function Crossroads() {
               </View>
               <Press onPress={() => { const i = rows.findIndex((x) => x.r.key === next.key); if (i >= 0) list.current?.scrollToIndex({ index: i, animated: !reducedMotion(), viewOffset: 8 }); }}
                 accessibilityRole="button" style={s.cta}>
-                <Text style={s.ctaT}>{next.people.some((p) => p.their_day === 'off') ? 'See who’s off with you' : 'See who’s there'}</Text></Press>
+                <Text style={s.ctaT}>{anyBothOff(next) ? 'See who’s off with you' : 'See who’s there'}</Text></Press>
               {/* The whole card opens the day; the ideas are words, not buttons (Aubrey, 19 Dec). */}
               <Press onPress={() => router.push({ pathname: '/day/[date]', params: { date: next.start } })} accessibilityRole="link"
                 accessibilityLabel={`Open your ${fullDay(next.start)} in ${next.city_name}`} style={s.idea}>

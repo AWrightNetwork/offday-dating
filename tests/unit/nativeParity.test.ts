@@ -155,8 +155,15 @@ console.log('nativeParity (day, route, me, plans): all checks passed');
   // Every scrolling screen or sheet that holds a city field provides the reveal, so it is never a silent no-op.
   for (const f of ['app/onboarding.tsx', 'components/Sheet.tsx', 'components/RouteEditor.tsx']) {
     assert.match(src(f), /<RevealContext\.Provider value=\{reveal\}>/, `${f} provides reveal-above-keyboard`);
-    assert.match(src(f), /revealAboveKeyboard\(scroller\)/, `${f} reveals within its own scroller`);
   }
+  for (const f of ['app/onboarding.tsx', 'components/RouteEditor.tsx']) assert.match(src(f), /revealAboveKeyboard\(scroller\)/, `${f} reveals within its own scroller`);
+  // iPhone QA, 19 Dec: a sheet sits on the keyboard on iOS and scrolls the focused field into its own view.
+  const sheet = src('components/Sheet.tsx');
+  assert.match(sheet, /keyboardWillShow/, 'the sheet follows the keyboard on iOS');
+  assert.match(sheet, /bottom: kb/, 'the sheet sits on top of the keyboard');
+  assert.match(sheet, /measureLayout\(inner/, 'the focused field is measured inside the sheet, not against the screen');
+  assert.match(sheet, /keyboardDismissMode/, 'dragging the sheet content dismisses the keyboard');
+  assert.match(src('components/ShareDateSheet.tsx'), /onFocus=\{\(\) => reveal\(wrap\.current\)\}/, 'sheet fields scroll into view when focused');
   assert.match(src('lib/reveal.ts'), /scrollResponderScrollNativeHandleToKeyboard\(node, REVEAL_GAP, true\)/, 'scrolls only as far as needed, never past the top');
 }
 console.log('nativeParity (city suggestions above the keyboard): all checks passed');

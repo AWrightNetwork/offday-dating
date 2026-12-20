@@ -12,7 +12,7 @@ import { usePhotoUrls } from '@/components/usePhotoUrls';
 import { DAY_LABEL } from '@/lib/format';
 import { limitMessage } from '@/lib/errors';
 import { overlapTag, dateline, DAY_IDEAS } from '@/lib/overlap';
-import { cityRuns, runDates, heroLine, type RunStop, type CityRun } from '@/lib/cityRuns';
+import { anyBothOff, cityRuns, runDates, heroLine, type RunStop, type CityRun } from '@/lib/cityRuns';
 
 const FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const fullDay = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return FULL[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]; };
@@ -120,7 +120,7 @@ export default function Crossroads() {
                 {next.people.length > 4 && <span className="xr-plus">+{next.people.length - 4}</span>}
               </div>
               <button type="button" className="btn xr-cta" onClick={() => jump(next.key)}>
-                {next.people.some((p) => p.their_day === 'off') ? 'See who’s off with you' : 'See who’s there'}
+                {anyBothOff(next) ? 'See who’s off with you' : 'See who’s there'}
               </button>
               {/* The whole card opens the day; the ideas are words, not buttons (Aubrey, 19 Dec). */}
               <Link className="xr-idea" href={`/day/${next.start}`}>

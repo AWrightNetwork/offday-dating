@@ -87,7 +87,7 @@ export default function Day() {
   const n = daysUntil(date!);
   return (
     <View style={s.page}>
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: insets.bottom + 40 }}>
         {back}
         <View style={s.hero}>
           <Text style={s.heroK}>{[n < 0 ? 'PAST' : inDays(n).toUpperCase(), youreLine(stop.day_type)].filter(Boolean).join(' · ')}</Text>

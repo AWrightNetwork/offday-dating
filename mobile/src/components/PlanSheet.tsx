@@ -53,7 +53,9 @@ export default function PlanSheet({ open, onClose, matchId, name, shared, onSent
       ? await supabase.rpc('suggest_plan_time', { target_plan: counter.id, ...args })
       : await supabase.rpc('propose_plan', { target_match: matchId, ...args });
     if (error) {
-      setErr(error.message.includes('not allowed') ? 'That plan was already answered. Close this and check the chat.'
+      setErr(counter && /suggest_plan_time|could not find the function|PGRST202/i.test(error.message + (error.code ?? ''))
+        ? `Suggesting another time isn't switched on yet. Tap "Can't make it", then send ${name} a new plan.`
+        : error.message.includes('not allowed') ? 'That plan was already answered. Close this and check the chat.'
         : error.message.includes('no shared city') ? `You're no longer in the same city as ${name} that day.`
         : error.message.includes('too many') ? 'You already have 3 open plans in this chat. Wait for an answer first.'
         : (limitMessage(error) ?? 'Could not send the plan. Try again.'));
@@ -69,7 +71,7 @@ export default function PlanSheet({ open, onClose, matchId, name, shared, onSent
         <Text style={f.h}>{counter ? 'Suggest another time' : 'Plan our off day'}</Text>
         <Text style={f.meta}>{counter ? `Change what doesn't work for you. ${name} can accept or suggest another time.` : `Suggest a time and a public place. ${name} can accept or suggest another time.`}</Text>
         <Text style={f.label}>Which day</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={p.row} accessibilityRole="radiogroup" accessibilityLabel="Which day">
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={p.bleed} contentContainerStyle={[p.row, p.bleedIn]} accessibilityRole="radiogroup" accessibilityLabel="Which day">
           {shared.map((x) => (
             <Press key={x.date} onPress={() => setDate(x.date)} accessibilityRole="radio" accessibilityState={{ checked: day === x.date }} style={[p.pick, day === x.date && p.on]}>
               <Text style={[p.pickB, day === x.date && p.onT]}>{fmtDate(x.date)}</Text>
@@ -83,7 +85,7 @@ export default function PlanSheet({ open, onClose, matchId, name, shared, onSent
             <Press key={k} onPress={() => setSlot(k)} accessibilityRole="radio" accessibilityState={{ checked: slot === k }} style={[p.segB, slot === k && p.segOn]}>
               <Text style={[p.segT, slot === k && p.segOnT]}>{label}</Text></Press>))}
         </View>
-        <Field label="Exact time (optional)" value={time} onChange={setTime} max={8} placeholder="7:30 PM" />
+        <Field label="Exact time (optional)" value={time} onChange={setTime} max={8} placeholder="7:30 PM" keyboardType="numbers-and-punctuation" />
         <Text style={f.label}>What</Text>
         <View style={[p.row, { flexWrap: 'wrap' }]} accessibilityRole="radiogroup" accessibilityLabel="What">
           {KINDS.map(([k, label]) => (
@@ -100,6 +102,7 @@ export default function PlanSheet({ open, onClose, matchId, name, shared, onSent
 }
 const p = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8, paddingVertical: 8, marginBottom: 8 },
+  bleed: { marginHorizontal: -18 }, bleedIn: { paddingHorizontal: 18 },   // day cards run to the sheet's edge instead of being cut at its padding
   pick: { borderRadius: 16, borderWidth: 1.5, borderColor: C.line, backgroundColor: '#fff', paddingVertical: 10, paddingHorizontal: 14 },
   pickB: { fontWeight: '800', color: C.ink, fontSize: 15 }, pickS: { color: C.mute, fontSize: 12, marginTop: 2 },
   on: { backgroundColor: C.blue, borderColor: C.blue }, onT: { color: '#fff' },

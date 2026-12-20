@@ -122,7 +122,7 @@ export default function RouteEditor({ embedded = false }: { embedded?: boolean }
           <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={C.ink} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round"><Path d="M15 5l-7 7 7 7" /></Svg></Press>
         <Text style={s.h1} accessibilityRole="header">My travel schedule</Text>
       </View>
-      <RevealContext.Provider value={reveal}><ScrollView ref={scroller} contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>{body}</ScrollView></RevealContext.Provider>
+      <RevealContext.Provider value={reveal}><ScrollView keyboardDismissMode="interactive" ref={scroller} contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40 }} automaticallyAdjustKeyboardInsets>{body}</ScrollView></RevealContext.Provider>
       {sheet}
     </View>
   );

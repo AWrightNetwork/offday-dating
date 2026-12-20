@@ -54,14 +54,20 @@ export function runDates(r: Pick<CityRun, 'start' | 'end'>): string {
   return r.start === r.end ? f(a) : `${f(a)} – ${f(b)}`;
 }
 
+/** True when someone in the run is off on a day you're off too (the hero's "See who's off with you"). */
+export function anyBothOff(r: CityRun): boolean { return r.people.some((p) => p.their_day === 'off' && p.my_day === 'off'); }
+
 /** "Maya and Jordan are off too. Sam lives there." for the hero. */
 export function heroLine(r: CityRun): string {
-  const off = r.people.filter((p) => p.their_day === 'off').map((p) => p.first_name);
+  const both = (p: PersonInRun) => p.their_day === 'off' && p.my_day === 'off';
+  const offP = r.people.filter((p) => p.their_day === 'off');
+  const off = offP.map((p) => p.first_name);
+  const too = offP.every(both);   // "too" only when you're off that day as well (iPhone QA, 19 Dec)
   const locals = r.people.filter((p) => p.is_local && p.their_day !== 'off').map((p) => p.first_name);
   const others = r.people.length - off.length - locals.length;
   const list = (n: string[]) => (n.length <= 2 ? n.join(' and ') : `${n.slice(0, 2).join(', ')} and ${n.length - 2} more`);
   const parts: string[] = [];
-  if (off.length) parts.push(`${list(off)} ${off.length === 1 ? 'is' : 'are'} off too.`);
+  if (off.length) parts.push(`${list(off)} ${off.length === 1 ? 'is' : 'are'} off${too ? ' too' : ''}.`);
   if (locals.length) parts.push(`${list(locals)} ${locals.length === 1 ? 'lives' : 'live'} there.`);
   if (others > 0) parts.push(`${others} more ${others === 1 ? 'is' : 'are'} in town.`);
   return parts.join(' ');
