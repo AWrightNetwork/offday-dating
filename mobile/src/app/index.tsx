@@ -98,7 +98,7 @@ export default function Crossroads() {
     <View style={{ flex: 1, backgroundColor: C.page }}>
       <FlatList
         ref={list}
-        contentInsetAdjustmentBehavior="automatic"
+        contentInsetAdjustmentBehavior="never"
         contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: tabSpace(insets.bottom) }}
         onScrollToIndexFailed={(i) => list.current?.scrollToOffset({ offset: i.averageItemLength * i.index, animated: !reducedMotion() })}
         data={rows}
