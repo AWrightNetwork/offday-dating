@@ -85,3 +85,5 @@
 .xr-label { font-size: 12px; font-weight: 800; letter-spacing: .1em; color: var(--mute); }
 .xr-idea .meta { margin: 0; font-size: 13px; display: block; }
 .xr-head h1 { font-family: var(--display); font-weight: 600; font-size: 32px; }
+
+.xr-hint { margin: 8px 4px 0; font-size: 13px; }   /* what the selected filter shows (19 Dec) */

@@ -11,7 +11,7 @@ import Skeleton from '../components/Skeleton';
 import { reducedMotion } from '../lib/motion';
 import { supabase } from '../lib/supabase';
 import { signOutHere } from '../lib/push';
-import { anyBothOff, offOn, cityRuns, heroLine, runDates, type CityRun, type RunStop } from '../../../lib/cityRuns';
+import { anyBothOff, filterRuns, FILTER_HINT, offOn, cityRuns, heroLine, runDates, type CityRun, type RunStop } from '../../../lib/cityRuns';
 import { overlapTag, dateline, DAY_IDEAS } from '../../../lib/overlap';
 import { DAY_LABEL } from '../../../lib/format';
 import { limitMessage } from '../../../lib/errors';
@@ -75,8 +75,7 @@ export default function Crossroads() {
   if (status && status !== 'approved') return <Redirect href="/pending" />;
 
   const all = runs ?? [];
-  const shown = all.map((r) => ({ ...r, people: r.people.filter((p) => filter === 'all' || (filter === 'off' ? p.tier < 2 : !!p.match_id)) }))
-    .filter((r) => r.people.length > 0);
+  const shown = filterRuns(all, filter);
   const next = all.find((r) => r.people.length > 0);
   const empty = all.filter((r) => r.people.length === 0).length;
   let lastMonth = '';
@@ -145,6 +144,7 @@ export default function Crossroads() {
               <Press key={k} onPress={() => setFilter(k)} accessibilityRole="radio" accessibilityState={{ checked: filter === k }} style={[s.segB, filter === k && s.segOn]}>
                 <Text style={s.segT}>{label}</Text></Press>))}
           </View>}
+          {runs && runs.length > 0 && <Text style={s.hint} accessibilityLiveRegion="polite">{FILTER_HINT[filter]}</Text>}
           {runs && runs.length > 0 && shown.length === 0 && next && <Text style={s.meta}>{filter === 'off' ? 'No off-day overlaps yet.' : 'None of your matches cross your route yet.'}</Text>}
         </>}
         ListEmptyComponent={runs === null ? <Skeleton kind="runs" /> : runs.length === 0 ? (
@@ -161,6 +161,9 @@ export default function Crossroads() {
                 <View style={s.place}>
                   <Text style={s.city}>{r.city_name}</Text>
                   <Text style={s.small}>{r.country === 'US' || r.country === 'CA' ? r.region ?? r.country : r.country} · {runDates(r)}</Text>
+                </View>
+                {/* Your day and the day links always sit on their own row, so one-day and two-day stops line up (iPhone QA, 19 Dec). */}
+                <View style={s.dayRow}>
                   <Text style={[s.daytag, r.days.some((d) => d.my_day === 'off') && s.daytagOff]}>You: {kinds.length > 1 ? kinds.join(', then ') : DAY_LABEL[r.days[0].my_day]}</Text>
                   {r.is_home && <Text style={s.daytag}>Home</Text>}
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12 }}>{r.days.map((d) => (
@@ -215,6 +218,7 @@ function Note({ title, body, action }: { title: string; body: string; action?: R
 }
 
 const s = StyleSheet.create({
+  hint: { fontSize: 13, color: C.mute, marginTop: 8, marginHorizontal: 4 },   // what the selected filter shows (19 Dec)
   xrHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 8 },
   h1: { fontFamily: F.display, fontSize: TYPE.title, letterSpacing: -0.6, color: C.ink },
   privacy: { fontSize: 13, color: C.mute, marginTop: 2 },
@@ -239,6 +243,7 @@ const s = StyleSheet.create({
   month: { fontSize: 13, fontWeight: '800', color: C.mute, letterSpacing: 0.3, marginTop: 18, marginBottom: 8, marginHorizontal: 4 },
   stop: { backgroundColor: '#fff', borderRadius: 18, padding: 14, marginBottom: 10, shadowColor: '#1b1b1f', shadowOpacity: 0.07, shadowRadius: 26, shadowOffset: { width: 0, height: 10 }, elevation: 3 },
   place: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 6, rowGap: 4, marginBottom: 4 },
+  dayRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 4, marginBottom: 4 },
   city: { fontFamily: F.display, fontSize: TYPE.header, letterSpacing: -0.2, color: C.ink },
   small: { color: C.mute, fontWeight: '600', fontSize: 13 },
   daytag: { fontSize: 11, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: '#eceef4', overflow: 'hidden', color: C.ink },

@@ -172,6 +172,9 @@ console.log('nativeParity (day, route, me, plans): all checks passed');
   assert.match(sheetSrc, /onPanResponderTerminate: settle/, 'an interrupted drag springs back');
   assert.match(sheetSrc, /bounces=\{false\}/, 'no bounce at the top, so a downward drag reaches the sheet on iPhone');
   assert.match(sheetSrc, /LayoutAnimation\.configureNext/, 'the sheet moves with the keyboard instead of jumping');
+  // Crossroads filters share one rule and one explanation on app and web.
+  assert.match(src('app/index.tsx'), /filterRuns\(all, filter\)/); assert.match(src('app/index.tsx'), /FILTER_HINT\[filter\]/);
+  assert.match(src('../../app/(app)/crossroads/page.tsx'), /filterRuns\(runs, filter\)/); assert.match(src('../../app/(app)/crossroads/page.tsx'), /FILTER_HINT\[filter\]/);
   // iPhone QA, 19 Dec (Build 5): chat stays on the latest message when the keyboard opens; no gap above the keyboard.
   const chat = src('app/chat/[id].tsx');
   assert.match(chat, /keyboardDidShow', \(\) => toEnd\(true\)/, 'opening the keyboard scrolls to the latest message');

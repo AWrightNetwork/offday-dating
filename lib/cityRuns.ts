@@ -84,3 +84,15 @@ export function heroLine(r: CityRun): string {
   if (others > 0) parts.push(`${others} more ${others === 1 ? 'is' : 'are'} in town.`);
   return parts.join(' ');
 }
+
+/** Crossroads filters. Off days = a day you share a city when you, they or both are off (both off comes first). */
+export type RunFilter = 'all' | 'off' | 'matches';
+export const FILTER_HINT: Record<RunFilter, string> = {
+  all: 'Everyone on your route, on the days you share a city.',
+  off: 'Days when you, they or both of you are off. Both off comes first.',
+  matches: 'Only people you’ve matched with.',
+};
+export function filterRuns(runs: CityRun[], f: RunFilter): CityRun[] {
+  return runs.map((r) => ({ ...r, people: r.people.filter((p) => f === 'all' || (f === 'off' ? p.tier < 2 : !!p.match_id)) }))
+    .filter((r) => r.people.length > 0);
+}

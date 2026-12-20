@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { anyBothOff, offOn, stripDates, cityRuns, runDates, heroLine, type RunStop, type RunPerson } from '../../lib/cityRuns.ts';
+import { filterRuns, FILTER_HINT, anyBothOff, offOn, stripDates, cityRuns, runDates, heroLine, type RunStop, type RunPerson } from '../../lib/cityRuns.ts';
 
 const P = (id: string, tier: 0 | 1 | 2, extra: Partial<RunPerson> = {}): RunPerson => ({
   id, first_name: id[0].toUpperCase() + id.slice(1), role_title: null, their_day: tier === 0 ? 'off' : 'show', photo: null,
@@ -41,4 +41,16 @@ assert.equal(stripDates({ start: '2026-12-29', end: '2026-12-30' }), 'Dec 29–3
 assert.equal(stripDates({ start: '2026-12-31', end: '2027-01-01' }), 'Dec 31–Jan 1');
 assert.equal(offOn(dal, '2026-12-29'), false, 'working in Dallas: no date ideas');
 assert.equal(offOn(chi, '2026-12-26'), true);
+// Filters genuinely differ with mixed data (iPhone QA, 19 Dec: with one matched, off person they looked identical).
+const mix = cityRuns([
+  S('2027-01-05', 'Austin', 'off', [P('dee', 0), P('eli', 2, { match_id: 'm5' })]),     // Dee both off; Eli both working, matched
+  S('2027-01-07', 'Reno', 'show', [P('fay', 1, { their_day: 'off' })]),                 // Fay off, you working
+  S('2027-01-09', 'Boise', 'show', [P('gus', 2)]),                                       // Gus both working
+]);
+const ids = (f: 'all' | 'off' | 'matches') => filterRuns(mix, f).flatMap((r) => r.people.map((p) => p.id)).sort();
+assert.deepEqual(ids('all'), ['dee', 'eli', 'fay', 'gus']);
+assert.deepEqual(ids('off'), ['dee', 'fay'], 'off days: you, they or both off');
+assert.deepEqual(ids('matches'), ['eli']);
+assert.equal(filterRuns(mix, 'matches').length, 1, 'stops with nobody left are dropped');
+assert.match(FILTER_HINT.off, /you, they or both/);
 console.log('cityRuns: all checks passed');

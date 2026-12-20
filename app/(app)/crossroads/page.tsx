@@ -12,7 +12,7 @@ import { usePhotoUrls } from '@/components/usePhotoUrls';
 import { DAY_LABEL } from '@/lib/format';
 import { limitMessage } from '@/lib/errors';
 import { overlapTag, dateline, DAY_IDEAS } from '@/lib/overlap';
-import { anyBothOff, offOn, cityRuns, runDates, stripDates, heroLine, type RunStop, type CityRun } from '@/lib/cityRuns';
+import { anyBothOff, filterRuns, FILTER_HINT, offOn, cityRuns, runDates, stripDates, heroLine, type RunStop, type CityRun } from '@/lib/cityRuns';
 
 const FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const fullDay = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return FULL[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]; };
@@ -47,9 +47,7 @@ export default function Crossroads() {
 
   const urls = usePhotoUrls((stops ?? []).flatMap((s) => s.people.map((p) => p.photo)));
   const runs = useMemo(() => cityRuns(stops ?? []), [stops]);
-  const shown = useMemo(() => runs.map((r) => ({
-    ...r, people: r.people.filter((p) => filter === 'all' || (filter === 'off' ? p.tier < 2 : !!p.match_id)),
-  })).filter((r) => r.people.length > 0), [runs, filter]);
+  const shown = useMemo(() => filterRuns(runs, filter), [runs, filter]);
   const next = runs.find((r) => r.people.length > 0);
   const empty = runs.filter((r) => r.people.length === 0).length;
 
@@ -143,6 +141,7 @@ export default function Crossroads() {
               <button key={k} aria-pressed={filter === k} onClick={() => setFilter(k)}>{label}</button>
             ))}
           </div>
+          <p className="meta xr-hint" aria-live="polite">{FILTER_HINT[filter]}</p>
 
           {shown.length === 0 && next && (
             <p className="meta" style={{ textAlign: 'center', margin: '24px 0' }}>
