@@ -1,7 +1,7 @@
 // Crossroads home: the same `crossroads` database function and the same city-run grouping (../../../lib/cityRuns.ts)
 // the website uses, so both show identical results.
 import React, { useCallback, useRef, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSession } from '../lib/session';
@@ -98,8 +98,8 @@ export default function Crossroads() {
     <View style={{ flex: 1, backgroundColor: C.page }}>
       <FlatList
         ref={list}
-        contentInsetAdjustmentBehavior="never"
-        contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: tabSpace(insets.bottom) }}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ paddingTop: Platform.OS === 'ios' ? 8 : insets.top + 8, paddingHorizontal: 16, paddingBottom: tabSpace(insets.bottom) }}
         onScrollToIndexFailed={(i) => list.current?.scrollToOffset({ offset: i.averageItemLength * i.index, animated: !reducedMotion() })}
         data={rows}
         keyExtractor={(x) => x.r.key}

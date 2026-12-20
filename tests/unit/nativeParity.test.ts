@@ -165,13 +165,18 @@ console.log('nativeParity (day, route, me, plans): all checks passed');
   assert.match(src('components/RouteStrip.tsx'), /stripDates\(r\)/, 'route strip uses the short dates');
   assert.match(src('app/index.tsx'), /offOn\(next, next\.start\) &&/, 'date ideas only on a day off');
   assert.match(src('../../app/(app)/crossroads/page.tsx'), /offOn\(next, next\.start\) &&/, 'web: date ideas only on a day off');
+  // Swipe down to close works from the content at its top, and a taken-away gesture springs back.
+  assert.match(sheet, /onMoveShouldSetPanResponderCapture: \(_e, g\) => offset\.current <= 0/, 'sheet closes by dragging its content down from the top');
+  assert.match(sheet, /onPanResponderTerminate: settle/, 'an interrupted drag springs back');
+  assert.match(sheet, /contentOffset\.y < -70\) closeRef\.current\(\)/, 'a firm pull past the top closes on iPhone');
   // iPhone QA, 19 Dec (Build 5): chat stays on the latest message when the keyboard opens; no gap above the keyboard.
   const chat = src('app/chat/[id].tsx');
   assert.match(chat, /keyboardDidShow', \(\) => toEnd\(true\)/, 'opening the keyboard scrolls to the latest message');
   assert.match(chat, /paddingBottom: kbOpen \? 8/, 'no home-bar gap above the keyboard');
   assert.match(chat, /atEnd\.current = true;/, 'sending returns to the latest message');
   // iPhone QA, 19 Dec: Crossroads pads for the status bar itself, so iOS must not add the same space again.
-  assert.doesNotMatch(src('app/index.tsx'), /contentInsetAdjustmentBehavior="automatic"/, 'no doubled top space on Crossroads');
+  // On iPhone the system adds it (so the pull-to-refresh spinner sits below the status bar); Android pads itself.
+  assert.match(src('app/index.tsx'), /paddingTop: Platform\.OS === 'ios' \? 8 : insets\.top \+ 8/, 'no doubled top space on Crossroads, spinner visible');
   // iPhone QA, 19 Dec: a sheet sits on the keyboard on iOS and scrolls the focused field into its own view.
   const sheet = src('components/Sheet.tsx');
   assert.match(sheet, /keyboardWillShow/, 'the sheet follows the keyboard on iOS');

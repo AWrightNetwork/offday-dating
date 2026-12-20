@@ -110,6 +110,7 @@ export default function SwipeDeck({ cards, photos, busy, onDecide, onOpen }: {
       if (v) commitRef.current(v === 'like'); else spring();
     },
     onPanResponderTerminate: () => spring(),
+    onPanResponderTerminationRequest: () => false,   // a swipe in progress is not handed to the screen behind (iPhone QA, 19 Dec)
   })).current;
 
   if (!top) return null;

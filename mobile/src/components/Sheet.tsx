@@ -58,13 +58,27 @@ export default function Sheet({ open, onClose, title, children, titleHidden = fa
     }
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const closeRef = useRef(onClose); closeRef.current = onClose;
+  // Swipe down to close (iPhone QA, 19 Dec): from the handle, and from the content too once it is scrolled to the
+  // top (as iOS sheets do). If the system takes the gesture away part-way, the sheet springs back instead of
+  // staying half pulled down.
+  const settle = () => Animated.timing(y, { toValue: 0, duration: 200, easing: easeEnter, useNativeDriver: true }).start();
+  const drag = {
+    onPanResponderGrant: () => Keyboard.dismiss(),
+    onPanResponderMove: (_e: unknown, g: { dy: number }) => { y.setValue(Math.max(0, g.dy)); },
+    onPanResponderRelease: (_e: unknown, g: { dy: number; vy: number }) => {
+      if (g.dy > h.current / 3 || (g.vy > 0.5 && g.dy > 24)) closeRef.current();
+      else settle();
+    },
+    onPanResponderTerminate: settle,
+    onPanResponderTerminationRequest: () => false,
+  };
   const pan = useRef(PanResponder.create({
     onMoveShouldSetPanResponder: (_e, g) => g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx),
-    onPanResponderMove: (_e, g) => { if (g.dy > 0) y.setValue(g.dy); },
-    onPanResponderRelease: (_e, g) => {
-      if (g.dy > h.current / 3 || g.vy > 0.5) closeRef.current();
-      else Animated.timing(y, { toValue: 0, duration: 200, easing: easeEnter, useNativeDriver: true }).start();
-    },
+    ...drag,
+  })).current;
+  const bodyPan = useRef(PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (_e, g) => offset.current <= 0 && g.dy > 10 && g.dy > Math.abs(g.dx) * 2,
+    ...drag,
   })).current;
   if (!shown) return null;
   return (
@@ -76,10 +90,11 @@ export default function Sheet({ open, onClose, title, children, titleHidden = fa
         <Animated.View style={[s.sheet, ios && { bottom: kb, maxHeight: maxH }, { opacity: fade, transform: [{ translateY: y }] }]} onLayout={(e) => { h.current = e.nativeEvent.layout.height; }}
           accessibilityViewIsModal accessibilityLabel={titleHidden ? title : undefined}>
           <View {...pan.panHandlers} style={s.grab}><View style={s.handle} />{!titleHidden && <Text style={s.title} accessibilityRole="header">{title}</Text>}</View>
-          <RevealContext.Provider value={reveal}><ScrollView ref={scroller} style={{ flexShrink: 1 }} contentContainerStyle={[s.body, kb > 0 && { paddingBottom: 16 }]}
+          <RevealContext.Provider value={reveal}><View style={{ flexShrink: 1 }} {...bodyPan.panHandlers}><ScrollView ref={scroller} style={{ flexShrink: 1 }} contentContainerStyle={[s.body, kb > 0 && { paddingBottom: 16 }]}
             keyboardShouldPersistTaps="handled" keyboardDismissMode={ios ? 'interactive' : 'on-drag'} nestedScrollEnabled scrollEventThrottle={32}
             onScroll={(e) => { offset.current = e.nativeEvent.contentOffset.y; }}
-            onLayout={(e) => { viewH.current = e.nativeEvent.layout.height; if (focused.current) setTimeout(() => reveal(focused.current), 30); }}>{children}</ScrollView></RevealContext.Provider>
+            onScrollEndDrag={(e) => { if (ios && e.nativeEvent.contentOffset.y < -70) closeRef.current(); }}
+            onLayout={(e) => { viewH.current = e.nativeEvent.layout.height; if (focused.current) setTimeout(() => reveal(focused.current), 30); }}>{children}</ScrollView></View></RevealContext.Provider>
         </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
@@ -88,7 +103,7 @@ export default function Sheet({ open, onClose, title, children, titleHidden = fa
 const s = StyleSheet.create({
   scrim: { backgroundColor: 'rgba(15,18,40,.45)' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '88%', backgroundColor: '#fff', borderTopLeftRadius: 28, borderTopRightRadius: 28 },
-  grab: { alignItems: 'center', paddingTop: 10, paddingBottom: 6 },
+  grab: { alignItems: 'center', paddingTop: 10, paddingBottom: 6, minHeight: 32 },
   handle: { width: 40, height: 5, borderRadius: 3, backgroundColor: C.line, marginBottom: 10 },
   title: { fontSize: 15, fontWeight: '700', color: C.mute },
   body: { padding: 18, paddingBottom: 40, gap: 10 },
