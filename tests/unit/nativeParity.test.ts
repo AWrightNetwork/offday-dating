@@ -166,9 +166,10 @@ console.log('nativeParity (day, route, me, plans): all checks passed');
   assert.match(src('app/index.tsx'), /offOn\(next, next\.start\) &&/, 'date ideas only on a day off');
   assert.match(src('../../app/(app)/crossroads/page.tsx'), /offOn\(next, next\.start\) &&/, 'web: date ideas only on a day off');
   // Swipe down to close works from the content at its top, and a taken-away gesture springs back.
-  assert.match(sheet, /onMoveShouldSetPanResponderCapture: \(_e, g\) => offset\.current <= 0/, 'sheet closes by dragging its content down from the top');
-  assert.match(sheet, /onPanResponderTerminate: settle/, 'an interrupted drag springs back');
-  assert.match(sheet, /contentOffset\.y < -70\) closeRef\.current\(\)/, 'a firm pull past the top closes on iPhone');
+  const sheetSrc = src('components/Sheet.tsx');
+  assert.match(sheetSrc, /onMoveShouldSetPanResponderCapture: \(_e, g\) => offset\.current <= 0/, 'sheet closes by dragging its content down from the top');
+  assert.match(sheetSrc, /onPanResponderTerminate: settle/, 'an interrupted drag springs back');
+  assert.match(sheetSrc, /contentOffset\.y < -70\) closeRef\.current\(\)/, 'a firm pull past the top closes on iPhone');
   // iPhone QA, 19 Dec (Build 5): chat stays on the latest message when the keyboard opens; no gap above the keyboard.
   const chat = src('app/chat/[id].tsx');
   assert.match(chat, /keyboardDidShow', \(\) => toEnd\(true\)/, 'opening the keyboard scrolls to the latest message');
