@@ -102,4 +102,11 @@ needs to carry on without re-learning: where things are, how to build and test, 
   alarm, and note that a push touching scripts/ios-e2e.sh or ios-flows on native-journey starts a 3-hour Mac run.
 - iOS flows (mobile/.maestro/ios-flows) must follow every Android flow change that touches the same screens. Before a
   run, diff each against its Android twin and check new targets against accessibilityLabel (see the selector trap).
+- Sounds: one rule for web and app in lib/soundGate.ts (never two within a second, the match chime always plays).
+  Don't add a private timer in either feedback.ts; nativeParity fails on one.
+- Photos kept on the phone (expo-image memory and disk cache) are removed by signOutHere (mobile/src/lib/photoDisk.ts),
+  which account deletion also ends in. The Android journey checks it: after 05h/05i (sign out, back in) the first
+  "me hero" timing mark must read "from none". Any new sign-out path must go through signOutHere.
+- Privacy policy gaps for the apps (on-phone photos, push, crash reports): draft in docs/ops/PRIVACY-POLICY-APP-DRAFT.md,
+  waiting on Aubrey with W4. Never edit app/privacy/page.tsx without her approval of the wording.
 - CI on mobile-app has the same hashFiles bug; it is fixed when native-journey is merged into it at release.

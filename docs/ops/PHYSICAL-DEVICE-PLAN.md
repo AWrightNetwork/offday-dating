@@ -114,6 +114,13 @@ with an off day.
    - Crossroads: the line under the filters explains each one; the pull-to-refresh spinner sits below the status bar;
      your day and its links on their own row; date ideas only on days off; whole city names with short dates.
    - Discover: a swipe in progress keeps following the finger.
+   - Photos kept on the phone (sheet row 2.10): after closing the app completely, photos you have seen show at once
+     on weak signal, with the same crop.
+7d. **Added 21 Dec (sheet rows 9.3 and 8.7; 63 checks in all).**
+   - Sign-out clears the phone's photos (next build after Build 6): Off Day's storage in the phone's settings drops
+     after signing out; signing back in downloads your photo again.
+   - Sounds: two messages within a second give one sound, never two on top of each other; the match chime always
+     plays.
 8. **Account deletion.**
    - Delete one test account: you're back at sign-in.
    - The admin confirms that the profile, photos and messages are gone.
