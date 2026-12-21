@@ -35,9 +35,12 @@ export const timedFetch: typeof fetch | undefined = ON
   }
   : undefined;
 
-/** Photo load time, from the image starting to load to it showing. */
-export function imageTimer(label: string) {
+/** Photo load time, and where it came from: the phone's cache ('disk' or 'memory') or the network ('none'). */
+export function imageTimer(label: string): { onLoadStart?: () => void; onLoad?: (e: { cacheType?: string }) => void } {
   if (!ON) return {};
   let t0 = 0;
-  return { onLoadStart: () => { t0 = Date.now(); }, onLoad: () => { if (t0) console.log(`[perf] image ${label} ${Date.now() - t0}ms`); t0 = 0; } };
+  return {
+    onLoadStart: () => { t0 = Date.now(); },
+    onLoad: (e) => { console.log(`[perf] image ${label} ${t0 ? Date.now() - t0 : 0}ms from ${e?.cacheType ?? 'unknown'}`); t0 = 0; },
+  };
 }

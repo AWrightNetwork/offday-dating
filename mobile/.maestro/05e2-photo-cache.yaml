@@ -1,0 +1,24 @@
+# Photo cache (approved 20 Dec): open Me so your photo loads, close the app completely, reopen it and open Me again.
+# The harness then checks the timing marks: after the restart the photo must come from the phone, not the network.
+appId: com.offdaydating.app
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Crossroads"
+    timeout: 60000
+- tapOn: "Me"
+- extendedWaitUntil:
+    visible: "Your main photo"
+    timeout: 20000
+- waitForAnimationToEnd
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Crossroads"
+    timeout: 60000
+- tapOn: "Me"
+- extendedWaitUntil:
+    visible: "Your main photo"
+    timeout: 20000
+- waitForAnimationToEnd

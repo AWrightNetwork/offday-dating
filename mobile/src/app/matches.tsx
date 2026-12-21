@@ -3,7 +3,8 @@
 // long-press: the full safety menu), and chats ended in the last 30 days, which can still be reported.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { screenTimer } from '../lib/perf';
-import { Animated, Easing, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, ScrollView, StyleSheet, Text, View } from 'react-native';
+import CachedPhoto from '../components/Photo';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C } from '../lib/motionTokens';
@@ -70,7 +71,7 @@ export default function Matches() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 14, paddingBottom: 16 }}>
               {fresh.map((r) => (
                 <Press key={r.match_id} onPress={() => open(r)} accessibilityRole="link" accessibilityLabel={`${r.first_name}, new match`} style={s.fresh}>
-                  <View style={s.ring}>{r.photo_path && urls[r.photo_path] ? <Image source={{ uri: urls[r.photo_path] }} style={{ width: '100%', height: '100%' }} /> : <Text style={s.ringT}>{r.first_name.charAt(0)}</Text>}</View>
+                  <View style={s.ring}>{r.photo_path && urls[r.photo_path] ? <CachedPhoto uri={urls[r.photo_path]} style={{ width: '100%', height: '100%' }} /> : <Text style={s.ringT}>{r.first_name.charAt(0)}</Text>}</View>
                   <Text style={s.freshB} numberOfLines={1}>{r.first_name}</Text>
                   <Text style={s.freshS}>{r.next_shared ? fmtDate(r.next_shared) : 'Say hi'}</Text>
                 </Press>))}

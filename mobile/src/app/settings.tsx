@@ -1,7 +1,8 @@
 // Settings: the native home of the web's Me → Notifications switches. Sounds (off by default), vibration for key
 // moments (on by default) and Reduce motion. All saved on this device only. Wording follows the website.
 import { useEffect, useState } from 'react';
-import { Image, Linking, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import CachedPhoto from '../components/Photo';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { supabase } from '../lib/supabase';
@@ -65,7 +66,7 @@ function You() {
   return (
     <View style={{ gap: 12 }}>
       <View style={s.hero}>
-        {photo ? <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel="Your main photo" />
+        {photo ? <CachedPhoto uri={photo} style={StyleSheet.absoluteFill} accessibilityLabel="Your main photo" perfLabel="me hero" />
           : <Text style={s.heroIni}>{card?.first_name.charAt(0) ?? ''}</Text>}
         <LinearGradient pointerEvents="none" colors={['rgba(8,12,26,0)', 'rgba(8,12,26,0.85)']} locations={[0, 0.7]} style={s.heroFade} />
         <Press onPress={() => router.push('/me/preview')} accessibilityRole="button" accessibilityLabel="Preview my profile" style={s.preview}>

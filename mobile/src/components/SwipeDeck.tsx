@@ -3,8 +3,8 @@
 // commit past 35% of the card width or on a deliberate flick, gentle resistance past 40%, tilt = dx / 40, LIKE / PASS
 // stamps fade in. Under reduced motion the card still follows the finger but leaves with a 120 ms fade.
 import { useEffect, useRef, useState } from 'react';
-import { imageTimer } from '../lib/perf';
-import { Animated, Image, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import CachedPhoto, { photoShape } from './Photo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { follow, verdict, tilt } from '../../../lib/swipe';
@@ -44,7 +44,7 @@ function useShapes(urls: string[]) {
     let live = true;
     for (const u of urls) {
       if (!u || shapes[u] !== undefined) continue;
-      Image.getSize(u, (w, h) => { if (live) setShapes((m) => ({ ...m, [u]: w / h })); }, () => { if (live) setShapes((m) => ({ ...m, [u]: 0 })); });
+      photoShape(u).then((r) => { if (live) setShapes((m) => ({ ...m, [u]: r })); });
     }
     return () => { live = false; };
   }, [urls.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -54,11 +54,11 @@ function useShapes(urls: string[]) {
 function Photo({ uri, shape, top, width, tone, initial }: { uri?: string; shape?: number; top: number; width: number; tone: string; initial: string }) {
   if (!uri) return <View style={[StyleSheet.absoluteFill, s.center, { backgroundColor: tone }]}><Text style={s.ini}>{initial}</Text></View>;
   const fit = shape ? photoFit(shape, 1) : 'fill';
-  if (fit === 'fill') return <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors {...imageTimer('discover photo')} />;
+  if (fit === 'fill') return <CachedPhoto uri={uri} style={StyleSheet.absoluteFill} perfLabel="discover photo" />;
   // Square and landscape photos: the 4:5 card on a dark ground, so nothing important is cropped away.
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: '#141a2e' }]}>
-      <Image source={{ uri }} resizeMode="cover" accessibilityIgnoresInvertColors
+      <CachedPhoto uri={uri} perfLabel="discover photo"
         style={{ position: 'absolute', left: 16, top, width: width - 32, aspectRatio: 4 / 5, borderRadius: 24 }} />
     </View>
   );

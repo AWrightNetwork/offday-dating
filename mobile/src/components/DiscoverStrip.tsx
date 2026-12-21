@@ -1,7 +1,8 @@
 // "How you appear in Discover" (approved 19 Dec): each of your photos at this phone's screen shape, cropped and worded
 // exactly as Discover shows it (lib/discoverPhoto), so you can reorder photos if the words cover your face.
 import { useEffect, useState } from 'react';
-import { Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import CachedPhoto, { photoShape } from './Photo';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { layerFor, photoFit } from '../../../lib/discoverPhoto';
@@ -19,7 +20,7 @@ export default function DiscoverStrip({ card }: { card: Card }) {
   const urls = usePhotoUrls(paths);
   const [shapes, setShapes] = useState<Record<string, number>>({});
   useEffect(() => {
-    for (const p of paths) { const u = urls[p]; if (u && shapes[u] === undefined) Image.getSize(u, (w, h) => setShapes((m) => ({ ...m, [u]: w / h })), () => setShapes((m) => ({ ...m, [u]: 0 }))); }
+    for (const p of paths) { const u = urls[p]; if (u && shapes[u] === undefined) photoShape(u).then((r) => setShapes((m) => ({ ...m, [u]: r }))); }
   }, [paths.map((p) => urls[p]).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   const mw = Math.floor((W - 32 - 16) / 3), k = mw / W, mh = Math.round(H * k);
   const role = roleLine(card.role_title, card.role_category);
@@ -34,8 +35,8 @@ export default function DiscoverStrip({ card }: { card: Card }) {
           return (
             <View key={p} style={{ width: mw, gap: 4 }}>
               <View style={[s.phone, { width: mw, height: mh }]}>
-                {u ? (fit === 'fill' ? <Image source={{ uri: u }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-                  : <Image source={{ uri: u }} resizeMode="cover" style={{ position: 'absolute', left: 16 * k, top: (insets.top + 92) * k, width: (W - 32) * k, aspectRatio: 4 / 5, borderRadius: 24 * k }} />) : null}
+                {u ? (fit === 'fill' ? <CachedPhoto uri={u} style={StyleSheet.absoluteFill} />
+                  : <CachedPhoto uri={u} style={{ position: 'absolute', left: 16 * k, top: (insets.top + 92) * k, width: (W - 32) * k, aspectRatio: 4 / 5, borderRadius: 24 * k }} />) : null}
                 <LinearGradient colors={['rgba(8,12,26,0)', 'rgba(8,12,26,0.78)', 'rgba(8,12,26,0.96)']} locations={[0, 0.42, 0.78]}
                   style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: (L.small ? 420 : 560) * k }} />
                 <View style={{ position: 'absolute', left: 20 * k, right: 20 * k, bottom: L.text * k, gap: 2 }}>

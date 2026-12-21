@@ -2,7 +2,8 @@
 // Like the web, every photo is re-encoded on the phone before upload (resized to 1600 px, JPEG), so location and
 // camera details (EXIF) never leave the device. Same `photos` bucket and table, same paths.
 import { useCallback, useEffect, useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import CachedPhoto from './Photo';
 import * as ImagePicker from 'expo-image-picker';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import Press from './Press';
@@ -68,7 +69,7 @@ export default function PhotoManager({ uid, onCount }: { uid: string; onCount?: 
       <View style={s.grid}>
         {photos.map((p, i) => (
           <View key={p.id} style={s.slot}>
-            {urls[p.storage_path] ? <Image source={{ uri: urls[p.storage_path] }} style={StyleSheet.absoluteFill} accessibilityLabel={i === 0 ? 'Main photo' : `Photo ${i + 1}`} /> : null}
+            {urls[p.storage_path] ? <CachedPhoto uri={urls[p.storage_path]} style={StyleSheet.absoluteFill} accessibilityLabel={i === 0 ? 'Main photo' : `Photo ${i + 1}`} /> : null}
             {i === 0 && <Text style={s.main}>Main</Text>}
             {i > 0 && confirming !== p.id && ordering !== p.id && (
               <Press onPress={() => setOrdering(p.id)} accessibilityRole="button" accessibilityLabel={`Photo ${i + 1}: make main or move`} style={StyleSheet.absoluteFill}><View /></Press>)}

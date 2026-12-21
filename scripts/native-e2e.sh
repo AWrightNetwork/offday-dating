@@ -68,6 +68,11 @@ $H checkDeclinedAndPassed;                                    pass "Backend: Bea
 run "$F/05d-report-block.yaml";                               pass "Reported and blocked Bea from the chat menu"
 $H checkBlockedAndReported;                                   pass "Backend: report saved for the team, block saved, chat ended for both"
 run "$F/05e-edit-profile.yaml";                               pass "Edited the profile on the phone (role) and saved"
+run "$F/05e2-photo-cache.yaml"
+# The first Me visit may load the photo from the network or memory; after the full restart it must come from the phone.
+if grep '^05e2-photo-cache: image me hero' "$OUT/perf.txt" | tail -1 | grep -qE 'from (disk|memory)'; then
+  pass "Photo cache: after closing and reopening the app, your photo loaded from the phone ($(grep '^05e2-photo-cache: image me hero' "$OUT/perf.txt" | tail -1 | sed 's/^.*hero //'))"
+else echo "✗ Photo cache: after the restart the photo did not come from the phone:"; grep '^05e2-photo-cache' "$OUT/perf.txt"; exit 1; fi
 $H checkProfileEdited;                                        pass "Backend: the new role is saved; verification and birth date untouched"
 $H deeLikesAri;                                               pass "Backend: Dee approved in Denver and has liked Ari"
 run "$F/05g-unmatch.yaml";                                    pass "Liked Dee back (match), unmatched from the chat menu; Android Back stays in the app"

@@ -175,6 +175,15 @@ console.log('nativeParity (day, route, me, plans): all checks passed');
   // Crossroads filters share one rule and one explanation on app and web.
   assert.match(src('app/index.tsx'), /filterRuns\(all, filter\)/); assert.match(src('app/index.tsx'), /FILTER_HINT\[filter\]/);
   assert.match(src('../../app/(app)/crossroads/page.tsx'), /filterRuns\(runs, filter\)/); assert.match(src('../../app/(app)/crossroads/page.tsx'), /FILTER_HINT\[filter\]/);
+  // Persistent photo cache (approved 20 Dec): every member photo goes through one component that caches on the phone
+  // by file name, and photo shapes are read through that cache (no second download).
+  const photoC = src('components/Photo.tsx');
+  assert.match(photoC, /cacheKey: photoCacheKey\(uri\)/); assert.match(photoC, /cachePolicy="memory-disk"/);
+  assert.match(photoC, /contentFit=\{resizeMode\} transition=\{0\}/, 'same crop, no fade');
+  for (const f of ['components/SwipeDeck.tsx', 'components/DiscoverStrip.tsx', 'components/ProfileView.tsx', 'components/PhotoManager.tsx', 'components/Avatar.tsx', 'app/settings.tsx', 'app/matches.tsx']) {
+    assert.doesNotMatch(src(f), /<Image\b/, `${f}: photos use the cached component`);
+    assert.doesNotMatch(src(f), /Image\.getSize/, `${f}: no separate download to read a photo's shape`);
+  }
   // iPhone QA, 19 Dec (Build 5): chat stays on the latest message when the keyboard opens; no gap above the keyboard.
   const chat = src('app/chat/[id].tsx');
   assert.match(chat, /keyboardDidShow', \(\) => toEnd\(true\)/, 'opening the keyboard scrolls to the latest message');
