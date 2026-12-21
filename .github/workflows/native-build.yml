@@ -2,7 +2,7 @@ name: Native builds (private testing)
 # Runs only on the mobile-app branch. Android: internal installable file. iOS: TestFlight (internal testers only).
 on:
   push:
-    branches: [mobile-app]
+    branches: [mobile-app, mobile-app-hold]   # mobile-app-hold: build only, nothing sent to TestFlight (20 Dec)
     paths: ['mobile/**', '.github/workflows/native-build.yml']
 permissions:
   contents: write
@@ -33,7 +33,11 @@ jobs:
       - name: iOS build for TestFlight (internal)
         id: ios
         continue-on-error: true
-        run: eas build --platform ios --profile production --non-interactive --no-wait --auto-submit 2>&1 | tee ios.log; exit ${PIPESTATUS[0]}
+        # mobile-app builds and submits to TestFlight. mobile-app-hold only builds: the build waits on Expo, unsent,
+        # until it is submitted on its own once Aubrey approves who receives it.
+        run: |
+          SUBMIT=$([ "${{ github.ref_name }}" = mobile-app ] && echo --auto-submit || true)
+          eas build --platform ios --profile production --non-interactive --no-wait $SUBMIT 2>&1 | tee ios.log; exit ${PIPESTATUS[0]}
       # Report the result on the commit so it can be read without the Actions pages.
       - name: Post result
         if: always()
