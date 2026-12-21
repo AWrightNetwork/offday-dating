@@ -235,6 +235,19 @@ console.log('nativeParity (city suggestions above the keyboard): all checks pass
   }
   assert.match(src('app/_layout.tsx'), /addNotificationResponseReceivedListener/, 'tapping a push opens its screen');
 }
+// The saved setup step names its member on web and app (21 Dec): a second account on a shared device is never taken
+// into the first one's setup. Every read and write goes through lib/onboardingStep.
+{
+  const webOnb = readFileSync(new URL('../../app/onboarding/page.tsx', import.meta.url), 'utf8');
+  const webPending = readFileSync(new URL('../../app/pending/page.tsx', import.meta.url), 'utf8');
+  for (const [f, t] of [['app/onboarding/page.tsx', webOnb], ['app/pending/page.tsx', webPending], ['mobile app/onboarding.tsx', src('app/onboarding.tsx')], ['mobile app/pending.tsx', src('app/pending.tsx')]] as const) {
+    assert.match(t, /savedStep\(/, `${f} reads the setup step through savedStep (owner checked)`);
+    assert.doesNotMatch(t, /Number\((?:await )?(?:localStorage|AsyncStorage)\.getItem\((?:KEY|ONBOARDING_STEP_KEY)/, `${f}: no unowned read of the setup step`);
+  }
+  for (const [f, t] of [['app/onboarding/page.tsx', webOnb], ['mobile app/onboarding.tsx', src('app/onboarding.tsx')]] as const) {
+    assert.match(t, /setItem\(KEY, stepValue\(/, `${f} saves the setup step with its member`);
+  }
+}
 console.log('nativeParity (push on, push off at sign-out): all checks passed');
 // W-COPY1: the day page's dateline comes from one shared function on web and app ("YOU’RE WORKING", never
 // "YOU’RE WORK DAY").

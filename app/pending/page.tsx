@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import Brand from '@/components/Brand';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate } from '@/lib/format';
-import { ONBOARDING_STEP_KEY } from '@/lib/onboardingStep';
+import { ONBOARDING_STEP_KEY, savedStep } from '@/lib/onboardingStep';
 
 type Mine = { status: string; reapply_after: string | null; reapply_blocked: boolean } | null;
 
@@ -25,7 +25,7 @@ export default function Pending() {
       if (p.status === 'approved') return router.replace('/crossroads');
       // Left part-way through setup in this browser: carry on with the guided steps, not this page.
       if (p.status === 'profile_setup') {
-        let step = NaN; try { step = Number(localStorage.getItem(ONBOARDING_STEP_KEY)); } catch {}
+        let step = NaN; try { step = savedStep(localStorage.getItem(ONBOARDING_STEP_KEY), data.user.id); } catch {}
         if (Number.isFinite(step) && step >= 1) return router.replace('/onboarding');
       }
       setMe(p);

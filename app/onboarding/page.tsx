@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Brand from '@/components/Brand';
@@ -13,12 +13,13 @@ import { TERMS_VERSION, NO_BACKGROUND_CHECKS } from '@/lib/legal';
 
 const STEPS = ['You', 'Your work', 'Photos', 'Where you’ll be', 'Here for'] as const;
 const DONE = STEPS.length; // the payoff screen after the last step
-import { ONBOARDING_STEP_KEY as KEY } from '@/lib/onboardingStep';
+import { ONBOARDING_STEP_KEY as KEY, savedStep, stepValue } from '@/lib/onboardingStep';
 
 export default function Onboarding() {
   const router = useRouter();
   const { roles } = useReference();
   const [uid, setUid] = useState<string | null>(null);
+  const uidRef = useRef<string | null>(null);   // the saved step names its member (shared browsers)
   const [step, setStepState] = useState<number | null>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -40,20 +41,20 @@ export default function Onboarding() {
 
   // Resuming: open the industry that holds the saved department
   useEffect(() => { if (roleCat && !industry) { const r = roles.find((x) => x.id === roleCat); if (r) setIndustry(r.industry); } }, [roles, roleCat, industry]);
-  const setStep = useCallback((n: number) => { setStepState(n); setErr(''); try { localStorage.setItem(KEY, String(n)); } catch {} window.scrollTo(0, 0); }, []);
+  const setStep = useCallback((n: number) => { setStepState(n); setErr(''); try { if (uidRef.current) localStorage.setItem(KEY, stepValue(uidRef.current, n)); } catch {} window.scrollTo(0, 0); }, []);
 
   // Resume where the member left off.
   useEffect(() => {
     const sb = createClient();
     sb.auth.getUser().then(async ({ data }) => {
       if (!data.user) return router.replace('/login');
-      setUid(data.user.id);
+      uidRef.current = data.user.id; setUid(data.user.id);
       const { data: p, error } = await sb.from('profiles')
         .select('first_name, role_category_id, role_title, home_city_id, bio, mode, tour_name, company, hide_from_own_tour, hide_from_company')
         .eq('id', data.user.id).maybeSingle();
       if (error) return setErr('Could not load your account. Reload to try again.');
       if (!p) return setStep(0);
-      let saved = NaN; try { saved = Number(localStorage.getItem(KEY)); } catch {}
+      let saved = NaN; try { saved = savedStep(localStorage.getItem(KEY), data.user.id); } catch {}
       if (!Number.isFinite(saved) || saved < 1) return router.replace('/crossroads'); // an existing member, not mid-setup
       setFirst(p.first_name); setRoleCat(p.role_category_id); setRoleTitle(p.role_title ?? ''); setHome(p.home_city_id);
       setBio(p.bio ?? ''); setMode(p.mode);

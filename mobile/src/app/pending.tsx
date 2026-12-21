@@ -10,7 +10,7 @@ import ActionButton from '../components/ActionButton';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import { signOutHere } from '../lib/push';
-import { ONBOARDING_STEP_KEY } from '../../../lib/onboardingStep';
+import { ONBOARDING_STEP_KEY, savedStep } from '../../../lib/onboardingStep';
 import { useSession } from '../lib/session';
 import { fmtDate } from '../../../lib/format';
 import { CONTACT_EMAIL } from '../../../lib/legal';
@@ -31,7 +31,7 @@ export default function Pending() {
       if (p.status === 'suspended' || p.status === 'removed') return router.replace('/account-review');
       // Left part-way through setup on this phone: carry on with the guided steps, not this page.
       if (p.status === 'profile_setup') {
-        const step = Number(await AsyncStorage.getItem(ONBOARDING_STEP_KEY).catch(() => null));
+        const step = savedStep(await AsyncStorage.getItem(ONBOARDING_STEP_KEY).catch(() => null), session.user.id);
         if (Number.isFinite(step) && step >= 1) return router.replace('/onboarding');
       }
       setMe(p as Mine);

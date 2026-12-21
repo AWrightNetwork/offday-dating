@@ -25,7 +25,7 @@ import { RevealContext, revealAboveKeyboard } from '../lib/reveal';
 
 const STEPS = ['You', 'Your work', 'Photos', 'Where you’ll be', 'Here for'] as const;   // labels as on the web
 const DONE = STEPS.length;
-import { ONBOARDING_STEP_KEY as KEY } from '../../../lib/onboardingStep';
+import { ONBOARDING_STEP_KEY as KEY, savedStep, stepValue } from '../../../lib/onboardingStep';
 type Role = { id: number; name: string; industry: string };
 
 export default function Onboarding() {
@@ -48,7 +48,7 @@ export default function Onboarding() {
   const scroller = useRef<ScrollViewInstance>(null);
   const reveal = useMemo(() => revealAboveKeyboard(scroller), []);
   // Each new step starts at its heading, as on the website (the scroll position used to carry over, hiding it).
-  const setStep = useCallback((n: number) => { setStepState(n); setErr(''); AsyncStorage.setItem(KEY, String(n)).catch(() => {}); scroller.current?.scrollTo({ y: 0, animated: false }); }, []);
+  const setStep = useCallback((n: number) => { setStepState(n); setErr(''); if (uid) AsyncStorage.setItem(KEY, stepValue(uid, n)).catch(() => {}); scroller.current?.scrollTo({ y: 0, animated: false }); }, [uid]);
 
   useEffect(() => { supabase.from('role_categories').select('id, name, industry').order('sort').then(({ data }) => setRoles((data ?? []) as Role[])); }, []);
   useEffect(() => { if (roleCat && !industry) { const r = roles.find((x) => x.id === roleCat); if (r) setIndustry(r.industry); } }, [roles, roleCat, industry]);
@@ -60,7 +60,7 @@ export default function Onboarding() {
         .select('first_name, role_category_id, role_title, home_city_id, bio, tour_name, company, hide_from_own_tour, hide_from_company').eq('id', uid).maybeSingle();
       if (error) { setErr('Could not load your account. Close the app and open it again.'); setStepState(0); return; }
       if (!p) { setStep(0); return; }
-      const saved = Number(await AsyncStorage.getItem(KEY).catch(() => null));
+      const saved = savedStep(await AsyncStorage.getItem(KEY).catch(() => null), uid);
       if (!Number.isFinite(saved) || saved < 1) { router.replace('/'); return; }   // an existing member, not mid-setup
       setFirst(p.first_name); setRoleCat(p.role_category_id); setRoleTitle(p.role_title ?? ''); setHome(p.home_city_id); setBio(p.bio ?? '');
       setTour(p.tour_name ?? ''); setCompany(p.company ?? ''); setHideTour(p.hide_from_own_tour); setHideCompany(p.hide_from_company);
