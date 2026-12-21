@@ -7,6 +7,7 @@
 import * as Haptics from 'expo-haptics';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { makeSoundGate } from '../../../lib/soundGate';
 
 export const SOUND_KEY = 'od-sound';
 export const HAPTICS_KEY = 'od-haptics';
@@ -32,15 +33,15 @@ export async function setHaptics(v: boolean) {
   try { if (v) await AsyncStorage.removeItem(HAPTICS_KEY); else await AsyncStorage.setItem(HAPTICS_KEY, 'off'); } catch { /* ignore */ }
 }
 
-let ready = false, last = 0;
+let ready = false;
+const gate = makeSoundGate();
 const players: Partial<Record<SoundEvent, AudioPlayer>> = {};
 /** Play a sound if the member turned sounds on (or `force`, for the Try buttons). */
 export function play(ev: SoundEvent, force = false) {
   if (!force && !sound) return;
-  const now = Date.now();
   // Never two sounds within a second, except the match: the Glass chime always plays when Sounds are on (Aubrey, 19 Dec).
-  if (!force && ev !== 'match' && now - last < 1000) return;
-  last = now;
+  // The same rule as the website (lib/soundGate).
+  if (!gate.allow(ev, force)) return;
   try {
     if (!ready) { ready = true; setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' }).catch(() => {}); }
     const p = players[ev] ?? (players[ev] = createAudioPlayer(FILES[ev]));

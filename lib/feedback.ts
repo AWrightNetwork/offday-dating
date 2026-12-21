@@ -2,6 +2,8 @@
 // Sound: off until the member turns it on. Soft wood for everyday sounds, Glass for the match (Aubrey's pick).
 // Sounds are made in the browser (no files) and follow the phone's silent switch on iPhone.
 // Haptics: key moments only (match, error, urgent alert). On by default; phones without vibration ignore it.
+import { makeSoundGate } from './soundGate';
+
 export const SOUND_KEY = 'od-sound';
 export const HAPTICS_KEY = 'od-haptics';
 export type SoundEvent = 'like' | 'match' | 'msg' | 'sent' | 'ok' | 'err';
@@ -32,9 +34,12 @@ function audio(): AudioContext | null {
   return ac;
 }
 
-/** Play a sound if the member turned sounds on (or `force`, for the Try button). */
+const gate = makeSoundGate();
+/** Play a sound if the member turned sounds on (or `force`, for the Try button). Never two within a second, except
+ *  the match chime (lib/soundGate, the same rule as the app). */
 export function play(ev: SoundEvent, force = false) {
   if (typeof window === 'undefined' || (!force && !soundOn())) return;
+  if (!gate.allow(ev, force)) return;
   const voice = ev === 'match' ? GLASS : WOOD;
   const a = audio(); if (!a) return;
   for (const [f, t, d] of voice.notes[ev] ?? []) {

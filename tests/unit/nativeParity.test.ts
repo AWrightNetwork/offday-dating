@@ -81,6 +81,13 @@ console.log('nativeParity (step 5): all checks passed');
   assert.match(fb, /SOUND_KEY = 'od-sound'/); assert.match(fb, /HAPTICS_KEY = 'od-haptics'/);
   assert.match(src('components/MatchScreen.tsx'), /play\('match'\); buzz\('match'\)/, 'Glass chime and haptic on the match');
   assert.match(src('app/settings.tsx'), /Follows your phone’s silent switch/);
+  // Never two sounds within a second (except the match chime): one shared rule on web and app (W-SND1, 21 Dec).
+  const webFb = readFileSync(new URL('../../lib/feedback.ts', import.meta.url), 'utf8');
+  for (const [name, t, from] of [['web', webFb, "'./soundGate'"], ['app', fb, "'../../../lib/soundGate'"]] as const) {
+    assert.ok(t.includes(`import { makeSoundGate } from ${from}`), `${name} uses the shared sound gate`);
+    assert.match(t, /if \(!gate\.allow\(ev, force\)\) return;/, `${name} asks the gate before every sound`);
+    assert.doesNotMatch(t, /now - last < 1000/, `${name} has no private copy of the one-second rule`);
+  }
 }
 console.log('nativeParity (step 6): all checks passed');
 
