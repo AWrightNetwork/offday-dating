@@ -95,6 +95,11 @@ needs to carry on without re-learning: where things are, how to build and test, 
 - Website errors (read-only, Vercel connector works): team team_SizDmxbk5dz3ZYNsA37srooo, project
   prj_1xwQGJoAbLYVIFUAocsEmFIu5PSd (offday-dating). get_runtime_errors with since "7d" (max 7 days) is the website's
   only error check until it reports to Sentry. 20 Dec pm: no runtime errors in 7 days. Never change Vercel settings.
+- iOS attempt 4 (20 Dec pm, run 50684205621, side branch ios-journey-4 with the parked calendar fix): the Maestro
+  driver needed 3 tries to start, then hung in 01-sign-in; its retry hung past the 15-minute alarm until the 170-minute
+  job limit cancelled it (no results). Don't run it again with this approach (stop rule; W15 already makes the
+  TestFlight test iOS's evidence). If it is ever revived: bound every simctl/pkill in the retry path with the same perl
+  alarm, and note that a push touching scripts/ios-e2e.sh or ios-flows on native-journey starts a 3-hour Mac run.
 - iOS flows (mobile/.maestro/ios-flows) must follow every Android flow change that touches the same screens. Before a
   run, diff each against its Android twin and check new targets against accessibilityLabel (see the selector trap).
 - CI on mobile-app has the same hashFiles bug; it is fixed when native-journey is merged into it at release.
