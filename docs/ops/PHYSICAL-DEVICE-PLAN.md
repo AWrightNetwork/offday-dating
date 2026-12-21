@@ -121,6 +121,10 @@ with an off day.
      after signing out; signing back in downloads your photo again.
    - Sounds: two messages within a second give one sound, never two on top of each other; the match chime always
      plays.
+7e. **Added 21 Dec afternoon (sheet row 9.4; 64 checks in all).**
+   - One phone, two accounts (next build after Build 6): on phone A, start setup with a fresh test account and stop at
+     Photos; sign out; sign in with the approved test account on the same phone. It opens Crossroads, not the first
+     account's setup. Sign back in with the fresh account: setup carries on at Photos.
 8. **Account deletion.**
    - Delete one test account: you're back at sign-in.
    - The admin confirms that the profile, photos and messages are gone.

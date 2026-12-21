@@ -9,7 +9,7 @@ needs to carry on without re-learning: where things are, how to build and test, 
 - Journey levels per item: Claude Doc "Off Day recovery roadmap", project 2b9b84fc-4dbc-488a-a74a-d15de32fcb1f,
   node 709e8203-875a, status table m265gwfgz3f.634.
 - Design mockups: artifact c6f5fa3f-7008-4fae-abdb-0a304a5cc210 (Design canvas, https://claude.ai/artifact/RZyYo4RYor79yvFZmXQMB5).
-  Pages, newest first: For review (20 Dec: month line, quiet Crossroads, Discover end of deck), Heart pin (19 Dec, for review), Premium (19 Dec), Next to build (19 Dec), Refined (18 Dec), 17 Dec. Design review: Claude Doc ebb5c6b3-095e-4af7-954a-6bc9e4ed682e.
+  Pages, newest first: For review (21 Dec: Messages quiet states, Day page as city guide), For review (20 Dec: month line, quiet Crossroads, Discover end of deck), Heart pin (19 Dec, for review), Premium (19 Dec), Next to build (19 Dec), Refined (18 Dec), 17 Dec. Design review: Claude Doc ebb5c6b3-095e-4af7-954a-6bc9e4ed682e.
 - Two-phone test log (sheet): artifact 1d334ec8-690e-46b0-899e-85bcd9bfc6a0.
 - Repo AWrightNetwork/offday-dating. Integration branch: native-journey (web + app). main = live website.
   mobile-app = app release branch.
@@ -107,6 +107,11 @@ needs to carry on without re-learning: where things are, how to build and test, 
 - Photos kept on the phone (expo-image memory and disk cache) are removed by signOutHere (mobile/src/lib/photoDisk.ts),
   which account deletion also ends in. The Android journey checks it: after 05h/05i (sign out, back in) the first
   "me hero" timing mark must read "from none". Any new sign-out path must go through signOutHere.
+- Anything saved on the device about one member must either be cleared by signOutHere or name its member. The setup
+  step (lib/onboardingStep.ts) names its member ("<user id>:<step>", 21 Dec pm) so a second account on a shared
+  phone or browser is never taken into someone else's setup, while the same member still resumes after signing back
+  in. Read and write it only through savedStep/stepValue (nativeParity checks web and app). Device settings (sounds,
+  vibration, reduce motion) are the phone's, not a member's, and stay on purpose.
 - Privacy policy gaps for the apps (on-phone photos, push, crash reports): draft in docs/ops/PRIVACY-POLICY-APP-DRAFT.md,
   waiting on Aubrey with W4. Never edit app/privacy/page.tsx without her approval of the wording.
 - CI on mobile-app has the same hashFiles bug; it is fixed when native-journey is merged into it at release.
