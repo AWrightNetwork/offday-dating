@@ -84,6 +84,10 @@ $H clearMail
 run "$F/05h-sign-out-in.yaml" -e ARI_EMAIL="$ARI";            pass "Signed out; asked for a new code at sign-in"
 CODE=$($H otp)
 run "$F/05i-code-back-in.yaml" -e CODE="$CODE";               pass "Signed back in with the new code; stays signed in after closing and reopening the app"
+# Signing out removes the photos kept on the phone (they are other members' too): back in, the photo must be fetched again.
+if grep '^05i-code-back-in: image me hero' "$OUT/perf.txt" | head -1 | grep -qE 'from none'; then
+  pass "Sign-out removed the photos kept on the phone: signed back in, your photo was downloaded again ($(grep '^05i-code-back-in: image me hero' "$OUT/perf.txt" | head -1 | sed 's/^.*hero //'))"
+else echo "✗ After signing out and back in, the photo still came from the phone (or no timing mark):"; grep '^05i-code-back-in' "$OUT/perf.txt" || true; exit 1; fi
 run "$F/06-delete-account.yaml";                              pass "Account deleted from the phone; back at sign-in"
 $H checkDeleted;                                              pass "Backend: account, profile, photos and files, dates, messages and plans removed"
 echo "ALL NATIVE JOURNEY STEPS PASSED" | tee -a "$OUT/results.txt"

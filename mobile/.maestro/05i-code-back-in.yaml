@@ -1,5 +1,6 @@
 # Enter the new code: an approved member lands straight on Crossroads; the app is then closed and reopened and stays
-# signed in (the saved, encrypted session is read back).
+# signed in (the saved, encrypted session is read back). Then Me: signing out removed the photos kept on the phone
+# (21 Dec), so the harness checks this photo came from the network, not from the phone.
 appId: com.offdaydating.app
 ---
 - tapOn:
@@ -15,3 +16,8 @@ appId: com.offdaydating.app
     visible: "Crossroads"
     timeout: 60000
 - takeScreenshot: 12k-signed-back-in
+- tapOn: "Me"
+- extendedWaitUntil:
+    visible: "Your main photo"
+    timeout: 20000
+- waitForAnimationToEnd

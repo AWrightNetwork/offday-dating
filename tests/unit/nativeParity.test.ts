@@ -219,6 +219,10 @@ console.log('nativeParity (city suggestions above the keyboard): all checks pass
   assert.match(src('app/settings.tsx'), /enablePush\(\)/, 'the app can turn push on (it was never called before)');
   assert.match(src('lib/push.ts'), /from\('device_push_tokens'\)\.delete\(\)\.eq\('token', token\)/, 'turning off removes this phone');
   assert.ok(src('lib/push.ts').indexOf('await disablePush()') < src('lib/push.ts').indexOf('auth.signOut()'), 'app forgets the phone before signing out');
+  // Photos kept on the phone (approved 20 Dec) are other members' photos: removed on sign-out and account deletion (21 Dec).
+  assert.ok(src('lib/push.ts').indexOf('await forgetPhotosOnPhone()') > -1 && src('lib/push.ts').indexOf('await forgetPhotosOnPhone()') < src('lib/push.ts').indexOf('auth.signOut()'), 'app removes the photos kept on the phone before signing out');
+  assert.match(src('lib/photoDisk.ts'), /Image\.clearDiskCache\(\)/); assert.match(src('lib/photoDisk.ts'), /Image\.clearMemoryCache\(\)/);
+  assert.match(src('app/me/account.tsx'), /signOutHere\(\)/, 'deleting the account ends in signOutHere, so its photos leave the phone too');
   for (const [f, t] of all) {
     if (f === 'lib/push.ts') continue;
     assert.doesNotMatch(t, /auth\.signOut\(/, `${f}: sign out through signOutHere so the phone is forgotten for push`);

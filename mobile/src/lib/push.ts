@@ -3,6 +3,7 @@
 // nothing else is affected. Signing out forgets this phone first, so a shared or handed-on phone stops getting this
 // member's notifications.
 import { clearPhotoCache } from '../../../lib/photoCache';
+import { forgetPhotosOnPhone } from './photoDisk';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
@@ -55,5 +56,6 @@ export async function disablePush(): Promise<void> {
 export async function signOutHere(): Promise<void> {
   await disablePush();
   clearPhotoCache();   // signed photo links belong to this member
+  await forgetPhotosOnPhone();   // and so do the photos kept on the phone (memory and disk)
   await supabase.auth.signOut();
 }
