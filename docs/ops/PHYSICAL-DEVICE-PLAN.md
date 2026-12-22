@@ -29,7 +29,9 @@ Everyone else stays on the waitlist. Nothing goes to a store.
 3. **Onboarding with your own photos.**
    - Pick an iPhone photo (HEIC) and a screenshot. Both upload. Location data is removed (the admin checks the
      stored file).
-   - Choose your birth date on the phone's own picker.
+   - Choose your birth date on the phone's own picker. The latest date it offers is today's date 18 years ago
+     (exactly, not a day before or after); Continue stays off for anything later (22 Dec pm fix, same as the
+     database's 18+ rule).
    - Type a city with the keyboard open. The suggestions stay visible.
    - Photo access: on iPhone choose "Limited access" and allow only two photos; only those two show and one uploads.
      Then deny photo access (Settings) and tap Add photo: a clear message says how to allow it, no crash.

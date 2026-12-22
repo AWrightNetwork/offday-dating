@@ -9,7 +9,7 @@ needs to carry on without re-learning: where things are, how to build and test, 
 - Journey levels per item: Claude Doc "Off Day recovery roadmap", project 2b9b84fc-4dbc-488a-a74a-d15de32fcb1f,
   node 709e8203-875a, status table m265gwfgz3f.634.
 - Design mockups: artifact c6f5fa3f-7008-4fae-abdb-0a304a5cc210 (Design canvas, https://claude.ai/artifact/RZyYo4RYor79yvFZmXQMB5).
-  Pages, newest first: For review (22 Dec: Me → Privacy, who sees what), For review (21 Dec: Messages quiet states, Day page as city guide), For review (20 Dec: month line, quiet Crossroads, Discover end of deck), Heart pin (19 Dec, for review), Premium (19 Dec), Next to build (19 Dec), Refined (18 Dec), 17 Dec. Design review: Claude Doc ebb5c6b3-095e-4af7-954a-6bc9e4ed682e.
+  Pages, newest first: For review (22 Dec: Me → Privacy, who sees what; pm: Me → My travel schedule as an itinerary), For review (21 Dec: Messages quiet states, Day page as city guide), For review (20 Dec: month line, quiet Crossroads, Discover end of deck), Heart pin (19 Dec, for review), Premium (19 Dec), Next to build (19 Dec), Refined (18 Dec), 17 Dec. Design review: Claude Doc ebb5c6b3-095e-4af7-954a-6bc9e4ed682e.
 - Two-phone test log (sheet): artifact 1d334ec8-690e-46b0-899e-85bcd9bfc6a0 (66 checks, 22 Dec).
 - Release checklist: docs/ops/RELEASE-CHECKLIST.md (go through it before any build or website release).
 - Repo AWrightNetwork/offday-dating. Integration branch: native-journey (web + app). main = live website.
@@ -118,6 +118,10 @@ needs to carry on without re-learning: where things are, how to build and test, 
   city's (`localToday(tz)` in lib/checkin); the member's own day is `localToday()` in lib/format; a moment shown as a
   date is `localDateOf(ts)`. Share My Date picks its plan with `nextSharePlan` (22 Dec: it skipped tonight's plan
   after midnight UTC). nativeParity guards the chat, Messages, Blocked and onboarding screens.
+  The 18+ birth-date limit is `latestAdultBirthDate()` in lib/birthDate (22 Dec pm): exact calendar years from the
+  UTC date, the database's own adults_only rule, so the picker and the database never disagree. This is the one place
+  a UTC "today" is right. Never approximate years as 365.25 days. The declined screen's reapply date is
+  `localDateOf(reapply_after)` (nativeParity checks both).
 - Privacy policy gaps for the apps (on-phone photos, push, crash reports): draft in docs/ops/PRIVACY-POLICY-APP-DRAFT.md,
   waiting on Aubrey with W4. Never edit app/privacy/page.tsx without her approval of the wording.
 - CI on mobile-app has the same hashFiles bug; it is fixed when native-journey is merged into it at release.
