@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Brand from '@/components/Brand';
 import { createClient } from '@/lib/supabase/client';
-import { fmtDate } from '@/lib/format';
+import { fmtDate, localDateOf } from '@/lib/format';
 import { ONBOARDING_STEP_KEY, savedStep } from '@/lib/onboardingStep';
 
 type Mine = { status: string; reapply_after: string | null; reapply_blocked: boolean } | null;
@@ -60,7 +60,7 @@ export default function Pending() {
           <p className="sub">We can&apos;t offer membership right now.</p>
           {me.reapply_blocked ? <p className="meta">Reapplying isn&apos;t available for this account.</p>
             : canReapply ? (<>{msg && <div className="note warn" role="alert">{msg}</div>}<button className="btn" onClick={submit} disabled={busy}>{busy ? 'Sending…' : 'Apply again'}</button></>)
-            : me.reapply_after ? <p className="meta">You can apply again from {fmtDate(me.reapply_after.slice(0, 10))}.</p> : null}
+            : me.reapply_after ? <p className="meta">You can apply again from {fmtDate(localDateOf(me.reapply_after))}.</p> : null}
         </>
       ) : (
         <>

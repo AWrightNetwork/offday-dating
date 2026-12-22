@@ -11,6 +11,7 @@ import { createClient } from '@/lib/supabase/client';
 import { limitMessage } from '@/lib/errors';
 import { localToday } from '@/lib/format';
 import { TERMS_VERSION, NO_BACKGROUND_CHECKS } from '@/lib/legal';
+import { latestAdultBirthDate } from '@/lib/birthDate';
 
 const STEPS = ['You', 'Your work', 'Photos', 'Where you’ll be', 'Here for'] as const;
 const DONE = STEPS.length; // the payoff screen after the last step
@@ -109,7 +110,7 @@ export default function Onboarding() {
   }
 
   const industries = [...new Set(roles.map((r) => r.industry))];
-  const maxBirth = new Date(Date.now() - 18 * 365.25 * 864e5).toISOString().slice(0, 10);
+  const maxBirth = latestAdultBirthDate();
   if (step === null) return <main className="shell"><Brand /><p className="meta">{err || 'Loading…'}</p></main>;
   return (
     <main className="shell onb">

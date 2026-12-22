@@ -307,3 +307,20 @@ console.log('nativeParity (Share My Date date): all checks passed');
   }
 }
 console.log('nativeParity (ended and blocked dates): all checks passed');
+// Birth date limit and reapply date (22 Dec pm): one rule for the 18+ limit, the database's own, on all four forms;
+// the reapply date is the device's date of the timestamp, never the UTC date cut from it.
+{
+  const web = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
+  for (const [name, t] of [
+    ['web onboarding', web('app/onboarding/page.tsx')], ['web profile form', web('components/ProfileForm.tsx')],
+    ['app onboarding', src('app/onboarding.tsx')], ['app profile form', src('components/ProfileForm.tsx')],
+  ] as const) {
+    assert.match(t, /latestAdultBirthDate\(\)/, `${name} uses the shared 18+ limit`);
+    assert.doesNotMatch(t, /365\.25/, `${name}: no private approximation of 18 years`);
+  }
+  for (const [name, t] of [['web pending', web('app/pending/page.tsx')], ['app pending', src('app/pending.tsx')]] as const) {
+    assert.doesNotMatch(t, /reapply_after\.slice\(0, 10\)/, `${name}: no UTC date cut from reapply_after`);
+    assert.match(t, /localDateOf\(me\.reapply_after\)/, `${name} shows the device's date`);
+  }
+}
+console.log('nativeParity (birth date limit and reapply date): all checks passed');

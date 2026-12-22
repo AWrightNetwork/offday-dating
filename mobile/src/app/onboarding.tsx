@@ -21,6 +21,7 @@ import { useSession } from '../lib/session';
 import { limitMessage } from '../../../lib/errors';
 import { localToday } from '../../../lib/format';
 import { TERMS_VERSION, NO_BACKGROUND_CHECKS } from '../../../lib/legal';
+import { latestAdultBirthDate } from '../../../lib/birthDate';
 import { C } from '../lib/motionTokens';
 import { RevealContext, revealAboveKeyboard } from '../lib/reveal';
 
@@ -103,7 +104,7 @@ export default function Onboarding() {
   }
 
   const industries = [...new Set(roles.map((r) => r.industry))];
-  const maxBirth = new Date(Date.now() - 18 * 365.25 * 864e5).toISOString().slice(0, 10);
+  const maxBirth = latestAdultBirthDate();
   if (step === null) return <View style={[s.page, { paddingTop: insets.top + 24, paddingHorizontal: 20 }]}><Text style={s.meta}>{err || 'Loading…'}</Text></View>;
   const role = roles.find((r) => r.id === roleCat);
   return (

@@ -10,6 +10,7 @@ import ActionButton from './ActionButton';
 import DateField from './DateField';
 import { supabase, SITE_URL } from '../lib/supabase';
 import { NO_BACKGROUND_CHECKS } from '../../../lib/legal';
+import { latestAdultBirthDate } from '../../../lib/birthDate';
 import { C } from '../lib/motionTokens';
 import { SWITCH_WEB } from '../lib/switchStyle';
 
@@ -25,7 +26,7 @@ export default function ProfileForm({ initial, isNew, onSave, saveLabel }: { ini
   useEffect(() => { setV(initial); }, [initial]);
   useEffect(() => { supabase.from('role_categories').select('id, name, industry').order('sort').then(({ data }) => setRoles((data ?? []) as Role[])); }, []);
   const set = <K extends keyof ProfileValues>(k: K, val: ProfileValues[K]) => setV((p) => ({ ...p, [k]: val }));
-  const maxBirth = new Date(Date.now() - 18 * 365.25 * 864e5).toISOString().slice(0, 10);
+  const maxBirth = latestAdultBirthDate();
   const role = roles.find((r) => r.id === v.role_category_id);
   const industries = [...new Set(roles.map((r) => r.industry))];
   const ok = v.first_name.trim().length > 0 && (!isNew || (adult && terms && !!v.birth_date && v.birth_date <= maxBirth));

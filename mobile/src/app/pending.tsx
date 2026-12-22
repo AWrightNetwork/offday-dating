@@ -12,7 +12,7 @@ import { supabase } from '../lib/supabase';
 import { signOutHere } from '../lib/push';
 import { ONBOARDING_STEP_KEY, savedStep } from '../../../lib/onboardingStep';
 import { useSession } from '../lib/session';
-import { fmtDate } from '../../../lib/format';
+import { fmtDate, localDateOf } from '../../../lib/format';
 import { CONTACT_EMAIL } from '../../../lib/legal';
 import { C } from '../lib/motionTokens';
 
@@ -62,7 +62,7 @@ export default function Pending() {
         <Text style={s.sub}>We can’t offer membership right now.</Text>
         {me.reapply_blocked ? <Text style={s.meta}>Reapplying isn’t available for this account.</Text>
           : canReapply ? <>{msg ? <Text style={s.warn} accessibilityRole="alert">{msg}</Text> : null}<ActionButton label="Apply again" done="Sent" onAction={submit} /></>
-          : me.reapply_after ? <Text style={s.meta}>You can apply again from {fmtDate(me.reapply_after.slice(0, 10))}.</Text> : null}
+          : me.reapply_after ? <Text style={s.meta}>You can apply again from {fmtDate(localDateOf(me.reapply_after))}.</Text> : null}
       </> : <>
         <Text style={s.h1} accessibilityRole="header">We’re reviewing your profile</Text>
         <Text style={s.sub}>Off Day is invite-only while we build with our founding members. You’ll get a notification when you’re in.</Text>

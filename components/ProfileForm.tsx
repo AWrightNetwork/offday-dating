@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useReference } from './useReference';
 import CityPicker from './CityPicker';
 import { NO_BACKGROUND_CHECKS } from '@/lib/legal';
+import { latestAdultBirthDate } from '@/lib/birthDate';
 
 export type ProfileValues = {
   first_name: string; birth_date?: string; role_category_id: number | null; role_title: string;
@@ -18,7 +19,7 @@ export default function ProfileForm({ initial, isNew, onSave, saving }: {
   const [adult, setAdult] = useState(!isNew);
   const [terms, setTerms] = useState(!isNew);
   const set = <K extends keyof ProfileValues>(k: K, val: ProfileValues[K]) => setV((p) => ({ ...p, [k]: val }));
-  const maxBirth = new Date(Date.now() - 18 * 365.25 * 864e5).toISOString().slice(0, 10);
+  const maxBirth = latestAdultBirthDate();
   return (
     <form onSubmit={(e) => { e.preventDefault(); onSave(v); }}>
       <label className="field" htmlFor="fname"><span>First name</span>
