@@ -112,6 +112,11 @@ needs to carry on without re-learning: where things are, how to build and test, 
   phone or browser is never taken into someone else's setup, while the same member still resumes after signing back
   in. Read and write it only through savedStep/stepValue (nativeParity checks web and app). Device settings (sounds,
   vibration, reduce motion) are the phone's, not a member's, and stay on purpose.
+- Dates: never take "today" from `new Date().toISOString().slice(0, 10)` or cut a date from a timestamp
+  (`ended_at.slice(0, 10)`): both are the UTC date, a day ahead on every US evening. A plan's or stop's "today" is its
+  city's (`localToday(tz)` in lib/checkin); the member's own day is `localToday()` in lib/format; a moment shown as a
+  date is `localDateOf(ts)`. Share My Date picks its plan with `nextSharePlan` (22 Dec: it skipped tonight's plan
+  after midnight UTC). nativeParity guards the chat, Messages, Blocked and onboarding screens.
 - Privacy policy gaps for the apps (on-phone photos, push, crash reports): draft in docs/ops/PRIVACY-POLICY-APP-DRAFT.md,
   waiting on Aubrey with W4. Never edit app/privacy/page.tsx without her approval of the wording.
 - CI on mobile-app has the same hashFiles bug; it is fixed when native-journey is merged into it at release.

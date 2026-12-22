@@ -125,6 +125,10 @@ with an off day.
    - One phone, two accounts (next build after Build 6): on phone A, start setup with a fresh test account and stop at
      Photos; sign out; sign in with the approved test account on the same phone. It opens Crossroads, not the first
      account's setup. Sign back in with the fresh account: setup carries on at Photos.
+7f. **Added 22 Dec (sheet rows 5.14 and 4.16; 66 checks in all).**
+   - Share My Date in the evening (next build after Build 6): with a plan accepted for tonight, after 4 PM Pacific or
+     7 PM Eastern (past midnight UTC), Share My Date shares tonight's plan, not the When and where form.
+   - Dates in the evening: after an unmatch or a block, Chat ended and Blocked show today's date, not tomorrow's.
 8. **Account deletion.**
    - Delete one test account: you're back at sign-in.
    - The admin confirms that the profile, photos and messages are gone.
