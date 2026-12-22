@@ -101,6 +101,9 @@ needs to carry on without re-learning: where things are, how to build and test, 
   job limit cancelled it (no results). Don't run it again with this approach (stop rule; W15 already makes the
   TestFlight test iOS's evidence). If it is ever revived: bound every simctl/pkill in the retry path with the same perl
   alarm, and note that a push touching scripts/ios-e2e.sh or ios-flows on native-journey starts a 3-hour Mac run.
+- ios-sim "failure" with 0 steps and no runner name, cancelled exactly 15 minutes after start, means GitHub gave it no
+  macos-26 machine (22 Dec pm, twice in a row), not a test failure. Rerun failed jobs once or twice; if it keeps
+  happening, the last passing smoke stays the evidence and the board says so.
 - iOS flows (mobile/.maestro/ios-flows) must follow every Android flow change that touches the same screens. Before a
   run, diff each against its Android twin and check new targets against accessibilityLabel (see the selector trap).
 - Sounds: one rule for web and app in lib/soundGate.ts (never two within a second, the match chime always plays).
