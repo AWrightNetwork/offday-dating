@@ -22,7 +22,7 @@ import { starters } from '../../../../lib/starters';
 import { chatLead } from '../../../../lib/overlap';
 import { chatStamps } from '../../../../lib/chatTime';
 import { fmtDate, type Card, type Shared } from '../../../../lib/format';
-import { type Plan, shareText } from '../../../../lib/plans';
+import { type Plan, shareText, nextSharePlan } from '../../../../lib/plans';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '../../lib/supabase';
 import { ownChannel, sharedChannel } from '../../lib/realtime';
@@ -147,8 +147,7 @@ export default function Chat() {
       const card = ((data ?? []) as Card[])[0]; setShared(card?.shared ?? []); setBio(card?.bio ?? null);
     });
   }, [other]);
-  const today = new Date().toISOString().slice(0, 10);
-  const nextPlan = plans.filter((x) => x.status === 'accepted' && x.plan_date >= today).sort((a, b) => a.plan_date.localeCompare(b.plan_date))[0];
+  const nextPlan = nextSharePlan(plans);
   function shareDate() { if (nextPlan) sendToFriend(shareText(nextPlan, who)); else setShareOpen(true); }
 
   useEffect(() => {

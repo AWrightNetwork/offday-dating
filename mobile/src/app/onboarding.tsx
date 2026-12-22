@@ -19,6 +19,7 @@ import { Toggle } from '../components/ProfileForm';
 import { supabase, SITE_URL } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import { limitMessage } from '../../../lib/errors';
+import { localToday } from '../../../lib/format';
 import { TERMS_VERSION, NO_BACKGROUND_CHECKS } from '../../../lib/legal';
 import { C } from '../lib/motionTokens';
 import { RevealContext, revealAboveKeyboard } from '../lib/reveal';
@@ -84,7 +85,7 @@ export default function Onboarding() {
     setErr('');
     const { error } = await supabase.from('profiles').update({ mode: 'date', bio: bio.trim() || null }).eq('id', uid!);
     if (error) { setErr(limitMessage(error) ?? 'Could not save. Try again.'); return false; }
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localToday();
     const [{ data: stops }, { data: prof }, { data: n }] = await Promise.all([
       supabase.from('stops').select('stop_date, city_id').gte('stop_date', today),
       supabase.from('profiles').select('status').eq('id', uid!).maybeSingle(),

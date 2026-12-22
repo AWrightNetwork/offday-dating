@@ -9,6 +9,7 @@ import RoutingEditor from '@/components/RoutingEditor';
 import { useReference } from '@/components/useReference';
 import { createClient } from '@/lib/supabase/client';
 import { limitMessage } from '@/lib/errors';
+import { localToday } from '@/lib/format';
 import { TERMS_VERSION, NO_BACKGROUND_CHECKS } from '@/lib/legal';
 
 const STEPS = ['You', 'Your work', 'Photos', 'Where you’ll be', 'Here for'] as const;
@@ -86,7 +87,7 @@ export default function Onboarding() {
     const sb = createClient();
     const { error } = await sb.from('profiles').update({ mode, bio: bio.trim() || null }).eq('id', uid);
     if (error) { setBusy(false); return setErr(limitMessage(error) ?? 'Could not save. Try again.'); }
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localToday();
     const [{ data: stops }, { data: prof }] = await Promise.all([
       sb.from('stops').select('stop_date, city_id').gte('stop_date', today),
       sb.from('profiles').select('status').eq('id', uid).maybeSingle(),

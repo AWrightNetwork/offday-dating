@@ -18,7 +18,7 @@ import ShareDateSheet from '@/components/ShareDateSheet';
 import { sendToFriend } from '@/lib/share';
 import { chatLead } from '@/lib/overlap';
 import { starters } from '@/lib/starters';
-import { type Plan, shareText } from '@/lib/plans';
+import { type Plan, shareText, nextSharePlan } from '@/lib/plans';
 
 type Msg = { id: number; sender_id: string; body: string; created_at: string };
 // A message you sent that the server hasn't confirmed yet (or that failed). Shown at once, like iMessage.
@@ -155,8 +155,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
     play('sent');
   }
 
-  const today = new Date().toISOString().slice(0, 10);
-  const nextPlan = plans.filter((pl) => pl.status === 'accepted' && pl.plan_date >= today).sort((a, b) => a.plan_date.localeCompare(b.plan_date))[0];
+  const nextPlan = nextSharePlan(plans);
   // Share My Date works in every chat: with an accepted plan it shares that; otherwise it asks when and where.
   function shareDate() {
     if (!other) return;

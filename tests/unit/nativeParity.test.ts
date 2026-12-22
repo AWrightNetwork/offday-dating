@@ -277,3 +277,16 @@ console.log('nativeParity (day dateline): all checks passed');
   }
 }
 console.log('nativeParity (unread chats): all checks passed');
+// Share My Date: web and app choose the plan to share with one rule (the plan city's date, never UTC).
+{
+  const web = readFileSync(new URL('../../app/(app)/matches/[id]/page.tsx', import.meta.url), 'utf8');
+  for (const [name, t] of [['web chat', web], ['app chat', src('app/chat/[id].tsx')]] as const) {
+    assert.match(t, /nextSharePlan\(plans\)/, `${name} picks the plan to share with nextSharePlan`);
+    assert.doesNotMatch(t, /toISOString\(\)\.slice\(0, 10\)/, `${name}: no UTC "today"`);
+  }
+  const webOnb = readFileSync(new URL('../../app/onboarding/page.tsx', import.meta.url), 'utf8');
+  for (const [name, t] of [['web onboarding', webOnb], ['app onboarding', src('app/onboarding.tsx')]] as const) {
+    assert.doesNotMatch(t, /const today = new Date\(\)\.toISOString/, `${name}: the payoff counts stops from the member's own date`);
+  }
+}
+console.log('nativeParity (Share My Date date): all checks passed');

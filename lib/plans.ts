@@ -1,4 +1,5 @@
 import { fmtDate } from './format';
+import { localToday } from './checkin';
 
 export type Plan = {
   id: string; match_id: string; proposer_id: string; plan_date: string; slot: Slot; start_time: string | null;
@@ -33,3 +34,11 @@ export const uberLink = (p: Plan) =>
   `https://m.uber.com/ul/?action=setPickup&pickup=my_location&dropoff[formatted_address]=${encodeURIComponent(where(p))}`;
 export const mapsLink = (p: Plan) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(where(p))}`;
 
+
+/** The accepted plan Share My Date shares: the soonest one that hasn't passed in its own city.
+ *  "Today" is the plan city's date, as on the plan card, never UTC (a US evening plan is still today after 00:00 UTC). */
+export function nextSharePlan(plans: Plan[], now = new Date()): Plan | undefined {
+  return plans
+    .filter((p) => p.status === 'accepted' && p.plan_date >= localToday(p.city?.timezone, now))
+    .sort((a, b) => a.plan_date.localeCompare(b.plan_date))[0];
+}
