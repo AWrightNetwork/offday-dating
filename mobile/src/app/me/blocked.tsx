@@ -6,7 +6,7 @@ import ActionButton from '../../components/ActionButton';
 import Press from '../../components/Press';
 import Skeleton from '../../components/Skeleton';
 import { supabase } from '../../lib/supabase';
-import { fmtDate } from '../../../../lib/format';
+import { fmtDate, localDateOf } from '../../../../lib/format';
 import { C } from '../../lib/motionTokens';
 
 type B = { blocked_id: string; first_name: string; blocked_at: string };
@@ -28,7 +28,7 @@ export default function Blocked() {
       {rows === null ? <Skeleton kind="rows" /> : rows.length === 0 ? <Text style={sub.meta}>You haven’t blocked anyone.</Text> : rows.map((r) => (
         <View key={r.blocked_id} style={s.item}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <View style={{ flex: 1 }}><Text style={s.name}>{r.first_name}</Text><Text style={sub.meta}>Blocked {fmtDate(r.blocked_at.slice(0, 10))}</Text></View>
+            <View style={{ flex: 1 }}><Text style={s.name}>{r.first_name}</Text><Text style={sub.meta}>Blocked {fmtDate(localDateOf(r.blocked_at))}</Text></View>
             {confirm !== r.blocked_id && <Press onPress={() => setConfirm(r.blocked_id)} accessibilityRole="button" style={s.ghost}><Text style={s.ghostT}>Unblock</Text></Press>}
           </View>
           {confirm === r.blocked_id && <View style={{ marginTop: 10, gap: 8 }}>

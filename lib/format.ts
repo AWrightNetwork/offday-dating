@@ -14,6 +14,14 @@ export function localToday(): string {
   return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
 }
 
+/** The date of a moment (a timestamp like ended_at) on this device's calendar, as YYYY-MM-DD.
+ *  Never slice the timestamp: that is the UTC date, a day late on a US evening. */
+export function localDateOf(ts: string): string {
+  const n = new Date(ts);
+  if (Number.isNaN(n.getTime())) return ts.slice(0, 10);
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+}
+
 export const DAY_LABEL: Record<string, string> = { off: 'Off day', show: 'Work day', travel: 'Travel day' };
 /** The day page's dateline status, the same on web and app: "YOU’RE OFF", "YOU’RE WORKING", "YOU’RE TRAVELING"
  *  (the day-type labels read wrongly here: "YOU’RE WORK DAY", defect W-COPY1). */

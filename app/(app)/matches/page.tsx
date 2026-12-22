@@ -9,7 +9,7 @@ import SwipeRow from '@/components/SwipeRow';
 import ActionMenu from '@/components/ActionMenu';
 import PushToggle from '@/components/PushToggle';
 import { usePhotoUrls } from '@/components/usePhotoUrls';
-import { fmtDate } from '@/lib/format';
+import { fmtDate, localDateOf } from '@/lib/format';
 import { unreadChats, type UnreadRow } from '@/lib/unread';
 
 type M = { match_id: string; other_id: string; first_name: string; photo_path: string | null; last_body: string | null;
@@ -100,7 +100,7 @@ export default function Matches() {
                     <Avatar name={r.first_name} />
                     <span style={{ flex: 1, minWidth: 0 }}>
                       <b>{r.first_name}</b>
-                      <small style={{ display: 'block' }}>Chat ended {fmtDate(r.ended_at.slice(0, 10))} · You can still report</small>
+                      <small style={{ display: 'block' }}>Chat ended {fmtDate(localDateOf(r.ended_at))} · You can still report</small>
                     </span>
                   </Link>
                 ))}

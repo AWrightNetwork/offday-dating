@@ -21,7 +21,7 @@ import { hurtful, scamSignal, SCAM_COPY } from '../../../../lib/safetyText';
 import { starters } from '../../../../lib/starters';
 import { chatLead } from '../../../../lib/overlap';
 import { chatStamps } from '../../../../lib/chatTime';
-import { fmtDate, type Card, type Shared } from '../../../../lib/format';
+import { fmtDate, localDateOf, type Card, type Shared } from '../../../../lib/format';
 import { type Plan, shareText, nextSharePlan } from '../../../../lib/plans';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '../../lib/supabase';
@@ -243,7 +243,7 @@ export default function Chat() {
     return (
       <View style={s.page}>
         <View style={[s.top, { paddingTop: insets.top + 6 }]}>{back}
-          <Avatar name={ended.first_name} size={40} /><View><Text style={s.topB}>{ended.first_name}</Text><Text style={s.topS}>Chat ended {fmtDate(ended.ended_at.slice(0, 10))}</Text></View></View>
+          <Avatar name={ended.first_name} size={40} /><View><Text style={s.topB}>{ended.first_name}</Text><Text style={s.topS}>Chat ended {fmtDate(localDateOf(ended.ended_at))}</Text></View></View>
         <FlatList data={msgs} keyExtractor={(m) => `m${m.id}`} contentContainerStyle={s.list}
           renderItem={({ item: m }) => <View style={[s.bubble, m.sender_id === me ? s.mine : s.theirs]}><Text style={m.sender_id === me ? s.mineText : s.theirsText}>{m.body}</Text></View>}
           ListFooterComponent={<Text style={s.sys}>{ended.first_name} ended this chat. It stays here for 30 days in case you need to report something.</Text>} />

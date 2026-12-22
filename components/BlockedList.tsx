@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { fmtDate } from '@/lib/format';
+import { fmtDate, localDateOf } from '@/lib/format';
 
 type B = { blocked_id: string; first_name: string; blocked_at: string };
 
@@ -27,7 +27,7 @@ export default function BlockedList() {
       {err && <div className="note warn" role="alert">{err}</div>}
       {rows.map((r) => (
         <div key={r.blocked_id} className="item" style={{ flexWrap: 'wrap' }}>
-          <span style={{ flex: 1, minWidth: 0 }}><b>{r.first_name}</b><small style={{ display: 'block' }}>Blocked {fmtDate(r.blocked_at.slice(0, 10))}</small></span>
+          <span style={{ flex: 1, minWidth: 0 }}><b>{r.first_name}</b><small style={{ display: 'block' }}>Blocked {fmtDate(localDateOf(r.blocked_at))}</small></span>
           {confirm === r.blocked_id ? (
             <span style={{ width: '100%', marginTop: 8 }}>
               <small className="meta" style={{ display: 'block', marginBottom: 8 }}>

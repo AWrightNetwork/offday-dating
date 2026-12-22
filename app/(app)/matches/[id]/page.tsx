@@ -10,7 +10,7 @@ import Avatar from '@/components/Avatar';
 import { usePhotoUrls } from '@/components/usePhotoUrls';
 import { IconBack, IconSend } from '@/components/icons';
 import { chatStamps } from '@/lib/chatTime';
-import { fmtDate, type Shared, type Card } from '@/lib/format';
+import { fmtDate, localDateOf, type Shared, type Card } from '@/lib/format';
 import PlanCard from '@/components/PlanCard';
 import PlanSheet from '@/components/PlanSheet';
 import ActionMenu from '@/components/ActionMenu';
@@ -169,7 +169,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
         <Link className="back" href="/matches" aria-label="Back to messages"><IconBack /></Link>
         <span className="item" style={{ boxShadow: 'none', padding: 0 }}>
           <Avatar name={ended.first_name} size={40} />
-          <span><b>{ended.first_name}</b><small>Chat ended {fmtDate(ended.ended_at.slice(0, 10))}</small></span>
+          <span><b>{ended.first_name}</b><small>Chat ended {fmtDate(localDateOf(ended.ended_at))}</small></span>
         </span>
       </div>
       <div className="msgs" style={{ paddingBottom: 170 }}>

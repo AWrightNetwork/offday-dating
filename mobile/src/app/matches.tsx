@@ -17,7 +17,7 @@ import Press from '../components/Press';
 import SwipeRow from '../components/SwipeRow';
 import ActionMenu from '../components/ActionMenu';
 import { usePhotoUrls } from '../lib/photos';
-import { fmtDate } from '../../../lib/format';
+import { fmtDate, localDateOf } from '../../../lib/format';
 import { unreadChats, type UnreadRow } from '../../../lib/unread';
 
 type M = { match_id: string; other_id: string; first_name: string; photo_path: string | null; last_body: string | null; last_from_me: boolean | null; unread: boolean; next_shared: string | null };
@@ -96,7 +96,7 @@ export default function Matches() {
             {ended.map((r) => (
               <Press key={r.match_id} onPress={() => open(r)} accessibilityRole="link" style={[s.endedRow]}>
                 <Avatar name={r.first_name} size={44} />
-                <View style={{ flex: 1 }}><Text style={s.name}>{r.first_name}</Text><Text style={s.meta}>Chat ended {fmtDate(r.ended_at.slice(0, 10))} · You can still report</Text></View>
+                <View style={{ flex: 1 }}><Text style={s.name}>{r.first_name}</Text><Text style={s.meta}>Chat ended {fmtDate(localDateOf(r.ended_at))} · You can still report</Text></View>
               </Press>))}
           </>}
         </>}

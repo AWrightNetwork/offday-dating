@@ -290,3 +290,20 @@ console.log('nativeParity (unread chats): all checks passed');
   }
 }
 console.log('nativeParity (Share My Date date): all checks passed');
+// "Chat ended" and "Blocked" dates are the device's calendar date, never the UTC date cut from the timestamp.
+{
+  const { localDateOf } = await import('../../lib/format');
+  const n = new Date('2026-12-23T02:00:00Z');
+  const want = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+  assert.equal(localDateOf('2026-12-23T02:00:00Z'), want);
+  assert.equal(localDateOf('not a date'), 'not a date');
+  const web = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
+  for (const [name, t] of [
+    ['web chat', web('app/(app)/matches/[id]/page.tsx')], ['web Messages', web('app/(app)/matches/page.tsx')], ['web Blocked', web('components/BlockedList.tsx')],
+    ['app chat', src('app/chat/[id].tsx')], ['app Messages', src('app/matches.tsx')], ['app Blocked', src('app/me/blocked.tsx')],
+  ] as const) {
+    assert.doesNotMatch(t, /_at\.slice\(0, 10\)/, `${name}: no UTC date cut from a timestamp`);
+    assert.match(t, /localDateOf\(/, `${name} shows the device's date`);
+  }
+}
+console.log('nativeParity (ended and blocked dates): all checks passed');
