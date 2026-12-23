@@ -22,7 +22,9 @@ appId: com.offdaydating.app
 - assertVisible:
     text: "Bea"
 - takeScreenshot: 12e2-swipe-actions
+# Close it by tapping her photo, which stays clear of the actions (the middle of the row is now under Unmatch).
 - tapOn:
-    text: "Bea"
+    id: "row-photo-Bea"
 - waitForAnimationToEnd
+- assertNotVisible: "Unmatch Bea\\?"
 - takeScreenshot: 12e3-swipe-closed

@@ -82,7 +82,7 @@ export default function Matches() {
             <SwipeRow key={r.match_id} label={`${r.first_name}${r.unread ? ', unread' : ''}${muted.has(r.match_id) ? ', muted' : ''}`} muted={muted.has(r.match_id)}
               onOpen={() => open(r)} onMute={() => toggleMute(r)} onRead={() => markRead(r)}
               onUnmatch={() => setMenu({ row: r, start: 'confirm-unmatch' })} onReport={() => setMenu({ row: r, start: 'report' })} onMenu={() => setMenu({ row: r, start: 'menu' })}>
-              <Avatar name={r.first_name} url={r.photo_path ? urls[r.photo_path] : undefined} size={52} />
+              <View testID={`row-photo-${r.first_name}`}><Avatar name={r.first_name} url={r.photo_path ? urls[r.photo_path] : undefined} size={52} /></View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={s.name}>{r.first_name}{muted.has(r.match_id) ? <Text style={s.mutedT}> · muted</Text> : null}</Text>
                 <Text style={[s.last, r.unread && s.lastUnread]} numberOfLines={1}>{`${r.last_from_me ? 'You: ' : ''}${r.last_body}`}</Text>
