@@ -50,3 +50,23 @@ test('Fraunces stays out of Messages (familiar, functional); only the screen tit
   assert.deepEqual(dayParts('2026-12-19'), { dow: 'SAT', day: '19' });
   assert.deepEqual(dayParts('2027-01-03'), { dow: 'SUN', day: '3' });
 }
+
+test('no member-facing "Verified" badge: the product says "Work checked" (audit D1, 23 Dec)', () => {
+  const files = ['app/safety/page.tsx', 'app/terms/page.tsx', 'app/(app)/me/MeClient.tsx', 'mobile/src/app/me/profile.tsx', 'app/privacy/page.tsx'];
+  for (const f of files) { const s = readFileSync(f, 'utf8'); assert.doesNotMatch(s, /Verified[^a-z]*badge|Not yet verified|get a badge/i, `${f}: retired "Verified" badge wording`); }
+});
+
+test('the app shows the approved logo image, not a typed "Off Day" wordmark (audit D6, 23 Dec)', () => {
+  for (const f of ['mobile/src/app/sign-in.tsx', 'mobile/src/app/onboarding.tsx', 'mobile/src/app/pending.tsx', 'mobile/src/app/account-review.tsx']) {
+    const s = readFileSync(f, 'utf8');
+    assert.match(s, /source=\{WORDMARK\}/, `${f} should show the logo`);
+    assert.match(s, /accessibilityLabel="Off Day Dating"/, `${f}: the logo needs a screen-reader name`);
+    assert.doesNotMatch(s, />Off Day<\/Text>/, `${f} still types the wordmark`);
+  }
+  assert.equal(readFileSync('mobile/assets/brand/wordmark.png').equals(readFileSync('public/brand/wordmark.png')), true, 'app logo must be the website file');
+});
+
+test('Android scrolling screens keep content out from under the status bar (audit D3)', () => {
+  for (const f of ['mobile/src/app/index.tsx', 'mobile/src/app/matches.tsx', 'mobile/src/app/settings.tsx', 'mobile/src/app/onboarding.tsx'])
+    assert.match(readFileSync(f, 'utf8'), /<StatusScrim \/>/, `${f} needs the status-bar strip`);
+});

@@ -19,6 +19,7 @@ import ActionMenu from '../components/ActionMenu';
 import { usePhotoUrls } from '../lib/photos';
 import { fmtDate, localDateOf } from '../../../lib/format';
 import { unreadChats, type UnreadRow } from '../../../lib/unread';
+import StatusScrim from '../components/StatusScrim';
 
 type M = { match_id: string; other_id: string; first_name: string; photo_path: string | null; last_body: string | null; last_from_me: boolean | null; unread: boolean; next_shared: string | null };
 type Ended = { match_id: string; other_id: string; first_name: string; ended_at: string };
@@ -101,6 +102,7 @@ export default function Matches() {
           </>}
         </>}
       </ScrollView>
+      <StatusScrim />
       {menu && <ActionMenu open onClose={() => { setMenu(null); load(); }} name={menu.row.first_name} otherId={menu.row.other_id} matchId={menu.row.match_id} startWith={menu.start} />}
       <TabBar />
     </View>

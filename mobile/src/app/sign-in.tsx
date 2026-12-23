@@ -1,12 +1,13 @@
 // Same Supabase email sign-in as the website, but the member types the code from the email (8 digits today;
 // 6 to 10 accepted in case the project setting changes), so a link opening in the wrong browser can't break sign-in.
 import { useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View, Image } from 'react-native';
 import ActionButton from '../components/ActionButton';
 import Press from '../components/Press';
 import { C } from '../lib/motionTokens';
 import { router } from 'expo-router';
 import { supabase } from '../lib/supabase';
+import { WORDMARK } from '../lib/brand';
 
 export default function SignIn() {
   const [email, setEmail] = useState('');
@@ -41,7 +42,7 @@ export default function SignIn() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
     {/* Tapping outside a field closes the keyboard (iPhone's email keyboard has no key for it). */}
     <Pressable style={s.wrap} onPress={Keyboard.dismiss} accessible={false}>
-      <Text style={s.brand} accessibilityRole="header">Off Day</Text>
+      <Image source={WORDMARK} style={[s.logo]} resizeMode="contain" accessible accessibilityLabel="Off Day Dating" accessibilityRole="header" />
       <Text style={s.h1}>Your next city could change everything.</Text>
       {!sent ? (
         <View style={s.form}>
@@ -69,7 +70,7 @@ export default function SignIn() {
 
 const s = StyleSheet.create({
   wrap: { flex: 1, padding: 24, justifyContent: 'center', gap: 16, backgroundColor: C.page },
-  brand: { fontSize: 22, fontWeight: '800', color: C.blue, letterSpacing: -0.3 },
+  logo: { width: 154, height: 28, marginBottom: 6 }, // the approved logo, same size as the website (audit D6)
   h1: { fontSize: 30, fontWeight: '800', color: C.ink, letterSpacing: -0.6 },
   form: { gap: 10 },
   label: { fontSize: 15, fontWeight: '600' },

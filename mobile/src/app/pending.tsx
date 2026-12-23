@@ -2,7 +2,7 @@
 // app/pending/page.tsx. Same states and wording (no time promises, no reasons): finish your profile and send it,
 // in review, or declined with the reapply rules.
 import { useCallback, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, View, Image } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Press from '../components/Press';
@@ -15,6 +15,7 @@ import { useSession } from '../lib/session';
 import { fmtDate, localDateOf } from '../../../lib/format';
 import { CONTACT_EMAIL } from '../../../lib/legal';
 import { C } from '../lib/motionTokens';
+import { WORDMARK } from '../lib/brand';
 
 type Mine = { status: string; reapply_after: string | null; reapply_blocked: boolean } | null;
 export default function Pending() {
@@ -48,7 +49,7 @@ export default function Pending() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.page }} contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-        <Text style={s.brand}>Off Day</Text><Text style={s.pill}>Founding beta</Text></View>
+        <Image source={WORDMARK} style={[s.logo]} resizeMode="contain" accessible accessibilityLabel="Off Day Dating" /><Text style={s.pill}>Founding beta</Text></View>
       {!me ? <Text style={s.sub}>Loading…</Text> : me.status === 'profile_setup' ? <>
         <Text style={s.h1} accessibilityRole="header">Finish your profile</Text>
         <Text style={s.sub}>Add your name and at least one photo, then send it to the team for review.</Text>
@@ -95,7 +96,7 @@ const st = StyleSheet.create({
   tick: { color: '#fff', fontSize: 11, fontWeight: '800', lineHeight: 13 },
 });
 export const s = StyleSheet.create({
-  brand: { fontSize: 20, fontWeight: '800', color: C.blue },
+  logo: { width: 154, height: 28, marginBottom: 6 }, // the approved logo, same size as the website (audit D6)
   pill: { fontSize: 12, fontWeight: '800', color: C.blueInk, backgroundColor: C.tint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, overflow: 'hidden' },
   h1: { fontSize: 30, fontWeight: '800', color: C.ink, letterSpacing: -0.6, marginBottom: 8 },
   sub: { fontSize: 16, color: '#3f4150', lineHeight: 22, marginBottom: 16 },

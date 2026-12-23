@@ -29,7 +29,7 @@ export default function MeClient({ uid, profile, discretion, verification, found
       <h1 className="me-title" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>Me{founding && <span className="pill" style={{ fontSize: 13 }}>Founding member</span>}</h1>
       {hero}
       {verification === 'verified' ? <div className="note good">Work checked by the Off Day team</div>
-        : <div className="note">Not yet verified. The Off Day team verifies members by hand; you&apos;ll get a badge once confirmed.</div>}
+        : <div className="note">Work not checked yet. The Off Day team checks work by hand; once it&apos;s confirmed, your profile shows &ldquo;Work checked&rdquo;.</div>}
       <h2>Photos</h2>
       <PhotoManager uid={uid} />
       <h2 id="profile">Profile</h2>

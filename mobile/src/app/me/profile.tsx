@@ -32,7 +32,7 @@ export default function EditProfile() {
     <SubScreen title="Edit profile">
       <EditPreviewSwitch on="edit" />
       {!p || !uid ? <Skeleton kind="rows" /> : <>
-        <Text style={p.verification === 'verified' ? sub.good : sub.note}>{p.verification === 'verified' ? 'Work checked by the Off Day team' : 'Not yet verified. The Off Day team verifies members by hand; you’ll get a badge once confirmed.'}</Text>
+        <Text style={p.verification === 'verified' ? sub.good : sub.note}>{p.verification === 'verified' ? 'Work checked by the Off Day team' : 'Work not checked yet. The Off Day team checks work by hand; once it’s confirmed, your profile shows “Work checked”.'}</Text>
         <Text style={sub.h2}>Photos</Text>
         <PhotoManager uid={uid} />
         <Text style={sub.h2}>Profile</Text>

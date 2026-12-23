@@ -68,7 +68,7 @@ export default function Pending() {
           <p className="sub">Off Day is invite-only while we build with our founding members. You&apos;ll get a notification when you&apos;re in.</p>
           <ol className="review-steps" aria-label="Your progress">
             <li className="done">Profile sent</li>
-            {dates ? <li className="done">Travel dates added</li> : <li><a href="/me#schedule">Add your travel dates</a> so people on your route are ready when you&apos;re in</li>}
+            {dates ? <li className="done">Travel dates added</li> : <li><span><a href="/me#schedule">Add your travel dates</a> so people on your route are ready when you&apos;re in</span></li>}
             <li className="now">Review by the Off Day team</li>
           </ol>
         </>

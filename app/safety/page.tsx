@@ -6,7 +6,7 @@ export default function Safety() {
   return (
     <LegalPage title="Safety">
       <p className="disclosure">{NO_BACKGROUND_CHECKS}</p>
-      <p>A &ldquo;Verified&rdquo; badge means the Off Day team checked that someone works in entertainment or travels for work. It does not mean we checked their criminal record or their character.</p>
+      <p>&ldquo;Work checked&rdquo; on a profile means the Off Day team checked that someone works in entertainment or travels for work. It does not mean we checked their criminal record or their character.</p>
 
       <h2>Safety tips for meeting someone</h2>
       <ul>
@@ -33,7 +33,7 @@ export default function Safety() {
       <h3>Age</h3>
       <p>Off Day is for adults 18 and over. Members give their date of birth when they join and confirm they are 18 or older. The database refuses any profile with an age under 18, and members can report anyone they believe is under 18; we remove those accounts.</p>
       <h3>Identity</h3>
-      <p>During the founding beta, every member joins by invitation or by approval from the Off Day team. The team may verify that a member works in entertainment or travels for work, for example from credits, a call sheet, a laminate or a trusted reference, and only then shows a Verified badge. We do not verify government ID and we do not run criminal background checks.</p>
+      <p>During the founding beta, every member joins by invitation or by approval from the Off Day team. The team may verify that a member works in entertainment or travels for work, for example from credits, a call sheet, a laminate or a trusted reference, and only then shows &ldquo;Work checked&rdquo; on their profile. We do not verify government ID and we do not run criminal background checks.</p>
       <h3>Reports and enforcement</h3>
       <p>Every profile and chat has Report and Block. Blocking takes effect immediately in both directions and ends any match. The Off Day team reviews every report as quickly as it can and may suspend or remove accounts that break our Terms.</p>
       <h3>Privacy as safety</h3>
