@@ -1,5 +1,5 @@
 // Native twin of components/SwipeRow.tsx: a conversation row. Swipe left for Mute / Unmatch / Report, swipe right
-// to mark read, tap to open, long-press for the full safety menu. Same distances as the web (three 76 px actions,
+// to mark read, tap to open, long-press for the full safety menu. Same distances as the web (three 64 px actions,
 // 96 px to mark read). Screen readers get the same actions from the row's actions menu.
 // Swiping left slides the three actions in over the row (iPhone QA, 23 Dec): the photo and name stay where they are,
 // instead of the whole row sliding away and leaving a blank white strip on narrow phones. Swiping right still moves
@@ -10,7 +10,7 @@ import Press from './Press';
 import { reducedMotion } from '../lib/motion';
 import { C } from '../lib/motionTokens';
 
-const OPEN = -228, READ = 96;
+const OPEN = -192, READ = 96;
 export default function SwipeRow({ children, onOpen, onMute, onUnmatch, onReport, onRead, onMenu, muted, label }: {
   children: React.ReactNode; onOpen: () => void; onMute: () => void; onUnmatch: () => void; onReport: () => void; onRead: () => void; onMenu: () => void; muted: boolean; label: string;
 }) {
@@ -50,7 +50,7 @@ const s = StyleSheet.create({
   row: { borderRadius: 20, overflow: 'hidden', backgroundColor: '#fff', marginHorizontal: 16, marginBottom: 10 },
   read: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 96, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center' },
   actions: { position: 'absolute', top: 0, bottom: 0, right: 0, flexDirection: 'row' },
-  act: { width: 76, alignItems: 'center', justifyContent: 'center' },
+  act: { width: 64, alignItems: 'center', justifyContent: 'center' },
   actT: { color: '#fff', fontSize: 13, fontWeight: '800' },
   front: { backgroundColor: '#fff' },
   inner: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, minHeight: 72 },

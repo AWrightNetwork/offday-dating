@@ -2,7 +2,7 @@
 import { useRef } from 'react';
 import { useRouter } from 'next/navigation';
 
-const OPEN = -228;   // three 76px actions
+const OPEN = -192;   // three 64px actions (narrower since 23 Dec so the photo and name stay readable on a 375-point iPhone)
 const READ = 96;
 
 /** Swiping left slides the actions in over the row, so the photo and name stay visible (iPhone QA, 23 Dec);

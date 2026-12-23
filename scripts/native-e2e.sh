@@ -65,6 +65,7 @@ run "$F/05b2-suggest-time.yaml";                              pass "Suggested an
 $H checkCountered;                                            pass "Backend: Bea sees her plan countered and Ari's new time waiting"
 run "$F/05c-discover-pass.yaml";                              pass "Discover shows Cal; swipe left passes, with Undo"
 $H checkDeclinedAndPassed;                                    pass "Backend: Bea sees the decline; the swipe is saved as a pass"
+run "$F/05c3-swipe-row.yaml";                                pass "Messages: swiping a conversation shows Mute, Unmatch and Report over the row; the name stays visible"
 run "$F/05d-report-block.yaml";                               pass "Reported and blocked Bea from the chat menu"
 $H checkBlockedAndReported;                                   pass "Backend: report saved for the team, block saved, chat ended for both"
 run "$F/05e-edit-profile.yaml";                               pass "Edited the profile on the phone (role) and saved"

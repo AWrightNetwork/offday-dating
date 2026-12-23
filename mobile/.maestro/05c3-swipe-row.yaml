@@ -1,0 +1,29 @@
+# Messages: swiping Bea's conversation left reveals Mute / Unmatch / Report over the row, and her name stays on
+# screen (iPhone QA 23 Dec: the row used to slide away and leave a blank strip). Tapping the row closes it again.
+appId: com.offdaydating.app
+---
+- tapOn: "Messages"
+- extendedWaitUntil:
+    visible: "Bea.*"
+    timeout: 20000
+- retry:
+    maxRetries: 1
+    commands:
+      - waitForAnimationToEnd
+      - swipe:
+          from: "Bea.*"
+          direction: LEFT
+          duration: 600
+      - extendedWaitUntil:
+          visible: "Unmatch"
+          timeout: 10000
+- assertVisible: "Mute"
+- assertVisible: "Report"
+- assertVisible:
+    text: "Bea"
+- takeScreenshot: 12e2-swipe-actions
+- tapOn:
+    text: "Bea"
+- extendedWaitUntil:
+    notVisible: "Mute"
+    timeout: 10000
