@@ -65,7 +65,7 @@ export default function Person() {
     <View style={s.page}>
       {/* The end of the profile (the safety notice and Report or block) always clears the floating bar, whatever its
           height (an error line makes it taller) (audit D7, 23 Dec). */}
-      <ScrollView contentContainerStyle={{ paddingBottom: barH + Math.max(insets.bottom, 12) + 8 + 28 }} scrollEventThrottle={32}
+      <ScrollView contentContainerStyle={{ paddingBottom: barH + Math.max(insets.bottom, 12) + 8 + 56 }} scrollEventThrottle={32}
         onScroll={(e) => { const sc = e.nativeEvent.contentOffset.y > heroHeight(width, height) - insets.top - 60; if (sc !== scrolled) setScrolled(sc); }}>
         <ProfileView card={card} />
         <View style={s.safety}>
