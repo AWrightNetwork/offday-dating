@@ -133,7 +133,7 @@ export default function Onboarding() {
           <Text style={s.label}>Date of birth</Text>
           <DateField value={dob} onChange={setDob} min="1920-01-01" max={maxBirth} />
           <Text style={s.hint}>Only your age is shown. You can’t change this later.</Text>
-          <CityPicker label="Home base" value={home} onChange={setHome} />
+          <View style={{ marginTop: 10 }}><CityPicker label="Home base" value={home} onChange={setHome} /></View>
           <Toggle title="I’m 18 or older" sub="Off Day is for adults only" value={adult} onChange={setAdult} testID="adult" />
           <Text style={s.disclosure}>{NO_BACKGROUND_CHECKS}</Text>
           <Toggle title="I agree to the Terms and Privacy Policy" sub="I’ve read the Terms, Privacy Policy and Safety tips." value={terms} onChange={setTerms} testID="terms" />
