@@ -66,13 +66,22 @@ jobs:
           bounded() { perl -e '$SIG{ALRM}=sub{kill "TERM",$pid;exit 124};alarm shift;$pid=fork;if(!$pid){exec @ARGV};waitpid $pid,0;exit $?>>8' "$@"; }
           smoke() { bounded 600 maestro --device "$DEV" test --test-output-dir ios-e2e mobile/.maestro/ios-flows/00-smoke-offline.yaml 2>&1 | tee ios-e2e/maestro.log; }
           mkdir -p ios-e2e
+          echo "Maestro $(bounded 60 maestro --version 2>/dev/null | tail -1)" | tee ios-e2e/versions.txt
           DEV=$(xcrun simctl list devices available -j | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s).devices;for(const k of Object.keys(j).reverse()){const d=j[k].find(x=>/^iPhone \d+$/.test(x.name)||/^iPhone/.test(x.name));if(d){console.log(d.udid);return}}})')
           echo "Simulator: $DEV"; xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b
           xcrun simctl install "$DEV" "$APP"
           OK=0; smoke && OK=1 || true
           # One retry, only when the driver itself never started (a test-tool fault, not an app result).
           if [ "$OK" = 0 ] && grep -q "iOS driver not ready" ios-e2e/maestro.log; then
-            echo "Test driver did not start; retrying once"; bounded 60 xcrun simctl terminate "$DEV" com.offdaydating.app 2>/dev/null || true
+            # 23 Dec (run 51385494183): the first try's driver build (xcodebuild) was still alive during the retry, so the
+            # second driver could not start either. Clear every leftover of the first driver before trying again.
+            echo "Test driver did not start; clearing the old driver and retrying once"
+            pkill -f "maestro-driver" 2>/dev/null || true; pkill -f "xcodebuild.*maestro" 2>/dev/null || true
+            pkill -f "xcodebuild test-without-building" 2>/dev/null || true
+            bounded 60 xcrun simctl terminate "$DEV" dev.mobile.maestro-driver-iosUITests.xctrunner 2>/dev/null || true
+            bounded 60 xcrun simctl uninstall "$DEV" dev.mobile.maestro-driver-iosUITests.xctrunner 2>/dev/null || true
+            bounded 60 xcrun simctl terminate "$DEV" com.offdaydating.app 2>/dev/null || true
+            sleep 10
             smoke && OK=1 || true
           fi
           if [ "$OK" = 1 ]; then
