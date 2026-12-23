@@ -75,3 +75,9 @@ test('switches are visible when off: no hairline-coloured track (audit U7)', () 
   for (const f of ['mobile/src/components/ProfileForm.tsx', 'mobile/src/components/PasteSchedule.tsx', 'mobile/src/app/settings.tsx'])
     assert.doesNotMatch(readFileSync(f, 'utf8'), /false: C\.line/, `${f}: off track must use C.switchOff`);
 });
+
+test('chat shortcuts hide while the keyboard is open, Share My Date stays in the menu (U6, approved 23 Dec)', () => {
+  const s = readFileSync('mobile/src/app/chat/[id].tsx', 'utf8');
+  assert.match(s, /\{!kbOpen && <View style=\{s\.chatbar\}/);
+  assert.match(s, /onShareDate=\{shareDate\}/, 'Share My Date must stay reachable from the ⋯ menu');
+});

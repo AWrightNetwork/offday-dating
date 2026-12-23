@@ -24,8 +24,18 @@ appId: com.offdaydating.app
 - tapOn:
     id: "chat-input"
 - inputText: "Hi Bea! Both off in Denver, any plans?"
+# U6: the chat shortcuts step aside while the keyboard is open...
+- assertNotVisible:
+    id: "chat-shortcuts"
+- takeScreenshot: 09b-chat-typing
 - tapOn: "Send"
 - extendedWaitUntil:
     visible: "Hi Bea! Both off in Denver, any plans?"
     timeout: 20000
 - takeScreenshot: 10-message-sent
+# ...and come back when it closes.
+- hideKeyboard
+- extendedWaitUntil:
+    visible: "Share My Date"
+    timeout: 5000
+- takeScreenshot: 10b-chat-keyboard-closed
