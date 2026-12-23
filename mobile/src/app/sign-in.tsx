@@ -1,7 +1,7 @@
 // Same Supabase email sign-in as the website, but the member types the code from the email (8 digits today;
 // 6 to 10 accepted in case the project setting changes), so a link opening in the wrong browser can't break sign-in.
-import { useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View, Image } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, Image } from 'react-native';
 import ActionButton from '../components/ActionButton';
 import Press from '../components/Press';
 import { C, F } from '../lib/motionTokens';
@@ -17,6 +17,14 @@ export default function SignIn() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
+  // While typing, the hero folds to the logo and headline so the email or code box is never under the keyboard
+  // (found by rendering this mockup: the code box sat under the number pad).
+  const [kb, setKb] = useState(false);
+  useEffect(() => {
+    const a = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKb(true));
+    const b = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKb(false));
+    return () => { a.remove(); b.remove(); };
+  }, []);
 
   async function sendCode() {
     setError(null);
@@ -44,14 +52,15 @@ export default function SignIn() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
     {/* Tapping outside a field closes the keyboard (iPhone's email keyboard has no key for it). */}
-    <Pressable style={s.wrap} onPress={Keyboard.dismiss} accessible={false}>
+    <ScrollView style={s.wrap} contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" bounces={false}>
+    <Pressable style={{ flex: 1 }} onPress={Keyboard.dismiss} accessible={false}>
       {/* U1 mockup: the website's blue hero (same colours as app.offdaydating.com sign-in), Fraunces headline (U2). */}
       <LinearGradient colors={['#4a63ff', '#2944e6', '#14205f']} locations={[0, 0.38, 1]} start={{ x: 0.85, y: 0 }} end={{ x: 0.15, y: 1 }}
-        style={[s.hero, { paddingTop: insets.top + 28 }]}>
+        style={[s.hero, { paddingTop: insets.top + (kb ? 12 : 28) }, kb && { paddingBottom: 18 }]}>
         <Image source={WORDMARK_WHITE} style={s.logo} resizeMode="contain" accessible accessibilityLabel="Off Day Dating" accessibilityRole="header" />
         <Text style={s.h1}>Your next city could change everything.</Text>
-        <Text style={s.heroSub}>Same city. Same off day. For people who travel for work.</Text>
-        <View style={s.pills}><Text style={s.pill}>Dating</Text><Text style={s.pill}>On the road</Text></View>
+        {!kb && <Text style={s.heroSub}>Same city. Same off day. For people who travel for work.</Text>}
+        {!kb && <View style={s.pills}><Text style={s.pill}>Dating</Text><Text style={s.pill}>On the road</Text></View>}
       </LinearGradient>
       <View style={s.body}>
       <Text style={s.join}>Join Off Day or sign in</Text>
@@ -76,6 +85,7 @@ export default function SignIn() {
       <Text style={s.meta}>18+ only. By continuing you agree to the Terms and Privacy Policy at offdaydating.com.</Text>
       </View>
     </Pressable>
+    </ScrollView>
     </KeyboardAvoidingView>
   );
 }
