@@ -14,7 +14,7 @@ export default function Terms() {
       </ul>
       <h2>Safety</h2>
       <p className="disclosure">{NO_BACKGROUND_CHECKS}</p>
-      <p>See our <a href="/safety">Safety tips</a>. A &ldquo;Verified&rdquo; badge means the Off Day team has checked that someone works in entertainment or travels for work; it is not a guarantee of character. Meet in public and tell someone where you&apos;re going.</p>
+      <p>See our <a href="/safety">Safety tips</a>. &ldquo;Work checked&rdquo; on a profile means the Off Day team has checked that someone works in entertainment or travels for work; it is not a guarantee of character. Meet in public and tell someone where you&apos;re going.</p>
       <h2>Moderation</h2>
       <p>We may suspend or remove accounts that break these terms. Use Report on any profile or chat.</p>
       <h2>The beta</h2>

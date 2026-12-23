@@ -15,6 +15,7 @@ function split(style: StyleProp<ViewStyle>) {
 }
 import { MIN_TAP, PRESS_SCALE, REDUCED_PRESS_DIM, T_INSTANT } from '../lib/motionTokens';
 import { easeMove, useReducedMotion } from '../lib/motion';
+import { pressA11yState } from '../lib/a11yState';
 
 type Props = Omit<PressableProps, 'style' | 'children'> & { style?: StyleProp<ViewStyle>; children: ReactNode; busy?: boolean; shake?: Animated.Value };
 
@@ -26,7 +27,7 @@ export default function Press({ style, children, busy, shake, onPressIn, onPress
   const transform = reduced ? [] : shake ? [{ scale: v }, { translateX: shake }] : [{ scale: v }];
   const { outer, inner } = split(style);
   return (
-    <Pressable {...rest} style={outer} hitSlop={hitSlop ?? 8} accessibilityState={{ disabled: !!rest.disabled, busy: !!busy }}
+    <Pressable {...rest} style={outer} hitSlop={hitSlop ?? 8} accessibilityState={pressA11yState(rest.accessibilityState, rest.disabled, busy)}
       onPressIn={(e) => { if (live) to(reduced ? REDUCED_PRESS_DIM : PRESS_SCALE); onPressIn?.(e); }}
       onPressOut={(e) => { to(1); onPressOut?.(e); }}>
       <Animated.View style={[{ minHeight: MIN_TAP, minWidth: MIN_TAP }, inner, reduced ? { opacity: v } : { transform }]}>{children}</Animated.View>

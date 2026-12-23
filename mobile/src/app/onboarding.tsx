@@ -4,7 +4,7 @@
 // (the travel schedule editor; can be skipped); 5 Your perfect off day, then the profile goes to the team for review
 // (submit_for_review). The step is remembered on the phone, so leaving and coming back resumes where you were.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance, Image } from 'react-native';
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,6 +29,8 @@ const STEPS = ['You', 'Your work', 'Photos', 'Where you’ll be', 'Here for'] as
 const DONE = STEPS.length;
 import { ONBOARDING_STEP_KEY as KEY, savedStep, stepValue } from '../../../lib/onboardingStep';
 import { FIRST_NAME_HINT, FIRST_NAME_PROMPT, looksLikeSeveralNames } from '../../../lib/firstName';
+import StatusScrim from '../components/StatusScrim';
+import { WORDMARK } from '../lib/brand';
 type Role = { id: number; name: string; industry: string };
 
 export default function Onboarding() {
@@ -112,7 +114,7 @@ export default function Onboarding() {
     <View style={s.page}>
       <RevealContext.Provider value={reveal}>
       <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" ref={scroller} contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }} automaticallyAdjustKeyboardInsets>
-        <Text style={s.brand}>Off Day</Text>
+        <Image source={WORDMARK} style={[s.logo]} resizeMode="contain" accessible accessibilityLabel="Off Day Dating" />
         {step < DONE && <>
           <View style={s.steps} accessibilityLabel={`Step ${step + 1} of ${STEPS.length}: ${STEPS[step]}`}>
             {STEPS.map((x, i) => <View key={x} style={[s.dot, i < step && s.dotDone, i === step && s.dotOn]} />)}
@@ -223,6 +225,7 @@ export default function Onboarding() {
         </>}
       </ScrollView>
       </RevealContext.Provider>
+      <StatusScrim />
     </View>
   );
 }
@@ -235,7 +238,7 @@ function Nav({ back, children }: { back: () => void; children: React.ReactNode }
 }
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: C.page },
-  brand: { fontSize: 20, fontWeight: '800', color: C.blue, marginBottom: 16 },
+  logo: { width: 154, height: 28, marginBottom: 16 }, // the approved logo, same size as the website (audit D6)
   steps: { flexDirection: 'row', gap: 6, marginBottom: 6 },
   dot: { flex: 1, height: 5, borderRadius: 3, backgroundColor: '#e1e4ee' }, dotDone: { backgroundColor: '#9fb0f5' }, dotOn: { backgroundColor: C.blue },
   stepN: { fontWeight: '700', color: C.mute, fontSize: 13, marginBottom: 14 },

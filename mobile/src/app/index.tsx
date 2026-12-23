@@ -23,6 +23,7 @@ import { IconChat, IconHeart } from '../components/Icons';
 import { usePhotoUrls } from '../lib/photos';
 import { play } from '../lib/feedback';
 import { C, F, TYPE } from '../lib/motionTokens';
+import StatusScrim from '../components/StatusScrim';
 
 type Filter = 'all' | 'off' | 'matches';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -214,6 +215,7 @@ export default function Crossroads() {
         }}
         ListFooterComponent={empty > 0 && filter === 'all' && runs && runs.length > 0 ? <Text style={[s.meta, { marginTop: 18 }]}>{empty} more {empty === 1 ? 'stop has' : 'stops have'} nobody yet. They fill in as more people add their schedules.</Text> : undefined}
       />
+      <StatusScrim />
       <TabBar />
       {match && <MatchScreen name={match.name} city={match.city} date={match.date} myDay={match.myDay} theirDay={match.theirDay} photo={match.photo}
         onPlan={() => { const m = match; setMatch(null); router.push({ pathname: '/chat/[id]', params: { id: m.id, name: m.name } }); }} onClose={() => setMatch(null)} />}

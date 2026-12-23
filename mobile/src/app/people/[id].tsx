@@ -25,6 +25,7 @@ export default function Person() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const [card, setCard] = useState<Card | null | undefined>(undefined);
+  const [barH, setBarH] = useState(72);
   const [perfReady] = useState(() => screenTimer('profile'));
   const [liked, setLiked] = useState(false);
   const [match, setMatch] = useState<string | null>(null);
@@ -62,7 +63,9 @@ export default function Person() {
   if (card === null) return <View style={s.page}><View style={s.empty}><Text style={s.emptyB}>Profile not available</Text><Text style={s.meta}>This person isn’t visible to you right now.</Text></View>{top}</View>;
   return (
     <View style={s.page}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 170 }} scrollEventThrottle={32}
+      {/* The end of the profile (the safety notice and Report or block) always clears the floating bar, whatever its
+          height (an error line makes it taller) (audit D7, 23 Dec). */}
+      <ScrollView contentContainerStyle={{ paddingBottom: barH + Math.max(insets.bottom, 12) + 8 + 56 }} scrollEventThrottle={32}
         onScroll={(e) => { const sc = e.nativeEvent.contentOffset.y > heroHeight(width, height) - insets.top - 60; if (sc !== scrolled) setScrolled(sc); }}>
         <ProfileView card={card} />
         <View style={s.safety}>
@@ -71,7 +74,7 @@ export default function Person() {
         </View>
       </ScrollView>
       {top}
-      <View style={[s.bar, { bottom: Math.max(insets.bottom, 12) + 8 }]}>
+      <View onLayout={(e) => setBarH(e.nativeEvent.layout.height)} style={[s.bar, { bottom: Math.max(insets.bottom, 12) + 8 }]}>
         {likeErr ? <Text style={s.warn} accessibilityRole="alert">{likeErr}</Text> : null}
         {card.match_id ? (
           <Press onPress={() => router.push({ pathname: '/chat/[id]', params: { id: card.match_id!, name: card.first_name } })} accessibilityRole="button" style={s.btn}>

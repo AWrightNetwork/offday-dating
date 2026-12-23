@@ -1,7 +1,7 @@
 // Where a suspended or removed member lands: the native twin of app/account-review/page.tsx. Wording from the
 // report playbook: never says who reported them or why.
 import { useEffect, useState } from 'react';
-import { Linking, ScrollView, Text, View } from 'react-native';
+import { Linking, ScrollView, Text, View, Image } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Press from '../components/Press';
@@ -10,6 +10,7 @@ import { signOutHere } from '../lib/push';
 import { useSession } from '../lib/session';
 import { s } from './pending';
 import { C } from '../lib/motionTokens';
+import { WORDMARK } from '../lib/brand';
 
 export default function AccountReview() {
   const insets = useSafeAreaInsets();
@@ -25,7 +26,7 @@ export default function AccountReview() {
   }, [session]);
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.page }} contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }}>
-      <Text style={[s.brand, { marginBottom: 20 }]}>Off Day</Text>
+      <Image source={WORDMARK} style={{ width: 154, height: 28, marginBottom: 20 }} resizeMode="contain" accessible accessibilityLabel="Off Day Dating" />
       {removed === null ? <Text style={s.sub}>Loading…</Text> : removed ? <>
         <Text style={s.h1} accessibilityRole="header">Your account has been removed</Text>
         <Text style={s.sub}>Your Off Day account has been removed for breaking our community rules. This decision is final.</Text>

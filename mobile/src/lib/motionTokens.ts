@@ -14,7 +14,7 @@ export const SHAKE_PX = 5;            // failure shake
 export const SHAKE_MS = 320;
 export const MIN_TAP = 44;            // every tappable thing
 // Brand (same as app/styles/base.css)
-export const C = { bg: '#ffffff', page: '#f7f5f1', soft: '#f1efea', navy: '#111a33', ink: '#1b1b1f', mute: '#5f6170', line: '#e6e8f0', tint: '#eef1fd',
+export const C = { bg: '#ffffff', page: '#f7f5f1', soft: '#f1efea', navy: '#111a33', ink: '#1b1b1f', mute: '#5f6170', line: '#e6e8f0', switchOff: '#8f8a82' /* off-state switch track: 3.1:1 on page, meets the 3:1 control minimum (audit U7) */, tint: '#eef1fd',
   blue: '#2944e6', blueInk: '#1f35b8', warnBg: '#fff1ec', warn: '#9a3412', goodBg: '#e8f7ef', good: '#136c3a' } as const;
 // Type (approved 18 Dec): Fraunces for city names, screen titles and member names only; system sans for everything
 // else (buttons, body, messages). Loaded in app/_layout.tsx; text falls back to the system font until it is ready.

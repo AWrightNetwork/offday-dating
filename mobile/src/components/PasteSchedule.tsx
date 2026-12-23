@@ -96,7 +96,7 @@ export default function PasteSchedule({ uid, existing, onDone }: { uid: string; 
             {rows.map((r) => (
               <View key={r.date} style={[s.row, !r.cityId && s.need]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <Switch value={r.keep} onValueChange={(v) => edit(r.date, { keep: v })} accessibilityLabel={`Include ${fmtDate(r.date)}`} trackColor={{ true: C.blue, false: C.line }} thumbColor="#fff" {...SWITCH_WEB} />
+                  <Switch value={r.keep} onValueChange={(v) => edit(r.date, { keep: v })} accessibilityLabel={`Include ${fmtDate(r.date)}`} trackColor={{ true: C.blue, false: C.switchOff }} thumbColor="#fff" {...SWITCH_WEB} />
                   <Text style={s.date}>{fmtDate(r.date)}</Text>
                 </View>
                 <CityPicker label={`City for ${fmtDate(r.date)}`} value={r.cityId} placeholder="Pick nearest city" onChange={(id) => edit(r.date, { cityId: id, keep: !!id })} />

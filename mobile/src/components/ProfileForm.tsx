@@ -80,7 +80,7 @@ export function Toggle({ title, sub, value, onChange, testID }: { title: string;
   return (
     <View style={s.toggle}>
       <View style={{ flex: 1 }}><Text style={s.toggleB}>{title}</Text><Text style={s.hint}>{sub}</Text></View>
-      <Switch value={value} onValueChange={onChange} accessibilityLabel={title} testID={testID} trackColor={{ true: C.blue, false: C.line }} thumbColor="#fff" {...SWITCH_WEB} />
+      <Switch value={value} onValueChange={onChange} accessibilityLabel={title} testID={testID} trackColor={{ true: C.blue, false: C.switchOff }} thumbColor="#fff" {...SWITCH_WEB} />
     </View>);
 }
 const s = StyleSheet.create({
