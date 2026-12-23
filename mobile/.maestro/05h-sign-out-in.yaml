@@ -21,10 +21,13 @@ appId: com.offdaydating.app
 - tapOn:
     id: "email"
 - inputText: ${ARI_EMAIL}
-- tapOn: "Your next city could change everything."
+- hideKeyboard
 - tapOn: "Email me a sign-in code"
 - extendedWaitUntil:
     visible:
       id: "code"
     timeout: 30000
+- tapOn:
+    id: "code"
 - takeScreenshot: 12j-code-keyboard
+- hideKeyboard

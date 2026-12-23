@@ -17,7 +17,7 @@ export default function SignIn() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
-  // While typing, the hero folds to the logo and headline so the email or code box is never under the keyboard
+  // While typing, the hero folds to just the logo so the email or code box is never under the keyboard
   // (found by rendering this mockup: the code box sat under the number pad).
   const [kb, setKb] = useState(false);
   useEffect(() => {
@@ -57,8 +57,8 @@ export default function SignIn() {
       {/* U1 mockup: the website's blue hero (same colours as app.offdaydating.com sign-in), Fraunces headline (U2). */}
       <LinearGradient colors={['#4a63ff', '#2944e6', '#14205f']} locations={[0, 0.38, 1]} start={{ x: 0.85, y: 0 }} end={{ x: 0.15, y: 1 }}
         style={[s.hero, { paddingTop: insets.top + (kb ? 12 : 28) }, kb && { paddingBottom: 18 }]}>
-        <Image source={WORDMARK_WHITE} style={s.logo} resizeMode="contain" accessible accessibilityLabel="Off Day Dating" accessibilityRole="header" />
-        <Text style={s.h1}>Your next city could change everything.</Text>
+        <Image source={WORDMARK_WHITE} style={[s.logo, kb && { marginBottom: 0 }]} resizeMode="contain" accessible accessibilityLabel="Off Day Dating" accessibilityRole="header" />
+        {!kb && <Text style={s.h1}>Your next city could change everything.</Text>}
         {!kb && <Text style={s.heroSub}>Same city. Same off day. For people who travel for work.</Text>}
         {!kb && <View style={s.pills}><Text style={s.pill}>Dating</Text><Text style={s.pill}>On the road</Text></View>}
       </LinearGradient>
