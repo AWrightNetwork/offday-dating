@@ -10,6 +10,11 @@ on:
   pull_request:
     branches: [mobile-app]
   workflow_dispatch:
+    inputs:
+      profile:
+        description: 'Emulator device profile for a screen-size check, e.g. "Nexus 4" (small phone). Empty = default.'
+        required: false
+        default: ''
 permissions:
   contents: write
 concurrency:
@@ -83,6 +88,7 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
+          profile: ${{ inputs.profile || '' }}
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash scripts/native-e2e.sh
       - name: Post results on the commit

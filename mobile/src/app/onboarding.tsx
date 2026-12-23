@@ -124,7 +124,7 @@ export default function Onboarding() {
         {err ? <Text style={s.warn} accessibilityRole="alert">{err}</Text> : null}
 
         {step === 0 && <>
-          <Text style={s.h1} accessibilityRole="header">Welcome to Off Day</Text>
+          <Text style={[s.h1, { fontSize: 28 }]} accessibilityRole="header">Welcome to Off Day</Text>
           <Text style={s.sub}>Dating for people who travel for work. Setup takes about 3 minutes.</Text>
           <Text style={s.label}>First name</Text>
           <TextInput style={s.input} maxLength={40} autoComplete="given-name" textContentType="givenName" value={first} onChangeText={setFirst} accessibilityLabel="First name" accessibilityHint={FIRST_NAME_HINT} testID="first-name" />

@@ -27,3 +27,4 @@ appId: com.offdaydating.app
     visible:
       id: "code"
     timeout: 30000
+- takeScreenshot: 12j-code-keyboard
