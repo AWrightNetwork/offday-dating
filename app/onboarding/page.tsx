@@ -16,6 +16,7 @@ import { latestAdultBirthDate } from '@/lib/birthDate';
 const STEPS = ['You', 'Your work', 'Photos', 'Where you’ll be', 'Here for'] as const;
 const DONE = STEPS.length; // the payoff screen after the last step
 import { ONBOARDING_STEP_KEY as KEY, savedStep, stepValue } from '@/lib/onboardingStep';
+import { FIRST_NAME_HINT, FIRST_NAME_PROMPT, looksLikeSeveralNames } from '@/lib/firstName';
 
 export default function Onboarding() {
   const router = useRouter();
@@ -128,7 +129,9 @@ export default function Onboarding() {
           <h1>Welcome to Off Day</h1>
           <p className="sub">Dating for people who travel for work. Setup takes about 3 minutes.</p>
           <label className="field" htmlFor="fname"><span>First name</span>
-            <input id="fname" required maxLength={40} autoComplete="given-name" value={first} onChange={(e) => setFirst(e.target.value)} /></label>
+            <input id="fname" required maxLength={40} autoComplete="given-name" aria-describedby="fname-hint" value={first} onChange={(e) => setFirst(e.target.value)} />
+            <small id="fname-hint">{FIRST_NAME_HINT}</small>
+            {looksLikeSeveralNames(first) && <small className="field-nudge" role="status">{FIRST_NAME_PROMPT}</small>}</label>
           <label className="field" htmlFor="dob"><span>Date of birth</span>
             <input id="dob" type="date" required max={maxBirth} value={dob} onChange={(e) => setDob(e.target.value)} />
             <small>Only your age is shown. You can&apos;t change this later.</small></label>

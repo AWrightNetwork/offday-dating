@@ -28,6 +28,7 @@ import { RevealContext, revealAboveKeyboard } from '../lib/reveal';
 const STEPS = ['You', 'Your work', 'Photos', 'Where you’ll be', 'Here for'] as const;   // labels as on the web
 const DONE = STEPS.length;
 import { ONBOARDING_STEP_KEY as KEY, savedStep, stepValue } from '../../../lib/onboardingStep';
+import { FIRST_NAME_HINT, FIRST_NAME_PROMPT, looksLikeSeveralNames } from '../../../lib/firstName';
 type Role = { id: number; name: string; industry: string };
 
 export default function Onboarding() {
@@ -124,7 +125,9 @@ export default function Onboarding() {
           <Text style={s.h1} accessibilityRole="header">Welcome to Off Day</Text>
           <Text style={s.sub}>Dating for people who travel for work. Setup takes about 3 minutes.</Text>
           <Text style={s.label}>First name</Text>
-          <TextInput style={s.input} maxLength={40} autoComplete="given-name" value={first} onChangeText={setFirst} accessibilityLabel="First name" testID="first-name" />
+          <TextInput style={s.input} maxLength={40} autoComplete="given-name" textContentType="givenName" value={first} onChangeText={setFirst} accessibilityLabel="First name" accessibilityHint={FIRST_NAME_HINT} testID="first-name" />
+          <Text style={s.hint}>{FIRST_NAME_HINT}</Text>
+          {looksLikeSeveralNames(first) && <Text style={s.nudge} accessibilityLiveRegion="polite">{FIRST_NAME_PROMPT}</Text>}
           <Text style={s.label}>Date of birth</Text>
           <DateField value={dob} onChange={setDob} min="1920-01-01" max={maxBirth} />
           <Text style={s.hint}>Only your age is shown. You can’t change this later.</Text>
@@ -242,6 +245,7 @@ const s = StyleSheet.create({
   input: { minHeight: 48, borderRadius: 14, borderWidth: 1.5, borderColor: C.line, backgroundColor: '#fff', paddingHorizontal: 14, fontSize: 16, color: C.ink },
   area: { minHeight: 120, paddingTop: 12, textAlignVertical: 'top' },
   hint: { fontSize: 12, color: C.mute, marginTop: 4 },
+  nudge: { fontSize: 13, lineHeight: 18, color: C.ink, backgroundColor: C.tint, borderRadius: 12, padding: 10, marginTop: 8 },
   meta: { fontSize: 13, color: C.mute },
   disclosure: { fontSize: 12, color: C.mute, marginVertical: 10, lineHeight: 17 },
   links: { flexDirection: 'row', gap: 16, marginBottom: 12 }, link: { color: C.blueInk, fontWeight: '700', fontSize: 14, minHeight: 32 },

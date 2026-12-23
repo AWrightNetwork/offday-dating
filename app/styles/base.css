@@ -167,3 +167,4 @@ table.admin td, table.admin th { padding: 8px 6px; border-bottom: 1px solid var(
 .photo-confirm { position: absolute; inset: 0; background: rgba(20,22,35,.82); color: #fff; display: flex; flex-direction: column; justify-content: center; gap: 5px; text-align: center; padding: 6px; border-radius: inherit; font-size: 13px; }
 .photo-confirm > div { display: flex; flex-direction: column; gap: 5px; }
 .photo-confirm .btn.small { height: 38px; padding: 0 8px; font-size: 14px; width: 100%; }
+.field-nudge { display: block; margin-top: 8px !important; padding: 10px 12px; border-radius: 12px; background: #eef1fd; color: var(--ink) !important; font-size: 13px !important; line-height: 1.4; }

@@ -13,6 +13,7 @@ import { NO_BACKGROUND_CHECKS } from '../../../lib/legal';
 import { latestAdultBirthDate } from '../../../lib/birthDate';
 import { C } from '../lib/motionTokens';
 import { SWITCH_WEB } from '../lib/switchStyle';
+import { FIRST_NAME_HINT, FIRST_NAME_PROMPT, looksLikeSeveralNames } from '../../../lib/firstName';
 
 export type ProfileValues = { first_name: string; birth_date?: string; role_category_id: number | null; role_title: string; home_city_id: number | null; bio: string; mode: string };
 type Role = { id: number; name: string; industry: string };
@@ -32,7 +33,8 @@ export default function ProfileForm({ initial, isNew, onSave, saveLabel }: { ini
   const ok = v.first_name.trim().length > 0 && (!isNew || (adult && terms && !!v.birth_date && v.birth_date <= maxBirth));
   return (
     <View>
-      <Field label="First name"><TextInput style={s.input} maxLength={40} value={v.first_name} onChangeText={(t) => set('first_name', t)} accessibilityLabel="First name" autoComplete="given-name" /></Field>
+      <Field label="First name" hint={FIRST_NAME_HINT}><TextInput style={s.input} maxLength={40} value={v.first_name} onChangeText={(t) => set('first_name', t)} accessibilityLabel="First name" accessibilityHint={FIRST_NAME_HINT} autoComplete="given-name" textContentType="givenName" /></Field>
+      {looksLikeSeveralNames(v.first_name) && <Text style={s.nudge} accessibilityLiveRegion="polite">{FIRST_NAME_PROMPT}</Text>}
       {isNew && <>
         <Field label="Date of birth" hint="Only your age is shown. You can’t change this later.">
           <DateField value={v.birth_date ?? ''} onChange={(d) => set('birth_date', d)} min="1920-01-01" max={maxBirth} />
@@ -85,6 +87,7 @@ const s = StyleSheet.create({
   field: { marginBottom: 12, gap: 6 },
   label: { fontSize: 14, fontWeight: '700', color: C.ink },
   hint: { fontSize: 12, color: C.mute },
+  nudge: { fontSize: 13, lineHeight: 18, color: C.ink, backgroundColor: C.tint, borderRadius: 12, padding: 10, marginTop: -6, marginBottom: 12 },
   input: { minHeight: 48, borderRadius: 14, borderWidth: 1.5, borderColor: C.line, backgroundColor: '#fff', paddingHorizontal: 14, fontSize: 16, color: C.ink },
   area: { minHeight: 110, paddingTop: 12, textAlignVertical: 'top' },
   disclosure: { fontSize: 12, color: C.mute, marginVertical: 10, lineHeight: 17 },

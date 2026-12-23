@@ -1,11 +1,9 @@
 // Me → Preview (stage 5, approved 19 Dec): your profile exactly as other members see it, built from your own rows.
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 import ProfileView from '../../components/ProfileView';
-import Press from '../../components/Press';
+import { SubHeader, useScrolled } from '../../components/SubScreen';
 import Skeleton from '../../components/Skeleton';
 import EditPreviewSwitch from '../../components/EditPreviewSwitch';
 import DiscoverStrip from '../../components/DiscoverStrip';
@@ -13,13 +11,14 @@ import { supabase } from '../../lib/supabase';
 import { useSession } from '../../lib/session';
 import { localToday, type Card } from '../../../../lib/format';
 import { OWN_SELECT, toOwnCard, type OwnRow } from '../../../../lib/ownCard';
-import { C, F } from '../../lib/motionTokens';
+import { C } from '../../lib/motionTokens';
 
 export default function Preview() {
   const { session } = useSession();
   const uid = session?.user.id;
   const insets = useSafeAreaInsets();
   const [card, setCard] = useState<Card | null>(null);
+  const { scrolled, onScroll } = useScrolled();
   useEffect(() => {
     if (!uid) return;
     Promise.all([
@@ -31,13 +30,9 @@ export default function Preview() {
   }, [uid]);
   return (
     <View style={{ flex: 1, backgroundColor: C.page }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 60 }}>
-        <View style={[s.head, { paddingTop: insets.top + 6 }]}>
-          <Press onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" style={s.circle}>
-            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={C.ink} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round"><Path d="M15 5l-7 7 7 7" /></Svg></Press>
-          <Text style={s.title} accessibilityRole="header">Edit profile</Text>
-          <View style={{ width: 44 }} />
-        </View>
+      {/* Same fixed header as the Edit side (Me sub-screens), so switching Edit/Preview doesn't move the title. */}
+      <SubHeader title="Edit profile" scrolled={scrolled} />
+      <ScrollView onScroll={onScroll} scrollEventThrottle={32} contentContainerStyle={{ paddingTop: 16, paddingBottom: insets.bottom + 60 }}>
         <View style={{ paddingHorizontal: 16 }}><EditPreviewSwitch on="preview" /></View>
         <View style={s.note}><Text style={s.noteB}>This is what other members see.</Text>
           <Text style={s.noteT}>Shared days are worked out for each member, so they aren’t shown here.</Text></View>
@@ -48,11 +43,6 @@ export default function Preview() {
   );
 }
 const s = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 12 },
-  circle: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  title: { fontFamily: F.display, fontSize: 24, color: C.ink },
-  edit: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  editT: { color: C.blueInk, fontWeight: '700', fontSize: 15 },
   note: { marginHorizontal: 16, marginBottom: 14, backgroundColor: '#fff', borderRadius: 18, padding: 14, gap: 4 },
   noteB: { fontSize: 15, fontWeight: '700', color: C.ink },
   noteT: { fontSize: 14, color: C.mute, lineHeight: 20 },

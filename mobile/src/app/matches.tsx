@@ -7,7 +7,7 @@ import { Animated, Easing, ScrollView, StyleSheet, Text, View } from 'react-nati
 import CachedPhoto from '../components/Photo';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { C } from '../lib/motionTokens';
+import { C, F, TYPE } from '../lib/motionTokens';
 import { useReducedMotion } from '../lib/motion';
 import { supabase } from '../lib/supabase';
 import Skeleton from '../components/Skeleton';
@@ -115,7 +115,8 @@ function UnreadDot() {
   return <Animated.View style={[s.dot, { transform: [{ scale: v }] }]} accessibilityElementsHidden />;
 }
 const s = StyleSheet.create({
-  h1: { fontSize: 30, fontWeight: '800', letterSpacing: -0.6, color: C.ink, paddingHorizontal: 16, marginBottom: 8 },
+  // Fraunces, like the Crossroads, Discover and Me titles (approved type system: screen titles, cities, names).
+  h1: { fontFamily: F.display, fontSize: TYPE.title, letterSpacing: -0.6, color: C.ink, paddingHorizontal: 16, marginBottom: 8 },
   label: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, color: C.mute, paddingHorizontal: 16, marginBottom: 8 },
   fresh: { width: 72, alignItems: 'center' },
   ring: { width: 68, height: 68, borderRadius: 34, borderWidth: 3, borderColor: C.blue, overflow: 'hidden', backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center' },
