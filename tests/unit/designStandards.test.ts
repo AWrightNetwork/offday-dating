@@ -70,3 +70,8 @@ test('Android scrolling screens keep content out from under the status bar (audi
   for (const f of ['mobile/src/app/index.tsx', 'mobile/src/app/matches.tsx', 'mobile/src/app/settings.tsx', 'mobile/src/app/onboarding.tsx'])
     assert.match(readFileSync(f, 'utf8'), /<StatusScrim \/>/, `${f} needs the status-bar strip`);
 });
+
+test('switches are visible when off: no hairline-coloured track (audit U7)', () => {
+  for (const f of ['mobile/src/components/ProfileForm.tsx', 'mobile/src/components/PasteSchedule.tsx', 'mobile/src/app/settings.tsx'])
+    assert.doesNotMatch(readFileSync(f, 'utf8'), /false: C\.line/, `${f}: off track must use C.switchOff`);
+});

@@ -29,7 +29,7 @@ function Row({ title, note, value, onChange, disabled }: { title: string; note: 
     <View style={s.row}>
       <View style={{ flex: 1, gap: 2 }}><Text style={s.title}>{title}</Text><Text style={s.note}>{note}</Text></View>
       <Switch value={value} onValueChange={onChange} disabled={disabled} accessibilityLabel={title}
-        trackColor={{ true: C.blue, false: C.line }} thumbColor="#fff" {...SWITCH_WEB} />
+        trackColor={{ true: C.blue, false: C.switchOff }} thumbColor="#fff" {...SWITCH_WEB} />
     </View>
   );
 }
