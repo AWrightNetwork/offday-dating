@@ -36,8 +36,9 @@ export default function EditProfile() {
         <Text style={sub.h2}>Photos</Text>
         <PhotoManager uid={uid} />
         <Text style={sub.h2}>Profile</Text>
-        {msg && <Text style={msg.ok ? sub.good : sub.warn} accessibilityLiveRegion="polite">{msg.t}</Text>}
         <ProfileForm isNew={false} initial={p} onSave={save} />
+        {/* Under the Save button, where the eye is when you tap it (it used to sit above the form, off-screen). */}
+        {msg && <Text style={[msg.ok ? sub.good : sub.warn, { marginTop: 12 }]} accessibilityLiveRegion="polite">{msg.t}</Text>}
       </>}
     </SubScreen>);
 }
