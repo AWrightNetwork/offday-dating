@@ -20,8 +20,12 @@ appId: com.offdaydating.app
 - tapOn:
     id: "email"
 - inputText: ${ARI_EMAIL}
+- takeScreenshot: 01b-email-keyboard
 - hideKeyboard
 - tapOn: "Email me a sign-in code"
 - extendedWaitUntil:
     visible: "Enter the code we sent to.*"
     timeout: 20000
+- assertVisible:
+    id: "code"
+- takeScreenshot: 01c-code-keyboard

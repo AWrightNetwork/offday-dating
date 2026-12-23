@@ -10,7 +10,7 @@ appId: com.offdaydating.app
 - tapOn:
     id: "email"
 - inputText: "smoke@e2e.test"
-- tapOn: "Your next city could change everything."   # iOS: tap outside to close the keyboard
+- tapOn: "Join Off Day or sign in"   # iOS: tap outside to close the keyboard
 - tapOn: "Email me a sign-in code"
 - extendedWaitUntil:
     visible: "We couldn’t send the code. Check the email and try again."
