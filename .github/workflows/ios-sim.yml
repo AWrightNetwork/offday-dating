@@ -60,15 +60,26 @@ jobs:
         run: |
           set -Eeuo pipefail
           export PATH="$HOME/.maestro/bin:$PATH"
+          # The iPhone test driver sometimes needs more than Maestro's default to start (22 Dec, run 51178723392);
+          # same allowance as scripts/ios-e2e.sh. Every Maestro call is bounded so a hung driver can't eat the job.
+          export MAESTRO_DRIVER_STARTUP_TIMEOUT=240000 MAESTRO_CLI_NO_ANALYTICS=1
+          bounded() { perl -e '$SIG{ALRM}=sub{kill "TERM",$pid;exit 124};alarm shift;$pid=fork;if(!$pid){exec @ARGV};waitpid $pid,0;exit $?>>8' "$@"; }
+          smoke() { bounded 600 maestro --device "$DEV" test --test-output-dir ios-e2e mobile/.maestro/ios-flows/00-smoke-offline.yaml 2>&1 | tee ios-e2e/maestro.log; }
           mkdir -p ios-e2e
           DEV=$(xcrun simctl list devices available -j | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s).devices;for(const k of Object.keys(j).reverse()){const d=j[k].find(x=>/^iPhone \d+$/.test(x.name)||/^iPhone/.test(x.name));if(d){console.log(d.udid);return}}})')
           echo "Simulator: $DEV"; xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b
           xcrun simctl install "$DEV" "$APP"
-          if maestro --device "$DEV" test --test-output-dir ios-e2e mobile/.maestro/ios-flows/00-smoke-offline.yaml; then
+          OK=0; smoke && OK=1 || true
+          # One retry, only when the driver itself never started (a test-tool fault, not an app result).
+          if [ "$OK" = 0 ] && grep -q "iOS driver not ready" ios-e2e/maestro.log; then
+            echo "Test driver did not start; retrying once"; bounded 60 xcrun simctl terminate "$DEV" com.offdaydating.app 2>/dev/null || true
+            smoke && OK=1 || true
+          fi
+          if [ "$OK" = 1 ]; then
             echo "✓ iOS simulator: app builds, installs and opens at sign-in; with no backend it says the code couldn't be sent, no crash" | tee ios-e2e/results.txt
           else
             echo "✗ iOS smoke failed; screen at the time:" | tee ios-e2e/results.txt
-            maestro --device "$DEV" hierarchy 2>/dev/null | node -e '
+            bounded 240 maestro --device "$DEV" hierarchy 2>/dev/null | node -e '
               let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const out=[];const walk=n=>{if(!n)return;const a=n.attributes||{};
               const t=[a.text,a.accessibilityText,a.hintText,a.title,a.value].filter(Boolean).join(" | ");if(t)out.push(t);
               (n.children||[]).forEach(walk)};try{walk(JSON.parse(s))}catch(e){out.push("no hierarchy")}console.log([...new Set(out)].slice(0,60).map(x=>"  "+x).join("\n"))})' | tee -a ios-e2e/results.txt
