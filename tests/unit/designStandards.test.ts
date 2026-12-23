@@ -59,11 +59,12 @@ test('no member-facing "Verified" badge: the product says "Work checked" (audit 
 test('the app shows the approved logo image, not a typed "Off Day" wordmark (audit D6, 23 Dec)', () => {
   for (const f of ['mobile/src/app/sign-in.tsx', 'mobile/src/app/onboarding.tsx', 'mobile/src/app/pending.tsx', 'mobile/src/app/account-review.tsx']) {
     const s = readFileSync(f, 'utf8');
-    assert.match(s, /source=\{WORDMARK\}/, `${f} should show the logo`);
+    assert.match(s, /source=\{WORDMARK(_WHITE)?\}/, `${f} should show the logo`);
     assert.match(s, /accessibilityLabel="Off Day Dating"/, `${f}: the logo needs a screen-reader name`);
     assert.doesNotMatch(s, />Off Day<\/Text>/, `${f} still types the wordmark`);
   }
   assert.equal(readFileSync('mobile/assets/brand/wordmark.png').equals(readFileSync('public/brand/wordmark.png')), true, 'app logo must be the website file');
+  assert.equal(readFileSync('mobile/assets/brand/wordmark-white.png').equals(readFileSync('public/brand/wordmark-white.png')), true, 'white logo must be the website file');
 });
 
 test('Android scrolling screens keep content out from under the status bar (audit D3)', () => {
@@ -80,4 +81,12 @@ test('chat shortcuts hide while the keyboard is open, Share My Date stays in the
   const s = readFileSync('mobile/src/app/chat/[id].tsx', 'utf8');
   assert.match(s, /\{!kbOpen && <View style=\{s\.chatbar\}/);
   assert.match(s, /onShareDate=\{shareDate\}/, 'Share My Date must stay reachable from the ⋯ menu');
+});
+
+test('U1/U2 (approved 23 Dec): sign-in hero and Fraunces titles on the first screens', () => {
+  const sign = readFileSync('mobile/src/app/sign-in.tsx', 'utf8');
+  assert.match(sign, /LinearGradient/, 'sign-in keeps the blue hero');
+  assert.match(sign, /\{!kb && <Text style=\{s\.h1\}>/, 'the headline steps aside while typing so the code box stays above the keyboard');
+  for (const f of ['mobile/src/app/onboarding.tsx', 'mobile/src/app/pending.tsx'])
+    assert.match(readFileSync(f, 'utf8'), /h1: \{ fontFamily: F\.display/, `${f}: screen titles in Fraunces`);
 });
