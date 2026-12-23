@@ -9,7 +9,7 @@ appId: com.offdaydating.app
 - tapOn:
     id: "email"
 - inputText: ${ARI_EMAIL}
-- tapOn: "Your next city could change everything."
+- tapOn: "Join Off Day or sign in"
 - tapOn: "Email me a sign-in code"
 - extendedWaitUntil:
     visible:
