@@ -1,21 +1,39 @@
 // A Me sub-screen: back button, title, scrolling content. Keeps every Me page the same shape.
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+// The header is opaque warm white and shows a hairline once the page scrolls, so photos and fields pass cleanly under
+// it instead of looking clipped (iPhone QA, 23 Dec). Titles use Fraunces, like Crossroads, Discover and Me.
+import { useState } from 'react';
+import { ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import Press from './Press';
-import { C } from '../lib/motionTokens';
+import { C, F } from '../lib/motionTokens';
+
+/** True once the page has scrolled, for the header's hairline. */
+export function useScrolled() {
+  const [scrolled, setScrolled] = useState(false);
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => { const v = e.nativeEvent.contentOffset.y > 2; if (v !== scrolled) setScrolled(v); };
+  return { scrolled, onScroll };
+}
+
+/** The back button and title, fixed above the scrolling content. Shared by every Me sub-screen and Preview. */
+export function SubHeader({ title, scrolled, onBack }: { title: string; scrolled: boolean; onBack?: () => void }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[s.top, { paddingTop: insets.top + 6 }, scrolled && s.topLine]}>
+      <Press onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/settings')))} accessibilityRole="button" accessibilityLabel="Back" style={s.circle}>
+        <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={C.ink} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round"><Path d="M15 5l-7 7 7 7" /></Svg></Press>
+      <Text style={s.h1} accessibilityRole="header" numberOfLines={1}>{title}</Text>
+    </View>);
+}
 
 export default function SubScreen({ title, children }: { title: string; children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
+  const { scrolled, onScroll } = useScrolled();
   return (
     <View style={s.page}>
-      <View style={[s.top, { paddingTop: insets.top + 6 }]}>
-        <Press onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))} accessibilityRole="button" accessibilityLabel="Back" style={s.circle}>
-          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={C.ink} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round"><Path d="M15 5l-7 7 7 7" /></Svg></Press>
-        <Text style={s.h1} accessibilityRole="header">{title}</Text>
-      </View>
-      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40 }}>{children}</ScrollView>
+      <SubHeader title={title} scrolled={scrolled} />
+      <ScrollView onScroll={onScroll} scrollEventThrottle={32} automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40 }}>{children}</ScrollView>
     </View>);
 }
 export const sub = StyleSheet.create({
@@ -27,7 +45,8 @@ export const sub = StyleSheet.create({
 });
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: C.page },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 8 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 10, backgroundColor: C.page, zIndex: 2, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'transparent' },
+  topLine: { borderBottomColor: C.line },
   circle: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  h1: { fontSize: 24, fontWeight: '800', color: C.ink, letterSpacing: -0.4, flexShrink: 1 },
+  h1: { fontFamily: F.display, fontSize: 28, color: C.ink, letterSpacing: -0.4, flexShrink: 1 },
 });

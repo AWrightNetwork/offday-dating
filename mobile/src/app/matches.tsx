@@ -7,7 +7,7 @@ import { Animated, Easing, ScrollView, StyleSheet, Text, View } from 'react-nati
 import CachedPhoto from '../components/Photo';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { C } from '../lib/motionTokens';
+import { C, F, TYPE } from '../lib/motionTokens';
 import { useReducedMotion } from '../lib/motion';
 import { supabase } from '../lib/supabase';
 import Skeleton from '../components/Skeleton';
@@ -82,7 +82,7 @@ export default function Matches() {
             <SwipeRow key={r.match_id} label={`${r.first_name}${r.unread ? ', unread' : ''}${muted.has(r.match_id) ? ', muted' : ''}`} muted={muted.has(r.match_id)}
               onOpen={() => open(r)} onMute={() => toggleMute(r)} onRead={() => markRead(r)}
               onUnmatch={() => setMenu({ row: r, start: 'confirm-unmatch' })} onReport={() => setMenu({ row: r, start: 'report' })} onMenu={() => setMenu({ row: r, start: 'menu' })}>
-              <Avatar name={r.first_name} url={r.photo_path ? urls[r.photo_path] : undefined} size={52} />
+              <View testID={`row-photo-${r.first_name}`}><Avatar name={r.first_name} url={r.photo_path ? urls[r.photo_path] : undefined} size={52} /></View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={s.name}>{r.first_name}{muted.has(r.match_id) ? <Text style={s.mutedT}> · muted</Text> : null}</Text>
                 <Text style={[s.last, r.unread && s.lastUnread]} numberOfLines={1}>{`${r.last_from_me ? 'You: ' : ''}${r.last_body}`}</Text>
@@ -115,7 +115,8 @@ function UnreadDot() {
   return <Animated.View style={[s.dot, { transform: [{ scale: v }] }]} accessibilityElementsHidden />;
 }
 const s = StyleSheet.create({
-  h1: { fontSize: 30, fontWeight: '800', letterSpacing: -0.6, color: C.ink, paddingHorizontal: 16, marginBottom: 8 },
+  // Fraunces, like the Crossroads, Discover and Me titles (approved type system: screen titles, cities, names).
+  h1: { fontFamily: F.display, fontSize: TYPE.title, letterSpacing: -0.6, color: C.ink, paddingHorizontal: 16, marginBottom: 8 },
   label: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, color: C.mute, paddingHorizontal: 16, marginBottom: 8 },
   fresh: { width: 72, alignItems: 'center' },
   ring: { width: 68, height: 68, borderRadius: 34, borderWidth: 3, borderColor: C.blue, overflow: 'hidden', backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center' },

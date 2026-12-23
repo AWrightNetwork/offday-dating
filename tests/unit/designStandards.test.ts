@@ -34,9 +34,14 @@ test('one colour system: cobalt, navy and warm white on both platforms', () => {
   for (const v of ['#2944e6', '#111a33', '#f7f5f1']) assert.ok(tokens.includes(`'${v}'`), `app token ${v}`);
 });
 
-test('Fraunces stays out of Messages (familiar, functional)', () => {
-  const chat = ['mobile/src/app/chat/[id].tsx', 'mobile/src/app/matches.tsx', 'app/styles/chat.css', 'app/styles/matches.css'];
-  for (const f of chat) { const s = readFileSync(f, 'utf8'); assert.doesNotMatch(s, /Fraunces|F\.display|var\(--display\)/, `${f}: no display face in Messages`); }
+test('Fraunces stays out of Messages (familiar, functional); only the screen title uses it (Aubrey, 23 Dec)', () => {
+  const chat = ['mobile/src/app/chat/[id].tsx', 'app/styles/chat.css'];
+  for (const f of chat) { const s = readFileSync(f, 'utf8'); assert.doesNotMatch(s, /Fraunces|F\.display|var\(--display\)/, `${f}: no display face in a conversation`); }
+  // The Messages list: the screen title follows the approved title treatment; rows, names and previews stay sans.
+  const app = readFileSync('mobile/src/app/matches.tsx', 'utf8').split('\n').filter((l) => /F\.display/.test(l));
+  assert.ok(app.length === 1 && /^\s*h1:/.test(app[0]), 'app Messages: Fraunces only on the screen title');
+  const web = readFileSync('app/styles/matches.css', 'utf8').split('\n').filter((l) => /var\(--display\)/.test(l));
+  assert.ok(web.length === 1 && /^\.screen-title/.test(web[0]), 'web Messages: Fraunces only on the screen title');
 });
 
 // Profile stage 4: calendar-style day blocks

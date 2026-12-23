@@ -5,6 +5,7 @@ import { useReference } from './useReference';
 import CityPicker from './CityPicker';
 import { NO_BACKGROUND_CHECKS } from '@/lib/legal';
 import { latestAdultBirthDate } from '@/lib/birthDate';
+import { FIRST_NAME_HINT, FIRST_NAME_PROMPT, looksLikeSeveralNames } from '@/lib/firstName';
 
 export type ProfileValues = {
   first_name: string; birth_date?: string; role_category_id: number | null; role_title: string;
@@ -23,7 +24,9 @@ export default function ProfileForm({ initial, isNew, onSave, saving }: {
   return (
     <form onSubmit={(e) => { e.preventDefault(); onSave(v); }}>
       <label className="field" htmlFor="fname"><span>First name</span>
-        <input id="fname" required maxLength={40} value={v.first_name} onChange={(e) => set('first_name', e.target.value)} />
+        <input id="fname" required maxLength={40} autoComplete="given-name" aria-describedby="fname-hint" value={v.first_name} onChange={(e) => set('first_name', e.target.value)} />
+        <small id="fname-hint">{FIRST_NAME_HINT}</small>
+        {looksLikeSeveralNames(v.first_name) && <small className="field-nudge" role="status">{FIRST_NAME_PROMPT}</small>}
       </label>
       {isNew && (
         <>

@@ -34,8 +34,9 @@ export default function MeClient({ uid, profile, discretion, verification, found
       <PhotoManager uid={uid} />
       <h2 id="profile">Profile</h2>
       <nav className="ep-switch" aria-label="Edit or preview"><a href="#profile" aria-current="page">Edit</a><a href="/me/preview">Preview</a></nav>
-      {msg && <div className="note good" role="status">{msg}</div>}
       <ProfileForm isNew={false} saving={saving} onSave={save} initial={profile} />
+      {/* Under the Save button, where the eye is when you tap it (same as the app). */}
+      {msg && <div className="note good" role="status" style={{ marginTop: 12 }}>{msg}</div>}
       <h2 id="schedule">My travel schedule</h2>
       <RoutingEditor uid={uid} />
       <h2 id="privacy">Privacy</h2>

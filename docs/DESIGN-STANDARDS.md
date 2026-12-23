@@ -29,7 +29,8 @@ The tokens are defined once per platform and must match: `app/styles/base.css` (
   surfaces (the tab bar, photo captions). Warm white `#f7f5f1` is the page. Ink `#1b1b1f` is for text. Green
   `#136c3a` is only for Work checked and Matched. Everything else is neutral.
 - **Type:** Fraunces (600, and 500 italic for quotes) for city names, screen titles and member names only. Never
-  for buttons, body text, form fields or messages. The interface face is the sans-serif (Plus Jakarta Sans on the
+  for buttons, body text, form fields or messages. Screen titles include Messages and the Me sub-screens (Edit profile,
+  Privacy, Account…), approved 23 Dec; inside a conversation everything stays sans. The interface face is the sans-serif (Plus Jakarta Sans on the
   web, the system face in the app). Scale: hero 44, title 32, header 22, name 20, body 16, small 13, label 11.
   Datelines and section labels are small, bold, letter-spaced capitals ("SAT 19 DEC · IN 2 DAYS").
 - **Space and shape:** 16 page margin, 12–14 between blocks; cards 18 corner radius, buttons 14, chips and pills

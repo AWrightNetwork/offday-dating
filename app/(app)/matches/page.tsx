@@ -52,7 +52,7 @@ export default function Matches() {
   const convos = (rows ?? []).filter((r) => r.last_body);
   return (
     <>
-      <h1>Messages</h1>
+      <h1 className="screen-title">Messages</h1>
       <PushToggle compact />
       {rows === null ? <Skeleton kind="rows" /> : rows.length === 0 && ended.length === 0 ? (
         <div className="empty"><b>No matches yet</b>When you and someone both like each other, they show up here.</div>

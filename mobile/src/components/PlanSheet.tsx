@@ -1,8 +1,8 @@
 // Native twin of components/PlanSheet.tsx: propose an off-day meetup on a date the two of you share.
 // Same database call (propose_plan), choices, limits and error wording as the web. One difference: the web's
 // optional time box is the browser's time picker; here you type it ("7:30 PM") and it's checked before sending.
-import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import Sheet from './Sheet';
 import Press from './Press';
 import ActionButton from './ActionButton';
@@ -65,15 +65,28 @@ export default function PlanSheet({ open, onClose, matchId, name, shared, onSent
     return true;
   }
 
+  // The chosen day is always scrolled into view: when the sheet opens (the default can be the third day, past the
+  // screen edge) and when one is tapped (iPhone QA, 23 Dec).
+  const dayRow = useRef<ScrollViewInstance>(null);
+  const rowWidth = useRef(0);
+  const chipAt = useRef<Record<string, { x: number; width: number }>>({});
+  function showDay(d: string, animated: boolean) {
+    const c = chipAt.current[d]; const w = rowWidth.current;
+    if (!c || !w || !dayRow.current) return;
+    dayRow.current.scrollTo({ x: Math.max(0, c.x - (w - c.width) / 2), animated });
+  }
+
   return (
     <Sheet open={open} onClose={onClose} title={counter ? 'Suggest another time' : 'Plan our off day'} titleHidden>
       <View>
         <Text style={f.h} accessibilityRole="header">{counter ? 'Suggest another time' : 'Plan our off day'}</Text>
         <Text style={f.meta}>{counter ? `Change what doesn't work for you. ${name} can accept or suggest another time.` : `Suggest a time and a public place. ${name} can accept or suggest another time.`}</Text>
         <Text style={f.label}>Which day</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={p.bleed} contentContainerStyle={[p.row, p.bleedIn]} accessibilityRole="radiogroup" accessibilityLabel="Which day">
+        <ScrollView ref={dayRow} horizontal showsHorizontalScrollIndicator={false} style={p.bleed} contentContainerStyle={[p.row, p.bleedIn]} accessibilityRole="radiogroup" accessibilityLabel="Which day"
+          onLayout={(e) => { rowWidth.current = e.nativeEvent.layout.width; showDay(day, false); }}>
           {shared.map((x) => (
-            <Press key={x.date} onPress={() => setDate(x.date)} accessibilityRole="radio" accessibilityState={{ checked: day === x.date }} style={[p.pick, day === x.date && p.on]}>
+            <Press key={x.date} onLayout={(e) => { chipAt.current[x.date] = e.nativeEvent.layout; if (x.date === day) showDay(day, false); }}
+              onPress={() => { setDate(x.date); showDay(x.date, true); }} accessibilityRole="radio" accessibilityState={{ checked: day === x.date }} style={[p.pick, day === x.date && p.on]}>
               <Text style={[p.pickB, day === x.date && p.onT]}>{fmtDate(x.date)}</Text>
               <Text style={[p.pickS, day === x.date && p.onT]}>{x.city}{x.my_day === 'off' && x.their_day === 'off' ? ' · both off' : ` · you: ${DAY_LABEL[x.my_day]?.toLowerCase()}`}</Text>
             </Press>

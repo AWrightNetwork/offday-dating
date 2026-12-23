@@ -2,8 +2,18 @@
 import { useRef } from 'react';
 import { useRouter } from 'next/navigation';
 
-const OPEN = -228;   // three 76px actions
+const OPEN = -192;   // three 64px actions (narrower since 23 Dec so the photo and name stay readable on a 375-point iPhone)
 const READ = 96;
+
+/** Swiping left slides the actions in over the row, so the photo and name stay visible (iPhone QA, 23 Dec);
+ *  swiping right moves the row to show Mark read. Same as the app. */
+function paint(item: HTMLElement | null, x: number, anim: boolean) {
+  if (!item) return;
+  const acts = item.parentElement?.querySelector<HTMLElement>('.srow-actions');
+  const t = anim ? 'transform .22s ease-out' : 'none';
+  item.style.transition = t; item.style.transform = `translateX(${Math.max(0, x)}px)`;
+  if (acts) { acts.style.transition = t; acts.style.transform = `translateX(${Math.max(-30, -OPEN + Math.min(0, x))}px)`; }
+}
 
 /** A conversation row: swipe left for actions, swipe right to mark read, tap to open, long-press for the menu. */
 export default function SwipeRow({ href, children, onMute, onUnmatch, onReport, onRead, onMenu, muted }: {
@@ -16,10 +26,11 @@ export default function SwipeRow({ href, children, onMute, onUnmatch, onReport, 
 
   const set = (x: number, anim: boolean) => {
     const n = el.current; if (!n) return;
-    n.style.transition = anim ? 'transform .22s ease-out' : 'none';
-    n.style.transform = `translateX(${x}px)`;
+    paint(n, x, anim);
     st.current.base = x;
-    n.parentElement?.classList.toggle('moving', x !== 0);
+    // The actions stay visible until they have slid away (the row itself doesn't move when they close, so no transitionend).
+    if (x !== 0) n.parentElement?.classList.add('moving');
+    else setTimeout(() => { if (st.current.base === 0) n.parentElement?.classList.remove('moving'); }, anim ? 240 : 0);
   };
   return (
     <div className="srow">
@@ -44,7 +55,7 @@ export default function SwipeRow({ href, children, onMute, onUnmatch, onReport, 
           if (!s.moved) { if (Math.abs(e.clientY - s.y) > 8) clearTimeout(s.timer); return; }
           s.dx = dx;
           const x = Math.max(OPEN - 30, Math.min(READ + 20, s.base + dx));
-          if (el.current) { el.current.style.transition = 'none'; el.current.style.transform = `translateX(${x}px)`; el.current.parentElement?.classList.add('moving'); }
+          if (el.current) { paint(el.current, x, false); el.current.parentElement?.classList.add('moving'); }
         }}
         onPointerUp={(e) => {
           const s = st.current; if (s.id !== e.pointerId) return; s.id = -1; clearTimeout(s.timer);
@@ -55,7 +66,6 @@ export default function SwipeRow({ href, children, onMute, onUnmatch, onReport, 
           else if (x < OPEN / 2) set(OPEN, true);
           else set(0, true);
         }}
-        onTransitionEnd={() => { if (st.current.base === 0) el.current?.parentElement?.classList.remove('moving'); }}
         onPointerCancel={() => { clearTimeout(st.current.timer); st.current.id = -1; set(0, true); }}>
         {children}
       </div>
