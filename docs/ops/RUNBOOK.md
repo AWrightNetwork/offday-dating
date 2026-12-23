@@ -9,8 +9,8 @@ needs to carry on without re-learning: where things are, how to build and test, 
 - Journey levels per item: Claude Doc "Off Day recovery roadmap", project 2b9b84fc-4dbc-488a-a74a-d15de32fcb1f,
   node 709e8203-875a, status table m265gwfgz3f.634.
 - Design mockups: artifact c6f5fa3f-7008-4fae-abdb-0a304a5cc210 (Design canvas, https://claude.ai/artifact/RZyYo4RYor79yvFZmXQMB5).
-  Pages, newest first: For review (22 Dec: Me → Privacy, who sees what; pm: Me → My travel schedule as an itinerary), For review (21 Dec: Messages quiet states, Day page as city guide), For review (20 Dec: month line, quiet Crossroads, Discover end of deck), Heart pin (19 Dec, for review), Premium (19 Dec), Next to build (19 Dec), Refined (18 Dec), 17 Dec. Design review: Claude Doc ebb5c6b3-095e-4af7-954a-6bc9e4ed682e.
-- Two-phone test log (sheet): artifact 1d334ec8-690e-46b0-899e-85bcd9bfc6a0 (66 checks, 22 Dec).
+  Pages, newest first: For review (23 Dec: Profile of a match, your next day together), For review (22 Dec: Me → Privacy, who sees what; pm: Me → My travel schedule as an itinerary), For review (21 Dec: Messages quiet states, Day page as city guide), For review (20 Dec: month line, quiet Crossroads, Discover end of deck), Heart pin (19 Dec, for review), Premium (19 Dec), Next to build (19 Dec), Refined (18 Dec), 17 Dec. Design review: Claude Doc ebb5c6b3-095e-4af7-954a-6bc9e4ed682e.
+- Two-phone test log (sheet): artifact 1d334ec8-690e-46b0-899e-85bcd9bfc6a0 (67 checks, 23 Dec).
 - Release checklist: docs/ops/RELEASE-CHECKLIST.md (go through it before any build or website release).
 - Repo AWrightNetwork/offday-dating. Integration branch: native-journey (web + app). main = live website.
   mobile-app = app release branch.
@@ -101,6 +101,12 @@ needs to carry on without re-learning: where things are, how to build and test, 
   job limit cancelled it (no results). Don't run it again with this approach (stop rule; W15 already makes the
   TestFlight test iOS's evidence). If it is ever revived: bound every simctl/pkill in the retry path with the same perl
   alarm, and note that a push touching scripts/ios-e2e.sh or ios-flows on native-journey starts a 3-hour Mac run.
+- ios-sim failing with "iOS driver not ready in time" (22 Dec, run 51178723392, attempt 3) is Maestro's iPhone
+  driver starting slowly, not the app: same image and simulator as a passing run. Since 23 Dec (014ae76) the smoke
+  step allows 4 minutes for the driver, bounds every Maestro call, and retries once only on that message.
+- Form limits: tests/unit/formLimits.test.ts reads each text limit from the migrations and checks every web and app
+  input that saves to the database. A new input that saves text must be added there; a migration that tightens a
+  limit fails it until the forms follow.
 - ios-sim "failure" with 0 steps and no runner name, cancelled exactly 15 minutes after start, means GitHub gave it no
   macos-26 machine (22 Dec pm, twice in a row), not a test failure. Rerun failed jobs once or twice; if it keeps
   happening, the last passing smoke stays the evidence and the board says so.

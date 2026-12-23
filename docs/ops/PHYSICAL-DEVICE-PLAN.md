@@ -131,6 +131,11 @@ with an off day.
    - Share My Date in the evening (next build after Build 6): with a plan accepted for tonight, after 4 PM Pacific or
      7 PM Eastern (past midnight UTC), Share My Date shares tonight's plan, not the When and where form.
    - Dates in the evening: after an unmatch or a block, Chat ended and Blocked show today's date, not tomorrow's.
+7g. **Added 23 Dec (sheet row 4.17; 67 checks in all).**
+   - Very long text on a real keyboard: paste a long block (a page of notes) into a message, the bio in Edit
+     profile and a day note. Each box stops at its limit (2,000, 500 and 500 characters), nothing freezes, and saving
+     or sending works with no error. Emoji count as more than one character on the phone, so the box may stop a
+     little early; it never lets through more than the database takes.
 8. **Account deletion.**
    - Delete one test account: you're back at sign-in.
    - The admin confirms that the profile, photos and messages are gone.
