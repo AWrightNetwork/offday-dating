@@ -4,16 +4,19 @@ import { useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View, Image } from 'react-native';
 import ActionButton from '../components/ActionButton';
 import Press from '../components/Press';
-import { C } from '../lib/motionTokens';
+import { C, F } from '../lib/motionTokens';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { WORDMARK_WHITE } from '../lib/brand';
 import { router } from 'expo-router';
 import { supabase } from '../lib/supabase';
-import { WORDMARK } from '../lib/brand';
 
 export default function SignIn() {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const insets = useSafeAreaInsets();
 
   async function sendCode() {
     setError(null);
@@ -42,8 +45,16 @@ export default function SignIn() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
     {/* Tapping outside a field closes the keyboard (iPhone's email keyboard has no key for it). */}
     <Pressable style={s.wrap} onPress={Keyboard.dismiss} accessible={false}>
-      <Image source={WORDMARK} style={[s.logo]} resizeMode="contain" accessible accessibilityLabel="Off Day Dating" accessibilityRole="header" />
-      <Text style={s.h1}>Your next city could change everything.</Text>
+      {/* U1 mockup: the website's blue hero (same colours as app.offdaydating.com sign-in), Fraunces headline (U2). */}
+      <LinearGradient colors={['#4a63ff', '#2944e6', '#14205f']} locations={[0, 0.38, 1]} start={{ x: 0.85, y: 0 }} end={{ x: 0.15, y: 1 }}
+        style={[s.hero, { paddingTop: insets.top + 28 }]}>
+        <Image source={WORDMARK_WHITE} style={s.logo} resizeMode="contain" accessible accessibilityLabel="Off Day Dating" accessibilityRole="header" />
+        <Text style={s.h1}>Your next city could change everything.</Text>
+        <Text style={s.heroSub}>Same city. Same off day. For people who travel for work.</Text>
+        <View style={s.pills}><Text style={s.pill}>Dating</Text><Text style={s.pill}>On the road</Text></View>
+      </LinearGradient>
+      <View style={s.body}>
+      <Text style={s.join}>Join Off Day or sign in</Text>
       {!sent ? (
         <View style={s.form}>
           <Text style={s.label}>Email</Text>
@@ -63,15 +74,22 @@ export default function SignIn() {
       )}
       {error && <Text style={s.error} accessibilityRole="alert">{error}</Text>}
       <Text style={s.meta}>18+ only. By continuing you agree to the Terms and Privacy Policy at offdaydating.com.</Text>
+      </View>
     </Pressable>
     </KeyboardAvoidingView>
   );
 }
 
 const s = StyleSheet.create({
-  wrap: { flex: 1, padding: 24, justifyContent: 'center', gap: 16, backgroundColor: C.page },
-  logo: { width: 154, height: 28, marginBottom: 6 }, // the approved logo, same size as the website (audit D6)
-  h1: { fontSize: 30, fontWeight: '800', color: C.ink, letterSpacing: -0.6 },
+  wrap: { flex: 1, backgroundColor: C.page },
+  hero: { paddingHorizontal: 24, paddingBottom: 28, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, gap: 10 },
+  heroSub: { color: '#fff', opacity: 0.9, fontSize: 16, fontWeight: '600', lineHeight: 22 },
+  pills: { flexDirection: 'row', gap: 8, marginTop: 6 },
+  pill: { color: '#fff', backgroundColor: 'rgba(255,255,255,.16)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, fontSize: 13, fontWeight: '700', overflow: 'hidden' },
+  body: { padding: 24, gap: 14 },
+  join: { fontSize: 18, fontWeight: '700', color: C.ink },
+  logo: { width: 187, height: 34, marginBottom: 18 }, // the approved logo, same size as the website (audit D6)
+  h1: { fontFamily: F.display, fontSize: 34, lineHeight: 39, color: '#fff', letterSpacing: -0.5 },
   form: { gap: 10 },
   label: { fontSize: 15, fontWeight: '600' },
   input: { borderWidth: 1, borderColor: '#e6e8f0', borderRadius: 10, padding: 14, fontSize: 17 },

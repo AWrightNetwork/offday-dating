@@ -14,7 +14,7 @@ import { ONBOARDING_STEP_KEY, savedStep } from '../../../lib/onboardingStep';
 import { useSession } from '../lib/session';
 import { fmtDate, localDateOf } from '../../../lib/format';
 import { CONTACT_EMAIL } from '../../../lib/legal';
-import { C } from '../lib/motionTokens';
+import { C, F, TYPE } from '../lib/motionTokens';
 import { WORDMARK } from '../lib/brand';
 
 type Mine = { status: string; reapply_after: string | null; reapply_blocked: boolean } | null;
@@ -98,7 +98,7 @@ const st = StyleSheet.create({
 export const s = StyleSheet.create({
   logo: { width: 154, height: 28, marginBottom: 6 }, // the approved logo, same size as the website (audit D6)
   pill: { fontSize: 12, fontWeight: '800', color: C.blueInk, backgroundColor: C.tint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, overflow: 'hidden' },
-  h1: { fontSize: 30, fontWeight: '800', color: C.ink, letterSpacing: -0.6, marginBottom: 8 },
+  h1: { fontFamily: F.display, fontSize: TYPE.title, color: C.ink, letterSpacing: -0.5, marginBottom: 8 },
   sub: { fontSize: 16, color: '#3f4150', lineHeight: 22, marginBottom: 16 },
   meta: { fontSize: 14, color: C.mute },
   link: { color: C.blueInk, fontWeight: '700', fontSize: 14 },

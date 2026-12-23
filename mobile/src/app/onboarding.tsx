@@ -22,7 +22,7 @@ import { limitMessage } from '../../../lib/errors';
 import { localToday } from '../../../lib/format';
 import { TERMS_VERSION, NO_BACKGROUND_CHECKS } from '../../../lib/legal';
 import { latestAdultBirthDate } from '../../../lib/birthDate';
-import { C } from '../lib/motionTokens';
+import { C, F, TYPE } from '../lib/motionTokens';
 import { RevealContext, revealAboveKeyboard } from '../lib/reveal';
 
 const STEPS = ['You', 'Your work', 'Photos', 'Where you’ll be', 'Here for'] as const;   // labels as on the web
@@ -242,7 +242,7 @@ const s = StyleSheet.create({
   steps: { flexDirection: 'row', gap: 6, marginBottom: 6 },
   dot: { flex: 1, height: 5, borderRadius: 3, backgroundColor: '#e1e4ee' }, dotDone: { backgroundColor: '#9fb0f5' }, dotOn: { backgroundColor: C.blue },
   stepN: { fontWeight: '700', color: C.mute, fontSize: 13, marginBottom: 14 },
-  h1: { fontSize: 30, fontWeight: '800', color: C.ink, letterSpacing: -0.6, marginBottom: 6 },
+  h1: { fontFamily: F.display, fontSize: TYPE.title, color: C.ink, letterSpacing: -0.5, marginBottom: 6 },
   sub: { fontSize: 16, color: '#3f4150', lineHeight: 22, marginBottom: 16 },
   label: { fontSize: 14, fontWeight: '700', color: C.ink, marginTop: 10, marginBottom: 6 },
   input: { minHeight: 48, borderRadius: 14, borderWidth: 1.5, borderColor: C.line, backgroundColor: '#fff', paddingHorizontal: 14, fontSize: 16, color: C.ink },
