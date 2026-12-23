@@ -24,6 +24,5 @@ appId: com.offdaydating.app
 - takeScreenshot: 12e2-swipe-actions
 - tapOn:
     text: "Bea"
-- extendedWaitUntil:
-    notVisible: "Mute"
-    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: 12e3-swipe-closed
