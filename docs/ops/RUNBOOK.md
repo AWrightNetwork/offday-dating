@@ -9,7 +9,7 @@ needs to carry on without re-learning: where things are, how to build and test, 
 - Journey levels per item: Claude Doc "Off Day recovery roadmap", project 2b9b84fc-4dbc-488a-a74a-d15de32fcb1f,
   node 709e8203-875a, status table m265gwfgz3f.634.
 - Design mockups: artifact c6f5fa3f-7008-4fae-abdb-0a304a5cc210 (Design canvas, https://claude.ai/artifact/RZyYo4RYor79yvFZmXQMB5).
-  Pages, newest first: For review (24 Dec: first open after approval, You're in), For review (23 Dec: Profile of a match, your next day together; pm: Crossroads when a match is off the same day), For review (22 Dec: Me → Privacy, who sees what; pm: Me → My travel schedule as an itinerary), For review (21 Dec: Messages quiet states, Day page as city guide), For review (20 Dec: month line, quiet Crossroads, Discover end of deck), Heart pin (19 Dec, for review), Premium (19 Dec), Next to build (19 Dec), Refined (18 Dec), 17 Dec. Design review: Claude Doc ebb5c6b3-095e-4af7-954a-6bc9e4ed682e.
+  Pages, newest first: For review (24 Dec: first open after approval, You’re in; pm: Me → Account, leaving said plainly), For review (23 Dec: Profile of a match, your next day together; pm: Crossroads when a match is off the same day), For review (22 Dec: Me → Privacy, who sees what; pm: Me → My travel schedule as an itinerary), For review (21 Dec: Messages quiet states, Day page as city guide), For review (20 Dec: month line, quiet Crossroads, Discover end of deck), Heart pin (19 Dec, for review), Premium (19 Dec), Next to build (19 Dec), Refined (18 Dec), 17 Dec. Design review: Claude Doc ebb5c6b3-095e-4af7-954a-6bc9e4ed682e.
 - Two-phone test log (sheet): artifact 1d334ec8-690e-46b0-899e-85bcd9bfc6a0 (79 checks, 24 Dec: sign-in redesign and Home base spacing added).
 - Release checklist: docs/ops/RELEASE-CHECKLIST.md (go through it before any build or website release).
 - Repo AWrightNetwork/offday-dating. Integration branch: native-journey (web + app). main = live website.
@@ -24,7 +24,7 @@ needs to carry on without re-learning: where things are, how to build and test, 
 - No invitations, emails, posts, scheduling (Buffer), paid services, account or access changes.
 
 ## Build and test
-- Web: `npm ci && npm run check && npx next build` at the repo root (check = types, lint, CSS, 152 database
+- Web: `npm ci && npm run check && npx next build` at the repo root (check = types, lint, CSS, 154 database
   privacy tests on PGlite, unit tests incl. nativeParity).
 - App: `cd mobile && npm ci --legacy-peer-deps && npx tsc --noEmit`.
 - Private backend journey: GitHub Actions workflow e2e.yml (local Supabase from our migrations; push hook to
@@ -64,6 +64,12 @@ needs to carry on without re-learning: where things are, how to build and test, 
   answered, on purpose), so never show my_matches.unread on its own; nativeParity and a PGlite test guard this.
 - Signing out must go through signOutHere (web lib/signOutHere.ts, app mobile/src/lib/push.ts), which forgets the
   device for push first. nativeParity fails on any other auth.signOut() in the app.
+- Order trap for reference data: the test backend (supabase start / db reset) runs EVERY migration first and
+  supabase/seed.sql last, but production got the seed's rows before the early migrations, and the PGlite tests replay
+  production's order. A migration that updates seeded rows (the role renames) therefore did nothing on the test
+  backend until 24 Dec, which showed "Festival crew". The seed now replays those renames at its end, a PGlite test
+  re-runs the seed's role part to imitate the CLI order, and the backend journey checks the role list. Any future
+  migration that changes seeded rows needs the same replay at the end of seed.sql.
 - Unit tests can import shared lib files with extensionless imports (scripts/ts-resolve.mjs, test-only).
 - Pin action versions (supabase/setup-cli is pinned to 2.122.1: "latest" hit a rate limit).
 - `| tee` in a workflow step needs `set -o pipefail` or failures pass.

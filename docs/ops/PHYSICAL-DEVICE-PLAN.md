@@ -146,6 +146,12 @@ with an off day.
    - Delete one test account: you're back at sign-in.
    - The admin confirms that the profile, photos and messages are gone.
    - Signing in again with the same email starts fresh, on the access list.
+   - Added 24 Dec pm (not yet sheet rows): with the chat open on the other phone, the deleted member's chat
+     disappears there too (no crash, Messages reloads), and the other phone gets no push about them afterwards.
+   - The deleting phone keeps none of the deleted member's photos: put it in airplane mode, open the app, and no
+     profile photo from before shows (deletion ends in the one sign-out path).
+   - The role list in onboarding (Your work) shows no "crew" names under any group (the test backend had two until
+     24 Dec; production was already right).
 
 ## Things to watch the whole time
 
