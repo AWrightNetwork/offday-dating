@@ -619,6 +619,17 @@ await test('No role name says "crew", and the three renamed roles keep their ids
   assert.deepEqual(rows.filter((r) => /crew/i.test(r.name)).map((r) => r.name), []);
   for (const n of ['Film and TV production', 'Festival production', 'Pilots and flight attendants']) assert.ok(rows.some((r) => r.name === n), n);
 });
+await test('The test backend\'s order (every migration, then the seed) gives the same roles as production', async () => {
+  // supabase start / db reset runs the seed after all migrations; this file replays production's order instead.
+  // Running the seed's role part again now is that order for role_categories.
+  const q = 'select name, industry, sort from public.role_categories order by name';
+  const before = (await db.query(q)).rows;
+  const seed = readFileSync(new URL('../../supabase/seed.sql', import.meta.url), 'utf8');
+  await db.exec(seed.slice(seed.indexOf('insert into public.role_categories')));
+  const after = (await db.query(q)).rows;
+  assert.deepEqual(after.filter((r) => /crew|traveling career/i.test(r.name)).map((r) => r.name), [], 'no retired role names on the test backend');
+  assert.deepEqual(after, before, 'same names, industries and order as production');
+});
 
 
 // ---------------------------------------------------------------- "Did you meet?" check-in

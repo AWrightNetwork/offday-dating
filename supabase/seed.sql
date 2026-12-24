@@ -63,3 +63,23 @@ insert into public.role_categories (name, sort) values
   ('Security', 100), ('Transport (bus and truck)', 110), ('Catering', 120), ('Artist or band', 130),
   ('Festival crew', 140), ('Other traveling career', 200)
 on conflict do nothing;
+
+-- The test backend (supabase start / db reset) runs every migration first and this seed last, so the role renames
+-- above in the migrations (20261130000300, 20261201000600) found nothing and the test database showed
+-- "Festival crew" and "Other traveling career" under Touring. Production got these rows before the migrations ran.
+-- Replay the same renames here so the test database matches production. Only runs once the industry column exists
+-- (i.e. not in the PGlite replay of production's order, where the migrations do it); safe to run twice.
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'public' and table_name = 'role_categories' and column_name = 'industry') then
+    update public.role_categories set name = 'Festival production', industry = 'Festivals and live events', sort = 310
+      where name = 'Festival crew' and not exists (select 1 from public.role_categories where name = 'Festival production');
+    delete from public.role_categories r where r.name = 'Festival crew'
+      and not exists (select 1 from public.profiles p where p.role_category_id = r.id);
+    update public.role_categories set name = 'Other work travel', industry = 'Other travel for work', sort = 900
+      where name = 'Other traveling career' and not exists (select 1 from public.role_categories where name = 'Other work travel');
+    delete from public.role_categories r where r.name = 'Other traveling career'
+      and not exists (select 1 from public.profiles p where p.role_category_id = r.id);
+  end if;
+end $$;
