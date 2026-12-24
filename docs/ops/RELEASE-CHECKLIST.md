@@ -13,7 +13,7 @@ is done by a session on its own: production changes, store submissions and invit
 - [ ] Web and app changed together for every member-facing change, with a nativeParity check.
 
 ## 2. Privacy and data (check for every release, not only the first)
-- [ ] Anything new kept on the device either names its member or is cleared by signOutHere (runbook rule).
+- [ ] Anything new kept on the device either names its member or is cleared by signOutHere (runbook rule; tests/unit/deviceStores.test.ts fails on any unlisted write).
 - [ ] Any new service, data flow or on-device store has a privacy-policy check (W19 pattern). Nothing new is sent to
       a third party without Aubrey's approval (W16 holds: no analytics).
 - [ ] Every new or changed member database function goes through the access gate (`f__core` plus wrapper); the
