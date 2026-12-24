@@ -75,7 +75,10 @@ jobs:
           npx expo prebuild --platform android --no-install
           cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon -q
       - name: Install Maestro
-        run: curl -Ls "https://get.maestro.mobile.dev" | bash
+        # Pinned 24 Dec to the version the passing 9d43586 runs used (ios-sim run 51458363561 logged 2.14.0): an
+        # unpinned install can turn a check red with no change of ours. Update on purpose, in all three workflows.
+        env: { MAESTRO_VERSION: 2.14.0 }
+        run: curl -Ls "https://get.maestro.mobile.dev" | bash && "$HOME/.maestro/bin/maestro" --version
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

@@ -9,8 +9,8 @@ needs to carry on without re-learning: where things are, how to build and test, 
 - Journey levels per item: Claude Doc "Off Day recovery roadmap", project 2b9b84fc-4dbc-488a-a74a-d15de32fcb1f,
   node 709e8203-875a, status table m265gwfgz3f.634.
 - Design mockups: artifact c6f5fa3f-7008-4fae-abdb-0a304a5cc210 (Design canvas, https://claude.ai/artifact/RZyYo4RYor79yvFZmXQMB5).
-  Pages, newest first: For review (23 Dec: Profile of a match, your next day together; pm: Crossroads when a match is off the same day), For review (22 Dec: Me → Privacy, who sees what; pm: Me → My travel schedule as an itinerary), For review (21 Dec: Messages quiet states, Day page as city guide), For review (20 Dec: month line, quiet Crossroads, Discover end of deck), Heart pin (19 Dec, for review), Premium (19 Dec), Next to build (19 Dec), Refined (18 Dec), 17 Dec. Design review: Claude Doc ebb5c6b3-095e-4af7-954a-6bc9e4ed682e.
-- Two-phone test log (sheet): artifact 1d334ec8-690e-46b0-899e-85bcd9bfc6a0 (76 checks, 23 Dec pm).
+  Pages, newest first: For review (24 Dec: first open after approval, You're in), For review (23 Dec: Profile of a match, your next day together; pm: Crossroads when a match is off the same day), For review (22 Dec: Me → Privacy, who sees what; pm: Me → My travel schedule as an itinerary), For review (21 Dec: Messages quiet states, Day page as city guide), For review (20 Dec: month line, quiet Crossroads, Discover end of deck), Heart pin (19 Dec, for review), Premium (19 Dec), Next to build (19 Dec), Refined (18 Dec), 17 Dec. Design review: Claude Doc ebb5c6b3-095e-4af7-954a-6bc9e4ed682e.
+- Two-phone test log (sheet): artifact 1d334ec8-690e-46b0-899e-85bcd9bfc6a0 (79 checks, 24 Dec: sign-in redesign and Home base spacing added).
 - Release checklist: docs/ops/RELEASE-CHECKLIST.md (go through it before any build or website release).
 - Repo AWrightNetwork/offday-dating. Integration branch: native-journey (web + app). main = live website.
   mobile-app = app release branch.
@@ -106,8 +106,15 @@ needs to carry on without re-learning: where things are, how to build and test, 
   step allows 4 minutes for the driver, bounds every Maestro call, and retries once only on that message.
 - ios-sim driver retry (23 Dec pm, run 51385494183): both tries timed out because the first try's driver build
   (xcodebuild) was still running during the retry. The retry now kills every leftover Maestro driver process and
-  uninstalls the driver app before trying again (merged into native-journey 23 Dec pm; not yet exercised, since three side-branch runs got no Mac). Maestro is installed unpinned; the run now logs
-  its version (ios-e2e/versions.txt) so a driver regression can be matched to a Maestro release.
+  uninstalls the driver app before trying again (merged into native-journey 23 Dec pm). First passing run with it:
+  51458363561 on 9d43586 (attempt 3; attempts 1-2 got no Mac), driver started on the first try, so the retry itself is
+  still unexercised. Maestro is pinned to 2.14.0 in all three workflows since 24 Dec (MAESTRO_VERSION on the install
+  step; that run logged 2.14.0). Update it on purpose, in native-e2e, ios-sim and ios-journey together, and watch one
+  Android and one iPhone run on the new version.
+- ios-journey.yml is manual only since 24 Dec (workflow_dispatch). Its push trigger on ios-flows started 3-hour Mac runs
+  (attempt 5, 23 Dec, run 51458323281: sign-in code box not found after "Email me a sign-in code", no hierarchy
+  captured) that held the Mac the smoke check needed. Stop rule stands: don't dispatch it again without a new approach
+  approved by Aubrey.
 - Branches named mockup-* or ux-audit carry "MOCKUP ONLY (not for merge)" commits; their CI is red on purpose (the
   design-standards guard catches the mockup). Not a regression on native-journey.
 - Button labels: tests/unit/buttonLabels.test.ts parses every web and app .tsx and fails on an icon-only button or

@@ -7,10 +7,9 @@
 # submitted or released.
 name: ios-journey
 on:
+  # Manual only since 24 Dec. The simulator journey is retired as evidence (W15, stop rule after 4 attempts); a push that
+  # touched ios-flows started a 3-hour Mac run (23 Dec, run 51458323281) that held the Mac the smoke check needed.
   workflow_dispatch:
-  push:
-    branches: [native-journey]
-    paths: ['mobile/.maestro/ios-flows/**', 'scripts/ios-e2e.sh', 'scripts/ios-backend.sh', '.github/workflows/ios-journey.yml']
 permissions:
   contents: write
   actions: read
@@ -95,7 +94,10 @@ jobs:
           [ -f backend.ready ] || { echo "backend did not come up"; exit 1; }
           cat backend.env >> $GITHUB_ENV
       - name: Install Maestro
-        run: curl -Ls "https://get.maestro.mobile.dev" | bash
+        # Pinned 24 Dec to the version the passing 9d43586 runs used (ios-sim run 51458363561 logged 2.14.0): an
+        # unpinned install can turn a check red with no change of ours. Update on purpose, in all three workflows.
+        env: { MAESTRO_VERSION: 2.14.0 }
+        run: curl -Ls "https://get.maestro.mobile.dev" | bash && "$HOME/.maestro/bin/maestro" --version
       - name: iOS journey on the simulator
         shell: bash
         run: |

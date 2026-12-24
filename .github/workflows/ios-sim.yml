@@ -54,7 +54,10 @@ jobs:
           tail -5 xcodebuild.log
           APP=$(find build/Build/Products -name "*.app" -maxdepth 3 | head -1); echo "APP=$PWD/$APP" >> $GITHUB_ENV
       - name: Install Maestro
-        run: curl -Ls "https://get.maestro.mobile.dev" | bash
+        # Pinned 24 Dec to the version the passing 9d43586 runs used (ios-sim run 51458363561 logged 2.14.0): an
+        # unpinned install can turn a check red with no change of ours. Update on purpose, in all three workflows.
+        env: { MAESTRO_VERSION: 2.14.0 }
+        run: curl -Ls "https://get.maestro.mobile.dev" | bash && "$HOME/.maestro/bin/maestro" --version
       - name: Boot a simulator, install, run the smoke journey
         shell: bash
         run: |

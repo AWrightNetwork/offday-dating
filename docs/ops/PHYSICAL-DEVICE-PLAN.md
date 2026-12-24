@@ -26,6 +26,12 @@ Everyone else stays on the waitlist. Nothing goes to a store.
 1. **Install and first open.** The app opens at sign-in in under 3 seconds, with no white flash or crash.
 2. **Sign-in with a real email.** The code arrives within a minute. On iPhone, the code is offered above the keyboard
    from Mail. Close the app and reopen it: you're still signed in.
+   - Sign-in look (U1/U2, merged 23 Dec, in the next build): the blue hero with the white logo and the Fraunces
+     headline. Tap the email box: the hero folds to just the logo and the email box and button stay above the keyboard,
+     with nothing under the status bar. Same on the code screen, where the number pad must not cover the code box.
+     Check on the smallest phone available (iPhone SE size is the hard case; the emulator check was 320×640).
+   - Close the keyboard (tap outside or the return key): the hero comes back without a jump.
+   - Onboarding step 1: the "Home base" field has the same space above it as the fields around it.
 3. **Onboarding with your own photos.**
    - Pick an iPhone photo (HEIC) and a screenshot. Both upload. Location data is removed (the admin checks the
      stored file).
