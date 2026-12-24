@@ -62,6 +62,14 @@ async function onboard(m, first, city, photo = true) {
   const out = await member(`outsider.${tag}@e2e.test`, false);
 
   S('1. Access and sign-up');
+  await t('The role list onboarding shows matches production: no retired names, renamed roles in their groups', async () => {
+    const roles = ok(await ari.c.from('role_categories').select('name, industry').order('sort'), 'roles');
+    assert.deepEqual(roles.filter((r) => /crew|traveling career/i.test(r.name)).map((r) => r.name), [], 'retired role names');
+    const by = Object.fromEntries(roles.map((r) => [r.name, r.industry]));
+    assert.equal(by['Festival production'], 'Festivals and live events');
+    assert.equal(by['Other work travel'], 'Other travel for work');
+    assert.equal(by['Film and TV production'], 'Film and TV');
+  });
   await t('Someone not on the access list is signed in but can reach nothing', async () => {
     assert.equal(ok(await out.c.rpc('has_app_access'), 'access'), false);
     await fails(out.c.rpc('crossroads'), null, 'crossroads for an outsider');
