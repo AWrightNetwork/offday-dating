@@ -70,6 +70,13 @@ async function onboard(m, first, city, photo = true) {
     assert.equal(by['Other work travel'], 'Other travel for work');
     assert.equal(by['Film and TV production'], 'Film and TV');
   });
+  await t('Hand-added cities are featured, as in production, so the schedule reader and place guessing find them', async () => {
+    const rows = ok(await ari.c.from('cities').select('name, featured, ascii_name').in('name', ['Denver', 'Chicago', 'Tokyo', 'Albany']), 'cities');
+    assert.equal(rows.length, 4);
+    for (const r of rows) { assert.equal(r.featured, true, `${r.name} featured`); assert.equal(r.ascii_name, r.name, `${r.name} ascii_name`); }
+    const g = ok(await ari.c.rpc('guess_cities', { places: ['Ball Arena Denver'] }), 'guess');
+    assert.equal(g[0]?.id, DEN, 'a venue line is placed in Denver');
+  });
   await t('Someone not on the access list is signed in but can reach nothing', async () => {
     assert.equal(ok(await out.c.rpc('has_app_access'), 'access'), false);
     await fails(out.c.rpc('crossroads'), null, 'crossroads for an outsider');

@@ -630,6 +630,19 @@ await test('The test backend\'s order (every migration, then the seed) gives the
   assert.deepEqual(after.filter((r) => /crew|traveling career/i.test(r.name)).map((r) => r.name), [], 'no retired role names on the test backend');
   assert.deepEqual(after, before, 'same names, industries and order as production');
 });
+await test('The test backend\'s order: a city the seed adds after the migrations is featured and searchable, as in production', async () => {
+  // On the test backend the seed's cities arrive after 20261130000500, which featured the hand-added ones.
+  const seed = readFileSync(new URL('../../supabase/seed.sql', import.meta.url), 'utf8');
+  const id = (await db.query("insert into public.cities (name, region, country, timezone) values ('Seedville', 'ZZ', 'US', 'America/Denver') returning id")).rows[0].id;
+  try {
+    await db.exec(seed.slice(seed.lastIndexOf('do $$')));
+    const c = (await db.query('select featured, ascii_name from public.cities where id = $1', [id])).rows[0];
+    assert.equal(c.featured, true, 'featured, so the schedule reader loads it');
+    assert.equal(c.ascii_name, 'Seedville', 'ascii_name, so guess_cities can place it');
+    const imported = (await db.query("select count(*)::int n from public.cities where geonameid is not null and featured and ascii_name is null")).rows[0].n;
+    assert.equal(imported, 0);
+  } finally { await db.query('delete from public.cities where id = $1', [id]); }
+});
 
 
 // ---------------------------------------------------------------- "Did you meet?" check-in

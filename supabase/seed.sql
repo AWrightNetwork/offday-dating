@@ -82,4 +82,12 @@ begin
     delete from public.role_categories r where r.name = 'Other traveling career'
       and not exists (select 1 from public.profiles p where p.role_category_id = r.id);
   end if;
+  -- Same trap for cities: 20261130000500 marks the hand-added cities featured and fills ascii_name, but on the
+  -- test backend this seed's cities arrive after it, so they stayed unfeatured with no ascii_name (the schedule
+  -- reader and guess_cities skipped Denver, Chicago and the rest). Hand-added cities are the ones with no geonameid.
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'public' and table_name = 'cities' and column_name = 'featured') then
+    update public.cities set featured = true, ascii_name = coalesce(ascii_name, name)
+      where geonameid is null and (not featured or ascii_name is null);
+  end if;
 end $$;
