@@ -108,8 +108,16 @@ console.log('nativeParity (screens): all checks passed');
   const nMenu = src('components/ActionMenu.tsx');
   const reasons = (t: string) => t.match(/const REASONS = (\[[^\]]+\])/)![1];
   assert.equal(reasons(nMenu), reasons(webMenu), 'report reasons identical to the web');
-  for (const words of ['Reports go only to the Off Day team.', 'isn’t told who reported them', 'Reports about safety are looked at first.', 'call 911 or your local emergency number', 'Nobody is reported.'])
+  for (const words of ['Reports go only to the Off Day team.', 'isn’t told who reported them', 'Reports about safety are looked at first.', 'Nobody is reported.', 'won’t be told you blocked or reported them'])
     assert.ok(nMenu.includes(words), `safety wording: ${words}`);
+  // The danger line comes from one shared helper (lib/emergency dangerLine) with the member's own stop for today, on both;
+  // never a hard-coded 911 in either menu (911 is wrong on a UK or Australian off day).
+  for (const [who, f] of [['web', webMenu], ['app', nMenu]] as const) {
+    assert.equal((f.match(/dangerLine\(today\)/g) ?? []).length, 2, `${who} menu: both danger lines use dangerLine(today)`);
+    assert.match(f, /from\('stops'\)\.select\('city:cities\(name, country\)'\)\.eq\('stop_date', localToday\(\)\)/, `${who} menu: today is the member's own day`);
+    assert.doesNotMatch(f, /call 911/i, `${who} menu: no hard-coded 911`);
+  }
+  assert.ok(webMenu.includes('won&apos;t be told you blocked or reported them'), 'web menu says they are not told');
   for (const fn of ["rpc('block_member'", "rpc('unmatch'", "from('match_mutes')", 'report_reason', 'report_details']) assert.ok(nMenu.includes(fn), `same database call: ${fn}`);
   const person = src('app/people/[id].tsx');
   assert.match(person, /NO_BACKGROUND_CHECKS/, 'profile shows the no-background-checks disclosure');

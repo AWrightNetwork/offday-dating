@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation';
 import Sheet from './Sheet';
 import ActionButton from './ActionButton';
 import { createClient } from '@/lib/supabase/client';
+import { dangerLine } from '@/lib/emergency';
+import { localToday } from '@/lib/format';
 
 const REASONS = ['Assault, violence or threats', 'Harassment or abuse', 'Fake profile or not in the industry', 'Under 18', 'Inappropriate photos', 'Spam or scam', 'Made me feel unsafe', 'Other'];
 
@@ -19,8 +21,15 @@ export default function ActionMenu({ open, onClose, name, otherId, matchId, onSh
   const [details, setDetails] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [today, setToday] = useState<{ name: string; country: string } | null>(null);
 
   useEffect(() => { if (open) { setMode(startWith); setErr(''); } }, [open, startWith]);
+  // Where the member is today, for the danger line's number (their own stop; nobody else's).
+  useEffect(() => {
+    if (!open) return;
+    createClient().from('stops').select('city:cities(name, country)').eq('stop_date', localToday()).maybeSingle()
+      .then(({ data }) => setToday((data?.city as unknown as { name: string; country: string } | null) ?? null));
+  }, [open]);
   useEffect(() => {
     if (!open || !matchId) return;
     createClient().from('match_mutes').select('match_id').eq('match_id', matchId).then(({ data }) => setMuted(!!data?.length));
@@ -83,7 +92,7 @@ export default function ActionMenu({ open, onClose, name, otherId, matchId, onSh
           <h2 style={{ marginTop: 0 }}>Thanks for telling us</h2>
           <p>We&apos;ve blocked {name}, so you won&apos;t see each other anywhere in Off Day. {name} isn&apos;t told who reported them.</p>
           <p>The Off Day team reviews every report. Reports about safety are looked at first.</p>
-          <p className="meta">If you&apos;re in danger right now, call 911 or your local emergency number.</p>
+          <p className="meta">{dangerLine(today)}</p>
           <button className="btn" onClick={done}>Done</button>
         </div>
       )}
@@ -97,7 +106,7 @@ export default function ActionMenu({ open, onClose, name, otherId, matchId, onSh
           <label className="field" htmlFor="details"><span>Details (optional)</span>
             <textarea id="details" maxLength={2000} value={details} onChange={(e) => setDetails(e.target.value)} />
           </label>
-          <p className="meta">In danger right now? Call 911 or your local emergency number.</p>
+          <p className="meta">{dangerLine(today)}</p>
           <div className="stack"><ActionButton type="submit" className="btn danger" disabled={!reason} onAction={() => block(true)}>Report and block</ActionButton>
             <button type="button" className="btn ghost" onClick={() => setMode('menu')}>Back</button></div>
         </form>

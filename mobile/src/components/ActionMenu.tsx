@@ -9,6 +9,8 @@ import ActionButton from './ActionButton';
 import Press from './Press';
 import { supabase } from '../lib/supabase';
 import { C } from '../lib/motionTokens';
+import { dangerLine } from '../../../lib/emergency';
+import { localToday } from '../../../lib/format';
 
 export const REASONS = ['Assault, violence or threats', 'Harassment or abuse', 'Fake profile or not in the industry', 'Under 18', 'Inappropriate photos', 'Spam or scam', 'Made me feel unsafe', 'Other'];
 type Mode = 'menu' | 'report' | 'confirm-unmatch' | 'confirm-block' | 'reported';
@@ -21,7 +23,14 @@ export default function ActionMenu({ open, onClose, name, otherId, matchId, onSh
   const [reason, setReason] = useState('');
   const [details, setDetails] = useState('');
   const [err, setErr] = useState('');
+  const [today, setToday] = useState<{ name: string; country: string } | null>(null);
   useEffect(() => { if (open) { setMode(startWith); setErr(''); } }, [open, startWith]);
+  // Where the member is today, for the danger line's number (their own stop; nobody else's).
+  useEffect(() => {
+    if (!open) return;
+    supabase.from('stops').select('city:cities(name, country)').eq('stop_date', localToday()).maybeSingle()
+      .then(({ data }) => setToday((data?.city as unknown as { name: string; country: string } | null) ?? null));
+  }, [open]);
   useEffect(() => {
     if (!open || !matchId) return;
     supabase.from('match_mutes').select('match_id').eq('match_id', matchId).then(({ data }) => setMuted(!!data?.length));
@@ -56,6 +65,7 @@ export default function ActionMenu({ open, onClose, name, otherId, matchId, onSh
         {matchId && <Item label="Unmatch" onPress={() => setMode('confirm-unmatch')} />}
         <Item label={`Block ${name}`} onPress={() => setMode('confirm-block')} />
         <Item label={`Report ${name}`} onPress={() => setMode('report')} />
+        <Text style={s.meta}>{name} won’t be told you blocked or reported them.</Text>
         <Ghost label="Cancel" onPress={onClose} />
       </>}
       {mode === 'confirm-unmatch' && <>
@@ -75,7 +85,7 @@ export default function ActionMenu({ open, onClose, name, otherId, matchId, onSh
         <Text style={s.h2}>Thanks for telling us</Text>
         <Text style={s.p}>We’ve blocked {name}, so you won’t see each other anywhere in Off Day. {name} isn’t told who reported them.</Text>
         <Text style={s.p}>The Off Day team reviews every report. Reports about safety are looked at first.</Text>
-        <Text style={s.meta}>If you’re in danger right now, call 911 or your local emergency number.</Text>
+        <Text style={s.meta}>{dangerLine(today)}</Text>
         <ActionButton label="Done" onAction={async () => { done(); return true; }} />
       </View>}
       {mode === 'report' && <>
@@ -89,7 +99,7 @@ export default function ActionMenu({ open, onClose, name, otherId, matchId, onSh
         </View>
         <Text style={s.label}>Details (optional)</Text>
         <TextInput style={s.input} value={details} onChangeText={setDetails} maxLength={2000} multiline accessibilityLabel="Details (optional)" />
-        <Text style={s.meta}>In danger right now? Call 911 or your local emergency number.</Text>
+        <Text style={s.meta}>{dangerLine(today)}</Text>
         <ActionButton label="Report and block" disabled={!reason} onAction={() => block(true)} variant="danger" />
         <Ghost label="Back" onPress={() => setMode('menu')} />
       </>}

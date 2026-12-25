@@ -7,8 +7,11 @@ appId: com.offdaydating.app
 - scrollUntilVisible:
     element: "Report and block"
     centerElement: true
+# Ari is off in Denver today, so the danger line names Denver's number (lib/emergency dangerLine), not a guess.
+- assertVisible: ".*call 911, the emergency number in Denver.*"
 - tapOn: "Report and block"
 - extendedWaitUntil:
     visible: "Thanks for telling us"
     timeout: 20000
+- assertVisible: ".*call 911, the emergency number in Denver.*"
 - tapOn: "Done"

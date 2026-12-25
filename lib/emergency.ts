@@ -8,3 +8,15 @@ const NUMBERS: Record<string, string> = {
 export function emergencyNumber(country?: string | null): string {
   return NUMBERS[(country ?? '').toUpperCase()] ?? '112';
 }
+
+// Countries where 112 is the official emergency number (EU and EEA, plus Switzerland), so the fallback is right there too.
+const OFFICIAL_112 = new Set(['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL',
+  'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'IS', 'LI', 'NO', 'CH']);
+
+/** The safety menu's danger line, the same on web and app. With the member's stop for today it names that city's number;
+ *  without one (or in a country we have no number for) it falls back to the general line rather than guess. */
+export function dangerLine(today?: { name: string; country: string | null } | null): string {
+  const c = (today?.country ?? '').toUpperCase();
+  if (!today?.name || !(c in NUMBERS || OFFICIAL_112.has(c))) return 'If you’re in danger right now, call your local emergency number (911 in the US).';
+  return `If you’re in danger right now, call ${emergencyNumber(c)}, the emergency number in ${today.name}.`;
+}
