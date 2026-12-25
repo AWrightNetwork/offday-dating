@@ -9,8 +9,8 @@ needs to carry on without re-learning: where things are, how to build and test, 
 - Journey levels per item: Claude Doc "Off Day recovery roadmap", project 2b9b84fc-4dbc-488a-a74a-d15de32fcb1f,
   node 709e8203-875a, status table m265gwfgz3f.634.
 - Design mockups: artifact c6f5fa3f-7008-4fae-abdb-0a304a5cc210 (Design canvas, https://claude.ai/artifact/RZyYo4RYor79yvFZmXQMB5).
-  Pages, newest first: For review (24 Dec: first open after approval, You’re in; pm: Me → Account, leaving said plainly), For review (23 Dec: Profile of a match, your next day together; pm: Crossroads when a match is off the same day), For review (22 Dec: Me → Privacy, who sees what; pm: Me → My travel schedule as an itinerary), For review (21 Dec: Messages quiet states, Day page as city guide), For review (20 Dec: month line, quiet Crossroads, Discover end of deck), Heart pin (19 Dec, for review), Premium (19 Dec), Next to build (19 Dec), Refined (18 Dec), 17 Dec. Design review: Claude Doc ebb5c6b3-095e-4af7-954a-6bc9e4ed682e.
-- Two-phone test log (sheet): artifact 1d334ec8-690e-46b0-899e-85bcd9bfc6a0 (82 checks; 25 Dec: deletion seen from the other phone, photos gone after deletion, role list).
+  Pages, newest first: For review (25 Dec: Me → Notifications, what your lock screen shows; pm: Report, what happens next), For review (24 Dec: first open after approval, You’re in; pm: Me → Account, leaving said plainly), For review (23 Dec: Profile of a match, your next day together; pm: Crossroads when a match is off the same day), For review (22 Dec: Me → Privacy, who sees what; pm: Me → My travel schedule as an itinerary), For review (21 Dec: Messages quiet states, Day page as city guide), For review (20 Dec: month line, quiet Crossroads, Discover end of deck), Heart pin (19 Dec, for review), Premium (19 Dec), Next to build (19 Dec), Refined (18 Dec), 17 Dec. Design review: Claude Doc ebb5c6b3-095e-4af7-954a-6bc9e4ed682e.
+- Two-phone test log (sheet): artifact 1d334ec8-690e-46b0-899e-85bcd9bfc6a0 (83 checks; 25 Dec: deletion seen from the other phone, photos gone after deletion, role list; pm: the report sheet's danger line, 7.4).
 - Release checklist: docs/ops/RELEASE-CHECKLIST.md (go through it before any build or website release).
 - Repo AWrightNetwork/offday-dating. Integration branch: native-journey (web + app). main = live website.
   mobile-app = app release branch.
@@ -136,6 +136,10 @@ needs to carry on without re-learning: where things are, how to build and test, 
   happening, the last passing smoke stays the evidence and the board says so.
 - iOS flows (mobile/.maestro/ios-flows) must follow every Android flow change that touches the same screens. Before a
   run, diff each against its Android twin and check new targets against accessibilityLabel (see the selector trap).
+- Emergency numbers: never write "911" into a safety line. The day page uses emergencyNumber(city.country) and the
+  safety menu dangerLine(today) from lib/emergency (25 Dec pm), with the member's own stop for today; dangerLine falls
+  back to "your local emergency number (911 in the US)" when there is no stop or no number on file. nativeParity
+  fails on "call 911" in either menu.
 - Sounds: one rule for web and app in lib/soundGate.ts (never two within a second, the match chime always plays).
   Don't add a private timer in either feedback.ts; nativeParity fails on one.
 - Photos kept on the phone (expo-image memory and disk cache) are removed by signOutHere (mobile/src/lib/photoDisk.ts),

@@ -97,6 +97,9 @@ with an off day.
    - Directions open the maps app, and Get a ride opens Uber or its web page.
 6. **Safety.**
    - Report from the chat menu. The admin sees the report.
+   - The report sheet's danger line names the emergency number of the city where you are off today (sheet 7.4), and
+     falls back to "your local emergency number (911 in the US)" with no stop today. The options menu says the other
+     person isn't told.
    - Unmatch: the chat closes on both phones.
    - Block from a profile: the person is gone from Crossroads and Discover.
 7. **Edit profile and travel dates.** Changes show on the other phone after a refresh.
