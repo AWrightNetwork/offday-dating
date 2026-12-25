@@ -70,6 +70,9 @@ needs to carry on without re-learning: where things are, how to build and test, 
   backend until 24 Dec, which showed "Festival crew". The seed now replays those renames at its end, a PGlite test
   re-runs the seed's role part to imitate the CLI order, and the backend journey checks the role list. Any future
   migration that changes seeded rows needs the same replay at the end of seed.sql.
+  Since 25 Dec tests/db/seedOrder.test.mjs (part of npm run test:db, ~3 s) builds two PGlite databases from every
+  migration and the seed, in production's order and in the CLI's, and compares every table the seed writes, row for
+  row. It fails on the 24 Dec seed with exactly S24 and S25, so a future change to seeded rows is caught in CI.
 - Unit tests can import shared lib files with extensionless imports (scripts/ts-resolve.mjs, test-only).
 - Pin action versions (supabase/setup-cli is pinned to 2.122.1: "latest" hit a rate limit).
 - `| tee` in a workflow step needs `set -o pipefail` or failures pass.

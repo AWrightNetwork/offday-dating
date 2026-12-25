@@ -20,6 +20,8 @@ is done by a session on its own: production changes, store submissions and invit
       "every member-callable function checks access first" test passes.
 - [ ] Held-back migrations dated before what production has get a companion gate and a PGlite test of production's
       order.
+- [ ] Any migration that changes seeded rows (roles, cities) is replayed at the end of supabase/seed.sql, so the test
+      backend holds production's reference data; tests/db/seedOrder.test.mjs builds both orders and fails otherwise.
 - [ ] Dates: no "today" from UTC and no date cut from a timestamp (runbook rule; nativeParity guards known screens).
 - [ ] Forms follow the database's rules: any new text box that saves to the database is listed in
       tests/unit/formLimits.test.ts (limits read from the migrations), and any new age, length or date rule uses one
