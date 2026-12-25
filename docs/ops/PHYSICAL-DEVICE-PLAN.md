@@ -146,7 +146,7 @@ with an off day.
    - Delete one test account: you're back at sign-in.
    - The admin confirms that the profile, photos and messages are gone.
    - Signing in again with the same email starts fresh, on the access list.
-   - Added 24 Dec pm (not yet sheet rows): with the chat open on the other phone, the deleted member's chat
+   - Added 24 Dec pm (sheet rows 9.5, 9.6 and 2.13 since 25 Dec): with the chat open on the other phone, the deleted member's chat
      disappears there too (no crash, Messages reloads), and the other phone gets no push about them afterwards.
    - The deleting phone keeps none of the deleted member's photos: put it in airplane mode, open the app, and no
      profile photo from before shows (deletion ends in the one sign-out path).
