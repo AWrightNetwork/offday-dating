@@ -92,6 +92,10 @@ needs to carry on without re-learning: where things are, how to build and test, 
 - Android emulator journey (A1) runs in native-e2e.yml: Maestro flows in mobile/.maestro, harness in
   tests/native/harness.mjs, driver scripts/native-e2e.sh. Never press hideKeyboard when no keyboard is open (it is
   Back on Android and leaves the app).
+- native-e2e flake (26 Dec pm, run 52013667155 attempt 1): 01-sign-in passed, then 02-code-and-profile failed in about
+  150 ms with the code box on screen and no app error; the rerun passed 35/35. The run's artifact can't be downloaded
+  from a session (blob host not allowed), so the Maestro output wasn't seen. Rerun failed jobs once; if it repeats,
+  have scripts/native-e2e.sh print the code's length (never the code) before 02 and the Maestro error text.
 - iOS full journey (ios-journey.yml): throwaway backend on the same Intel Mac (Colima), app built on Apple silicon.
   About 50 minutes a run (backend ~35). W12 is held: no Supabase branch, no org-wide token.
 - iOS selector trap: on iPhone a pressable with children is ONE accessibility element. Its label is its
