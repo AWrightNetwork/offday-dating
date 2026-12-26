@@ -77,7 +77,7 @@ with an off day.
      are blocked and how to allow them, and nothing else breaks.
    - Turn Notifications off in Me: messages arrive in the app but no notification. Turn it back on: they resume.
    - Sign out on phone B, then message from A: phone B gets nothing. Sign back in and turn Notifications on again.
-   - Added 26 Dec pm (sheet row 3.9, next build): leave two or three Off Day notifications unopened on phone B, with
+   - Added 26 Dec pm (sheet rows 3.7 and 3.8, next build): leave two or three Off Day notifications unopened on phone B, with
      the number showing on the app icon, then sign out. They leave the notification list and lock screen, and the
      icon has no number. Do the same with the website installed on a computer or phone: its notifications close and
      its icon number goes. Deleting an account does the same.
