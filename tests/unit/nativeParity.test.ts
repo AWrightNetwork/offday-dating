@@ -242,6 +242,32 @@ console.log('nativeParity (city suggestions above the keyboard): all checks pass
     assert.match(t, /signOutHere\(\)/, `${w} signs out through signOutHere`);
   }
   assert.match(src('app/_layout.tsx'), /addNotificationResponseReceivedListener/, 'tapping a push opens its screen');
+  // 26 Dec pm: signing out (and deleting the account, which ends in signing out) takes this member's notifications off
+  // the device too: on a shared phone or computer "Jordan sent you a message" stayed in the list, with the app-icon
+  // number, for the next person. Web deletion used to call auth.signOut() directly and skipped all of it.
+  const app = src('lib/push.ts');
+  const appClear = app.slice(app.indexOf('export async function clearShownNotifications'), app.indexOf('/** Sign out on this phone'));
+  for (const call of ['dismissAllNotificationsAsync()', 'setBadgeCountAsync(0)', 'clearLastNotificationResponse()']) {
+    assert.ok(appClear.includes(call), `app sign-out clears shown notifications: ${call}`);
+  }
+  const appOut = app.slice(app.indexOf('export async function signOutHere'));
+  assert.ok(appOut.indexOf('await clearShownNotifications()') > -1 && appOut.indexOf('await clearShownNotifications()') < appOut.indexOf('auth.signOut()'), 'app clears shown notifications before signing out');
+  const webOut = webSignOut.slice(webSignOut.indexOf('export async function signOutHere'), webSignOut.indexOf('async function clearShownNotifications'));
+  assert.ok(webOut.indexOf('await clearShownNotifications()') > -1 && webOut.indexOf('await clearShownNotifications()') < webOut.indexOf('auth.signOut()'), 'web clears shown notifications before signing out');
+  assert.match(webSignOut, /getNotifications\(\)/); assert.match(webSignOut, /clearAppBadge/);
+  const webDelete = readFileSync(new URL('../../components/AccountActions.tsx', import.meta.url), 'utf8');
+  const del = webDelete.slice(webDelete.indexOf('async function del'));
+  assert.match(del.slice(0, del.indexOf('return (')), /await signOutHere\(\)/, 'web account deletion ends in signOutHere, as the app does');
+  for (const dir of ['app', 'components']) {
+    for (const f of readdirSync(new URL(`../../${dir}`, import.meta.url), { recursive: true }) as string[]) {
+      if (!/\.tsx?$/.test(f)) continue;
+      const t = readFileSync(new URL(`../../${dir}/${f}`, import.meta.url), 'utf8');
+      assert.doesNotMatch(t, /auth\.signOut\(/, `${dir}/${f}: sign out through lib/signOutHere`);
+    }
+  }
+  // One tap, one screen: launch and the listener both report the tap that started the app.
+  assert.match(src('app/_layout.tsx'), /pushTapHandler\(/); assert.match(src('app/_layout.tsx'), /clearLastNotificationResponse\(\)/);
+  assert.doesNotMatch(src('app/_layout.tsx'), /getLastNotificationResponseAsync/, 'the deprecated launch-tap read is gone');
 }
 // The saved setup step names its member on web and app (21 Dec): a second account on a shared device is never taken
 // into the first one's setup. Every read and write goes through lib/onboardingStep.

@@ -63,7 +63,9 @@ needs to carry on without re-learning: where things are, how to build and test, 
   /api/push/dispatch. my_matches.unread also counts an open "Did you meet?" (kept unread in the database until
   answered, on purpose), so never show my_matches.unread on its own; nativeParity and a PGlite test guard this.
 - Signing out must go through signOutHere (web lib/signOutHere.ts, app mobile/src/lib/push.ts), which forgets the
-  device for push first. nativeParity fails on any other auth.signOut() in the app.
+  device for push first and (26 Dec pm, S29) takes shown notifications, the app-icon number and the last push tap off
+  the device. Account deletion ends in it on web and app. nativeParity fails on any other auth.signOut() in the app,
+  app/ or components/. Push taps go through pushTapHandler (one screen per notification id).
 - Order trap for reference data: the test backend (supabase start / db reset) runs EVERY migration first and
   supabase/seed.sql last, but production got the seed's rows before the early migrations, and the PGlite tests replay
   production's order. A migration that updates seeded rows (the role renames) therefore did nothing on the test

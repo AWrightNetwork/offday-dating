@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Stack, router } from 'expo-router';
 import * as Notifications from 'expo-notifications';
-import { routeForPush } from '../lib/pushRoute';
+import { pushTapHandler } from '../lib/pushRoute';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SessionProvider } from '../lib/session';
 import { startMonitoring, wrap } from '../lib/monitoring';
@@ -13,14 +13,15 @@ import { Fraunces_500Medium_Italic } from '@expo-google-fonts/fraunces/500Medium
 
 startMonitoring();
 
-// Tapping a push opens the screen it is about (also when the tap started the app).
+// Tapping a push opens the screen it is about (also when the tap started the app), once per tap.
 function usePushTaps() {
   useEffect(() => {
+    const handle = pushTapHandler((to) => router.push(to as never));
     const open = (r: Notifications.NotificationResponse | null) => {
-      const to = routeForPush(r?.notification.request.content.data?.url);
-      if (to) router.push(to as never);
+      handle(r);
+      try { Notifications.clearLastNotificationResponse(); } catch { /* not on this platform */ }
     };
-    Notifications.getLastNotificationResponseAsync().then(open).catch(() => {});
+    try { open(Notifications.getLastNotificationResponse()); } catch { /* not on this platform */ }
     const sub = Notifications.addNotificationResponseReceivedListener(open);
     return () => sub.remove();
   }, []);

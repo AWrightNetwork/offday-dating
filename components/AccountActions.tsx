@@ -1,6 +1,5 @@
 'use client';
 import { useState } from 'react';
-import { createClient } from '@/lib/supabase/client';
 import { signOutHere } from '@/lib/signOutHere';
 
 export default function AccountActions() {
@@ -12,7 +11,7 @@ export default function AccountActions() {
     setBusy(true); setErr('');
     const res = await fetch('/api/account/delete', { method: 'POST' });
     if (!res.ok) { setBusy(false); return setErr('Could not delete your account. Contact support.'); }
-    await createClient().auth.signOut(); window.location.href = '/?deleted=1';
+    await signOutHere(); window.location.href = '/?deleted=1';   // also forgets this browser and its notifications
   }
   return (
     <div className="stack">

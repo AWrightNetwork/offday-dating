@@ -1,7 +1,7 @@
 // Phone push: the member turns it on in Settings (never asked at launch). The token is stored with
 // register_device_push (database update pending approval, W2); until that exists turning it on fails quietly and
 // nothing else is affected. Signing out forgets this phone first, so a shared or handed-on phone stops getting this
-// member's notifications.
+// member's notifications, and takes the ones already shown off the phone.
 import { clearPhotoCache } from '../../../lib/photoCache';
 import { forgetPhotosOnPhone } from './photoDisk';
 import * as Device from 'expo-device';
@@ -52,9 +52,18 @@ export async function disablePush(): Promise<void> {
   } catch { /* best effort */ }
 }
 
+/** Take this member's notifications off the phone: the notification list, the lock screen, the number on the app
+ * icon, and the last tap (so it can't reopen their chat for the next person). Best effort; never throws. */
+export async function clearShownNotifications(): Promise<void> {
+  try { await Notifications.dismissAllNotificationsAsync(); } catch { /* best effort */ }
+  try { await Notifications.setBadgeCountAsync(0); } catch { /* best effort */ }
+  try { Notifications.clearLastNotificationResponse(); } catch { /* best effort */ }
+}
+
 /** Sign out on this phone, forgetting it for push first. */
 export async function signOutHere(): Promise<void> {
   await disablePush();
+  await clearShownNotifications();   // "Jordan sent you a message" stays on a shared phone otherwise
   clearPhotoCache();   // signed photo links belong to this member
   await forgetPhotosOnPhone();   // and so do the photos kept on the phone (memory and disk)
   await supabase.auth.signOut();

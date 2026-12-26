@@ -77,6 +77,12 @@ with an off day.
      are blocked and how to allow them, and nothing else breaks.
    - Turn Notifications off in Me: messages arrive in the app but no notification. Turn it back on: they resume.
    - Sign out on phone B, then message from A: phone B gets nothing. Sign back in and turn Notifications on again.
+   - Added 26 Dec pm (sheet row 3.9, next build): leave two or three Off Day notifications unopened on phone B, with
+     the number showing on the app icon, then sign out. They leave the notification list and lock screen, and the
+     icon has no number. Do the same with the website installed on a computer or phone: its notifications close and
+     its icon number goes. Deleting an account does the same.
+   - With the app fully closed, tap a message notification: the chat opens once (Back goes to Crossroads, not to a
+     second copy of the same chat).
    - A match, an accepted plan and the review decision (approved) each arrive as one notification, not two.
 3. **Messaging.** The reply shows on the other phone within 2 seconds. Send while in airplane mode: you get a clear
    message, and the text isn't lost. Turn the connection back on and send.

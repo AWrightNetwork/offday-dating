@@ -8,3 +8,19 @@ export function routeForPush(url: unknown): string | null {
   if (url === '/me') return '/settings';
   return null;
 }
+
+type Tap = { notification: { request: { identifier: string; content: { data?: Record<string, unknown> | null } } } } | null | undefined;
+
+// One push tap opens its screen once. When a tap starts the app, the "last tap" read at launch and the tap listener
+// can both report it, which stacked the same chat twice; and the last tap is kept until cleared, so it could open
+// again later. Each tap is handled at most once, by its notification's id.
+export function pushTapHandler(open: (route: string) => void): (tap: Tap) => void {
+  const seen = new Set<string>();
+  return (tap) => {
+    const id = tap?.notification.request.identifier;
+    if (!tap || !id || seen.has(id)) return;
+    seen.add(id);
+    const to = routeForPush(tap.notification.request.content.data?.url);
+    if (to) open(to);
+  };
+}
