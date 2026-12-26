@@ -1,7 +1,8 @@
-// Add-to-calendar helpers for accepted plans. No runtime imports, so it unit-tests under Node.
+// Add-to-calendar helpers for accepted plans. Its only import (cityLabel) has none, so it unit-tests under Node.
 import type { Plan, Slot, Kind } from './plans';
+import { placeLine } from './cityLabel';
 
-const where = (p: Plan) => [p.place, p.city?.name].filter(Boolean).join(', ');
+const where = (p: Plan) => placeLine(p.place, p.city);   // same words as Directions and Share My Date (S28)
 // Add to calendar. A plan without a set time starts at a typical hour for its slot and lasts two hours.
 const SLOT_START: Record<Slot, string> = { morning: '10:00', afternoon: '14:00', evening: '19:00', late: '22:00' };
 const KIND_TITLE: Record<Kind, string> = { coffee: 'Coffee', food: 'Food', drinks: 'Drinks', walk: 'A walk', show: 'A show', other: 'Off day plan' };
@@ -28,6 +29,19 @@ export function googleCalLink(p: Plan, otherName: string) {
 }
 
 const icsText = (s: string) => s.replace(/\\/g, '\\\\').replace(/[,;]/g, (c) => `\\${c}`).replace(/\n/g, '\\n');
+/** Calendar files keep each line to 75 bytes, continuing on the next line after a space (RFC 5545 3.1). A long place
+ *  name with its city and country passes that; some calendar apps then cut or refuse the file. Never splits a letter. */
+export function foldIcsLine(line: string) {
+  const out: string[] = [];
+  let cur = '', bytes = 0;
+  for (const ch of line) {
+    const b = new TextEncoder().encode(ch).length;
+    if (bytes + b > 75) { out.push(cur); cur = ' '; bytes = 1; }
+    cur += ch; bytes += b;
+  }
+  out.push(cur);
+  return out.join('\r\n');
+}
 /** A calendar file (Apple Calendar, Outlook). Local "floating" time: it stays at the plan's clock time. */
 export function planIcs(p: Plan, otherName: string, now = new Date()) {
   const { start, end } = planTimes(p);
@@ -37,7 +51,7 @@ export function planIcs(p: Plan, otherName: string, now = new Date()) {
     `UID:plan-${p.id}@offdaydating.com`, `DTSTAMP:${stampNow}`, `DTSTART:${start}`, `DTEND:${end}`,
     `SUMMARY:${icsText(calTitle(p, otherName))}`, `LOCATION:${icsText(where(p))}`, `DESCRIPTION:${icsText(calDetails)}`,
     'END:VEVENT', 'END:VCALENDAR', '',
-  ].join('\r\n');
+  ].map(foldIcsLine).join('\r\n');
 }
 
 /** The moment a wall-clock time in a time zone happens (e.g. 19:00 in America/Denver), as a real Date. */

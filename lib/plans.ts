@@ -1,5 +1,6 @@
 import { fmtDate } from './format';
 import { localToday } from './checkin';
+import { placeLine } from './cityLabel';
 
 export type Plan = {
   id: string; match_id: string; proposer_id: string; plan_date: string; slot: Slot; start_time: string | null;
@@ -22,7 +23,8 @@ export const when = (p: Plan) =>
 /** "Accept 7:30 PM" when the plan has a time, else "Accept" (30 Nov design: Accept 11am). */
 export const acceptLabel = (p: Pick<Plan, 'start_time'>) => (p.start_time ? `Accept ${fmtTime(p.start_time)}` : 'Accept');
 export const what = (p: Plan) => `${KINDS.find(([k]) => k === p.kind)?.[1] ?? 'Meet'} · ${p.place}`;
-const where = (p: Plan) => [p.place, p.city?.name].filter(Boolean).join(', ');
+/** "Tacos & Co, Denver, CO": the city always with its state or country (S28). */
+export const where = (p: Plan) => placeLine(p.place, p.city);
 
 /** The text a member sends a friend before a date. First name only for the other person. */
 export function shareText(p: Plan, otherName: string) {

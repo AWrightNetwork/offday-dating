@@ -332,3 +332,18 @@ console.log('nativeParity (ended and blocked dates): all checks passed');
   }
 }
 console.log('nativeParity (birth date limit and reapply date): all checks passed');
+// Plan places (26 Dec, S28): Directions, Get a ride, Share My Date and the calendar name the city with its state or
+// country through one helper (placeLine), on web and app alike; no plan card or calendar builds its own "place, city".
+{
+  const web = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
+  for (const [name, t] of [
+    ['web plan card', web('components/PlanCard.tsx')], ['app plan card', src('components/PlanCard.tsx')],
+    ['web calendar file', web('app/api/plans/[id]/calendar/route.ts')],
+    ['shared plans', web('lib/plans.ts')], ['shared calendar', web('lib/calendar.ts')],
+  ] as const) {
+    assert.doesNotMatch(t, /\[\s*p(lan)?\.place\s*,\s*p(lan)?\.city\?\.name\s*\]/, `${name}: no bare "place, city" without its state or country`);
+  }
+  assert.match(web('lib/plans.ts'), /placeLine\(p\.place, p\.city\)/, 'plan links use placeLine');
+  assert.match(web('lib/calendar.ts'), /placeLine\(p\.place, p\.city\)/, 'calendars use placeLine');
+}
+console.log('nativeParity (plan places with state or country): all checks passed');

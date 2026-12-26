@@ -11,12 +11,13 @@ test('wall-clock time in a city becomes the right moment', () => {
 
 test('the phone calendar event carries title, two hours, place and zone', () => {
   const plan = { id: 'x', plan_date: '2026-12-20', slot: 'evening', start_time: null, kind: 'drinks', place: 'Rooftop bar',
-    city: { name: 'Denver', timezone: 'America/Denver' } } as never;
+    city: { name: 'Denver', region: 'CO', country: 'US', timezone: 'America/Denver' } } as never;
   const e = planEvent(plan, 'Bea');
   assert.equal(e.title, 'Drinks with Bea');
   assert.equal(e.startDate.toISOString(), '2026-12-21T02:00:00.000Z');
   assert.equal(e.endDate.getTime() - e.startDate.getTime(), 2 * 3600_000);
-  assert.equal(e.location, 'Rooftop bar, Denver');
+  assert.equal(e.location, 'Rooftop bar, Denver, CO');   // the state too: there is more than one Denver-sized name (S28)
+  assert.equal(planEvent({ ...(plan as object), city: { name: 'Denver', timezone: 'America/Denver' } } as never, 'Bea').location, 'Rooftop bar, Denver', 'no country on file: the name alone');
   assert.equal(e.timeZone, 'America/Denver');
 });
 
@@ -33,7 +34,8 @@ test('the result does not depend on the phone\'s own time zone', async () => {
   const { execFileSync } = await import('node:child_process');
   const code = "import('./lib/calendar.ts').then(m=>process.stdout.write(m.zonedInstant(2026,12,20,19,0,'America/Denver').toISOString()))";
   for (const TZ of ['America/Los_Angeles', 'Europe/London', 'Asia/Kolkata']) {
-    const out = execFileSync(process.execPath, ['--experimental-strip-types', '--no-warnings', '-e', code], { env: { ...process.env, TZ } }).toString();
+    const resolver = new URL('../../scripts/ts-resolve.mjs', import.meta.url).pathname;   // calendar imports ./cityLabel
+    const out = execFileSync(process.execPath, ['--experimental-strip-types', '--no-warnings', '--import', resolver, '-e', code], { env: { ...process.env, TZ } }).toString();
     assert.equal(out, '2026-12-21T02:00:00.000Z', 'phone set to ' + TZ);
   }
 });
