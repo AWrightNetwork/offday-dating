@@ -95,6 +95,8 @@ with an off day.
      back afterwards.
    - Share My Date opens the share sheet with the text.
    - Directions open the maps app, and Get a ride opens Uber or its web page.
+   - In a city whose name repeats (Portland, Maine; Paris, Texas), Directions and Get a ride go to that city, and the
+     calendar's place and Share My Date's message name the state ("Portland, ME") (sheet 5.16, next build).
 6. **Safety.**
    - Report from the chat menu. The admin sees the report.
    - The report sheet's danger line names the emergency number of the city where you are off today (sheet 7.4), and
