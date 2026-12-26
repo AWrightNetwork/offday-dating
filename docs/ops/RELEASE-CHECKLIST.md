@@ -46,6 +46,8 @@ is done by a session on its own: production changes, store submissions and invit
       profile yet).
 - [ ] Every admin has a profile (the decision log links to profiles).
 - [ ] Account deletion works from both web and app (needs W3 live for the app).
+- [ ] Safety words point at the right place: the danger line names today's city's number (S27), and Directions, Get a
+      ride, Share My Date and calendars name the plan's city with its state or country (S28; sheet 7.4 and 5.16).
 
 ## 6. Monitoring and rollback
 - [ ] Sentry (app, store builds only) and Vercel runtime errors checked read-only the day of release and the day
