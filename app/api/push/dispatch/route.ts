@@ -1,8 +1,9 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import webpush from 'web-push';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fmtDate } from '@/lib/format';
-import { expoPushUrl } from '@/lib/pushUrl';
+import { expoPushUrl, expoReceiptsUrl } from '@/lib/pushUrl';
+import { RECEIPT_DELAY_MS, gonePhones, ticketPhones, type ExpoReceipt, type ExpoTicket } from '@/lib/pushReceipts';
 import { unreadChats, type UnreadRow } from '@/lib/unread';
 
 // Called by the database when a notification is created. Carries only an id; everything is re-checked here:
@@ -119,11 +120,27 @@ async function sendToPhones(db: Admin, userId: string, m: PushMessage): Promise<
     }))),
   }).catch(() => null);
   if (!res?.ok) return 0;
-  const { data: tickets } = (await res.json().catch(() => ({ data: [] }))) as { data?: { status: string; details?: { error?: string } }[] };
+  const { data: tickets } = (await res.json().catch(() => ({ data: [] }))) as { data?: ExpoTicket[] };
   let sent = 0;
   await Promise.all((tickets ?? []).map(async (t, i) => {
     if (t.status === 'ok') sent++;
-    else if (t.details?.error === 'DeviceNotRegistered') await db.from('device_push_tokens').delete().eq('id', phones[i].id);
+    else if (t.details?.error === 'DeviceNotRegistered' && phones[i]) await db.from('device_push_tokens').delete().eq('id', phones[i].id);
   }));
+  // Delivery receipts: a deleted app is often only reported here. Read after the database has its answer.
+  const byTicket = ticketPhones(tickets ?? [], phones);
+  if (byTicket.size) after(() => forgetGonePhones(db, byTicket));
   return sent;
+}
+
+async function forgetGonePhones(db: Admin, byTicket: Map<string, number | string>): Promise<void> {
+  await new Promise((r) => setTimeout(r, RECEIPT_DELAY_MS));
+  const res = await fetch(expoReceiptsUrl(), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({ ids: [...byTicket.keys()] }),
+  }).catch(() => null);
+  if (!res?.ok) return;
+  const { data } = (await res.json().catch(() => ({ data: {} }))) as { data?: Record<string, ExpoReceipt> };
+  const gone = gonePhones(data, byTicket);
+  if (gone.length) await db.from('device_push_tokens').delete().in('id', gone);
 }

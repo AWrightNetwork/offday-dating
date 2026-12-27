@@ -20,17 +20,30 @@ for (const u of [URL_, SITE]) {
   if (!['localhost', '127.0.0.1', '::1'].includes(h)) { console.error(`Refusing to run against ${h}: tests only run on a local test backend.`); process.exit(2); }
 }
 
-// ---- Expo stand-in: records each push; a token containing "Gone" answers DeviceNotRegistered, like a deleted app.
-const pushes = [];
+// ---- Expo stand-in: records each push; a token containing "Gone" answers DeviceNotRegistered in its ticket, like a
+// deleted app. A token containing "Late" is accepted in its ticket and reported gone only in the delivery receipt,
+// which is how Apple usually tells Expo about a deleted app.
+const pushes = [], receiptAsks = [], lateTickets = new Set();
 const expo = createServer((req, res) => {
   let s = '';
   req.on('data', (d) => { s += d; }).on('end', () => {
+    res.setHeader('content-type', 'application/json');
+    if (req.url?.endsWith('/getReceipts')) {
+      const { ids = [] } = JSON.parse(s || '{}');
+      receiptAsks.push(ids);
+      res.end(JSON.stringify({ data: Object.fromEntries(ids.map((id) => [id, lateTickets.has(id)
+        ? { status: 'error', message: 'not registered', details: { error: 'DeviceNotRegistered' } }
+        : { status: 'ok' }])) }));
+      return;
+    }
     const msgs = JSON.parse(s || '[]');
     pushes.push(...msgs);
-    res.setHeader('content-type', 'application/json');
-    res.end(JSON.stringify({ data: msgs.map((m) => (/Gone/.test(m.to)
-      ? { status: 'error', message: 'not registered', details: { error: 'DeviceNotRegistered' } }
-      : { status: 'ok', id: crypto.randomUUID() })) }));
+    res.end(JSON.stringify({ data: msgs.map((m) => {
+      if (/Gone/.test(m.to)) return { status: 'error', message: 'not registered', details: { error: 'DeviceNotRegistered' } };
+      const id = crypto.randomUUID();
+      if (/Late/.test(m.to)) lateTickets.add(id);
+      return { status: 'ok', id };
+    }) }));
   });
 });
 await new Promise((r) => expo.listen(PORT, '127.0.0.1', r));
@@ -88,7 +101,7 @@ const opensChat = async (m) => ok(await admin.from('notifications').update({ rea
     ok(await m.c.from('stops').insert([{ user_id: m.id, stop_date: day(10), city_id: DEN, day_type: 'off' }]), 'stops');
     ok(await boss.c.rpc('admin_approve', { target: m.id, note: 'e2e push test' }), 'approve');
   }
-  const BEA = tok(`bea${tag}`), ARI = tok(`ari${tag}`), BEA_GONE = tok(`beaGone${tag}`);
+  const BEA = tok(`bea${tag}`), ARI = tok(`ari${tag}`), BEA_GONE = tok(`beaGone${tag}`), BEA_LATE = tok(`beaLate${tag}`);
   let mid;
 
   console.log('\nPhone push notifications (A4), private backend, Expo replaced by a local stand-in');
@@ -184,6 +197,22 @@ const opensChat = async (m) => ok(await admin.from('notifications').update({ rea
     const left = ok(await admin.from('device_push_tokens').select('token').eq('user_id', bea.id), 'tokens').map((x) => x.token);
     assert.deepEqual(left, [BEA]);
   });
+  await t('A deleted app reported only in Expo’s delivery receipt is forgotten a few seconds later; the working phone stays', async () => {
+    ok(await bea.c.rpc('register_device_push', { push_token: BEA_LATE, device_platform: 'ios' }), 'old phone');
+    await opensChat(bea);
+    const asks0 = receiptAsks.length;
+    ok(await ari.c.from('messages').insert({ match_id: mid, body: 'Last one' }), 'send 5');
+    const r = await dispatch(await latest(bea.id, 'message'));
+    assert.equal(r.body.sent, 2, `both tickets were accepted: ${JSON.stringify(r.body)}`);
+    let left = [];
+    for (let i = 0; i < 30; i++) {   // the website waits about 4 s after answering, then reads the receipts
+      left = ok(await admin.from('device_push_tokens').select('token').eq('user_id', bea.id), 'tokens').map((x) => x.token);
+      if (!left.includes(BEA_LATE)) break;
+      await new Promise((res) => setTimeout(res, 500));
+    }
+    assert.deepEqual(left, [BEA], 'the phone reported gone in its receipt is forgotten, the other is kept');
+    assert.ok(receiptAsks.slice(asks0).some((ids) => ids.length === 2), 'receipts were read for both accepted tickets');
+  });
   await t('Bad or unknown ids are refused or skipped; nothing is sent', async () => {
     const n0 = pushes.length;
     assert.equal((await dispatch('1; drop table')).status, 400);
@@ -202,7 +231,7 @@ const opensChat = async (m) => ok(await admin.from('notifications').update({ rea
   });
 
   const passed = results.filter((r) => r.ok).length;
-  console.log(`\n${passed}/${results.length} push checks passed (${pushes.length} pushes captured by the stand-in)`);
+  console.log(`\n${passed}/${results.length} push checks passed (${pushes.length} pushes captured by the stand-in, ${receiptAsks.length} receipt reads)`);
   writeFileSync('push-results.json', JSON.stringify({ at: new Date().toISOString(), passed, total: results.length, results, pushes }, null, 2));
   expo.close();
   process.exit(passed === results.length ? 0 : 1);
