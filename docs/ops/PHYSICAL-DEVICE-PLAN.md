@@ -84,6 +84,11 @@ with an off day.
    - With the app fully closed, tap a message notification: the chat opens once (Back goes to Crossroads, not to a
      second copy of the same chat).
    - A match, an accepted plan and the review decision (approved) each arrive as one notification, not two.
+   - Added 27 Dec (sheet row 3.9, next website release): delete the Off Day app from phone B (don't sign out first).
+     Phone A sends B two messages about a minute apart: A's chat works normally, with no error. Reinstall the app on B,
+     sign in and turn Notifications on. A sends one more: B gets exactly one notification for it. (The website now
+     forgets a phone a few seconds after Apple or Google reports the app gone; the private test backend proves the
+     forgetting, only real phones prove Apple and Google report it.)
 3. **Messaging.** The reply shows on the other phone within 2 seconds. Send while in airplane mode: you get a clear
    message, and the text isn't lost. Turn the connection back on and send.
 4. **Plans.**
