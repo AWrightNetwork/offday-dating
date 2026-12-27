@@ -19,7 +19,23 @@ assert.equal(g.searchParams.get('location'), 'Crema, Main St, Nashville, TN');
 
 const ics = planIcs(base, 'Maya', new Date('2026-12-02T16:00:00Z'));
 assert.match(ics, /BEGIN:VEVENT\r\n/);
-assert.match(ics, /DTSTART:20261210T190000\r\n/);          // floating local time, no Z
+// 27 Dec (S31): the file carries the real moment, 7 pm in Nashville (UTC-6 in December) = 01:00 UTC the next day,
+// so a calendar on another zone shows the right hour. It used to be floating (no Z), read in the calendar's own zone.
+assert.match(ics, /DTSTART:20261211T010000Z\r\n/);
+assert.match(ics, /DTEND:20261211T030000Z\r\n/);
+assert.doesNotMatch(ics, /DTSTART:\d{8}T\d{6}\r\n/, 'no floating start when the city has a time zone');
+// Summer time: 7 pm in Denver on 4 July is 01:00 UTC on 5 July (UTC-6), in January 02:00 UTC (UTC-7)
+const den = { ...base, city: { name: 'Denver', region: 'CO', country: 'US', timezone: 'America/Denver' } };
+assert.match(planIcs({ ...den, plan_date: '2027-07-04' }, 'Maya'), /DTSTART:20270705T010000Z\r\n/);
+assert.match(planIcs({ ...den, plan_date: '2027-01-09' }, 'Maya'), /DTSTART:20270110T020000Z\r\n/);
+// Tokyo, ahead of UTC: a 10 am coffee is 01:00 UTC the same day; a set time wins over the slot
+assert.match(planIcs({ ...base, slot: 'morning', start_time: '10:00:00', city: { name: 'Tokyo', region: null, country: 'JP', timezone: 'Asia/Tokyo' } }, 'Maya'),
+  /DTSTART:20261210T010000Z\r\nDTEND:20261210T030000Z\r\n/);
+// The calendar file and the phone's own event screen agree on the moment
+assert.equal(planEvent(den, 'Maya').startDate.toISOString(), '2026-12-11T02:00:00.000Z');
+// No zone on file, or one the device can't read: floating clock time, as before
+assert.match(planIcs({ ...base, city: { name: 'Nashville', region: 'TN', country: 'US', timezone: null } } as never, 'Maya'), /DTSTART:20261210T190000\r\n/);
+assert.match(planIcs({ ...base, city: { name: 'Nashville', region: 'TN', country: 'US', timezone: 'Not/AZone' } }, 'Maya'), /DTSTART:20261210T190000\r\n/);
 assert.match(ics, /DTSTAMP:20261202T160000Z\r\n/);
 assert.match(ics, /LOCATION:Crema\\, Main St\\, Nashville\\, TN\r\n/); // commas escaped, state kept (S28)
 assert.ok(!/maya@|phone|last name/i.test(ics));             // first name only

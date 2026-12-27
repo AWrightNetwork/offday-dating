@@ -373,3 +373,14 @@ console.log('nativeParity (birth date limit and reapply date): all checks passed
   assert.match(web('lib/calendar.ts'), /placeLine\(p\.place, p\.city\)/, 'calendars use placeLine');
 }
 console.log('nativeParity (plan places with state or country): all checks passed');
+// Calendar times (27 Dec, S31): the website's calendar file and the app's own event screen take the plan's moment from
+// one helper (planInstants: clock time in the plan city's zone), so a calendar on home time shows the right hour.
+{
+  const cal = readFileSync(new URL('../../lib/calendar.ts', import.meta.url), 'utf8');
+  const fn = (name: string) => cal.slice(cal.indexOf(`export function ${name}`), cal.indexOf('\n}\n', cal.indexOf(`export function ${name}`)));
+  assert.match(fn('planIcs'), /planInstants\(p\)/, 'the calendar file uses the plan city’s real moment');
+  assert.match(fn('planEvent'), /planInstants\(p\)/, 'the phone’s event screen uses the same moment');
+  assert.match(src('components/PlanCard.tsx'), /planEvent\(plan, name\)/, 'app plan card adds the event from planEvent');
+  assert.match(readFileSync(new URL('../../app/api/plans/[id]/calendar/route.ts', import.meta.url), 'utf8'), /timezone/, 'the calendar file reads the city’s zone');
+}
+console.log('nativeParity (calendar times in the plan city): all checks passed');

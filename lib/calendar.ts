@@ -42,10 +42,26 @@ export function foldIcsLine(line: string) {
   out.push(cur);
   return out.join('\r\n');
 }
-/** A calendar file (Apple Calendar, Outlook). Local "floating" time: it stays at the plan's clock time. */
+/** The plan's start and end as real moments, from its clock time in its city's time zone (no zone on file: the
+ *  device's own clock time). Shared by the calendar file and the phone's own event screen. */
+export function planInstants(p: Plan): { start: Date; end: Date } {
+  const [y, mo, d] = p.plan_date.split('-').map(Number);
+  const [h, mi] = (p.start_time ?? SLOT_START[p.slot]).split(':').map(Number);
+  const start = zonedInstant(y, mo, d, h, mi, p.city?.timezone);
+  return { start, end: new Date(start.getTime() + 2 * 3600_000) };
+}
+const utcStamp = (t: Date) => t.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+
+/** A calendar file (Apple Calendar, Outlook, Google import). The plan happens at its clock time in its city, so the
+ *  file carries that moment in UTC (…Z), which every calendar shows in its own zone: 7 pm in Denver reads 9 pm on a
+ *  calendar set to New York. A "floating" time (no zone) was read in the calendar's zone instead, so a touring member
+ *  whose calendar stays on home time got the wrong hour (27 Dec, S31). Floating only when the city has no zone. */
 export function planIcs(p: Plan, otherName: string, now = new Date()) {
-  const { start, end } = planTimes(p);
-  const stampNow = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const floating = planTimes(p);
+  let real: { start: Date; end: Date } | null = null;
+  try { real = p.city?.timezone ? planInstants(p) : null; } catch { real = null; }   // a zone name the device can't read
+  const start = real ? utcStamp(real.start) : floating.start, end = real ? utcStamp(real.end) : floating.end;
+  const stampNow = utcStamp(now);
   return [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Off Day Dating//Plans//EN', 'BEGIN:VEVENT',
     `UID:plan-${p.id}@offdaydating.com`, `DTSTAMP:${stampNow}`, `DTSTART:${start}`, `DTEND:${end}`,
@@ -70,8 +86,6 @@ export function zonedInstant(y: number, mo: number, d: number, h: number, mi: nu
 
 /** What the phone's own "new event" screen is filled with (iPhone): title, real start and end, place, note. */
 export function planEvent(p: Plan, otherName: string) {
-  const [y, mo, d] = p.plan_date.split('-').map(Number);
-  const [h, mi] = (p.start_time ?? SLOT_START[p.slot]).split(':').map(Number);
-  const startDate = zonedInstant(y, mo, d, h, mi, p.city?.timezone);
-  return { title: calTitle(p, otherName), startDate, endDate: new Date(startDate.getTime() + 2 * 3600_000), location: where(p), notes: calDetails, timeZone: p.city?.timezone ?? undefined };
+  const { start, end } = planInstants(p);
+  return { title: calTitle(p, otherName), startDate: start, endDate: end, location: where(p), notes: calDetails, timeZone: p.city?.timezone ?? undefined };
 }
