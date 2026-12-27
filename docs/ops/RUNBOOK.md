@@ -9,8 +9,8 @@ needs to carry on without re-learning: where things are, how to build and test, 
 - Journey levels per item: Claude Doc "Off Day recovery roadmap", project 2b9b84fc-4dbc-488a-a74a-d15de32fcb1f,
   node 709e8203-875a, status table m265gwfgz3f.634.
 - Design mockups: artifact c6f5fa3f-7008-4fae-abdb-0a304a5cc210 (Design canvas, https://claude.ai/artifact/RZyYo4RYor79yvFZmXQMB5).
-  Pages, newest first: For review (27 Dec: Discover, your route in chapters), For review (26 Dec: Chat, an accepted plan as your day's ticket; pm: Crossroads, landing in a new city), For review (25 Dec: Me → Notifications, what your lock screen shows; pm: Report, what happens next), For review (24 Dec: first open after approval, You’re in; pm: Me → Account, leaving said plainly), For review (23 Dec: Profile of a match, your next day together; pm: Crossroads when a match is off the same day), For review (22 Dec: Me → Privacy, who sees what; pm: Me → My travel schedule as an itinerary), For review (21 Dec: Messages quiet states, Day page as city guide), For review (20 Dec: month line, quiet Crossroads, Discover end of deck), Heart pin (19 Dec, for review), Premium (19 Dec), Next to build (19 Dec), Refined (18 Dec), 17 Dec. Design review: Claude Doc ebb5c6b3-095e-4af7-954a-6bc9e4ed682e.
-- Two-phone test log (sheet): artifact 1d334ec8-690e-46b0-899e-85bcd9bfc6a0 (87 checks; 27 Dec: a deleted app is forgotten, 3.9; 26 Dec pm: notifications gone after sign-out and deletion, one push tap one chat, 3.7 and 3.8; 25 Dec: deletion seen from the other phone, photos gone after deletion, role list; pm: the report sheet's danger line, 7.4; 26 Dec: plan places in a repeated city name, 5.16).
+  Pages, newest first: For review (27 Dec: Discover, your route in chapters; pm: Me, when your route runs out), For review (26 Dec: Chat, an accepted plan as your day's ticket; pm: Crossroads, landing in a new city), For review (25 Dec: Me → Notifications, what your lock screen shows; pm: Report, what happens next), For review (24 Dec: first open after approval, You’re in; pm: Me → Account, leaving said plainly), For review (23 Dec: Profile of a match, your next day together; pm: Crossroads when a match is off the same day), For review (22 Dec: Me → Privacy, who sees what; pm: Me → My travel schedule as an itinerary), For review (21 Dec: Messages quiet states, Day page as city guide), For review (20 Dec: month line, quiet Crossroads, Discover end of deck), Heart pin (19 Dec, for review), Premium (19 Dec), Next to build (19 Dec), Refined (18 Dec), 17 Dec. Design review: Claude Doc ebb5c6b3-095e-4af7-954a-6bc9e4ed682e.
+- Two-phone test log (sheet): artifact 1d334ec8-690e-46b0-899e-85bcd9bfc6a0 (88 checks; 27 Dec pm: the website's calendar file in another time zone, 5.17; 27 Dec: a deleted app is forgotten, 3.9; 26 Dec pm: notifications gone after sign-out and deletion, one push tap one chat, 3.7 and 3.8; 25 Dec: deletion seen from the other phone, photos gone after deletion, role list; pm: the report sheet's danger line, 7.4; 26 Dec: plan places in a repeated city name, 5.16).
 - Release checklist: docs/ops/RELEASE-CHECKLIST.md (go through it before any build or website release).
 - Repo AWrightNetwork/offday-dating. Integration branch: native-journey (web + app). main = live website.
   mobile-app = app release branch.
@@ -156,7 +156,12 @@ needs to carry on without re-learning: where things are, how to build and test, 
   (lib/cityLabel, 26 Dec, S28): place plus the city with its state (US, CA, AU) or country. City names repeat in the
   city list (654 names shared by 1,625 cities: Portland ME and OR, Paris and Paris TX, London ON), so never join
   place and city name by hand. nativeParity and planLinks fail on a bare "place, city" or a map or ride URL built
-  outside lib/plans. Calendar files fold lines at 75 bytes (foldIcsLine). A unit test that runs a lib file in a child
+  outside lib/plans. Calendar files fold lines at 75 bytes (foldIcsLine).
+  Calendar times (27 Dec pm, S31): every calendar path gives the plan's real moment from its city's zone. The website's
+  .ics file writes DTSTART/DTEND in UTC (…Z) from planInstants, the same helper as the app's own event screen; the
+  Google link keeps wall-clock times plus ctz. Never write a floating DTSTART (no Z, no TZID) when the city has a
+  zone: each calendar reads it in its own zone, so a calendar on home time got the wrong hour. planCalendar and
+  nativeParity check this. A unit test that runs a lib file in a child
   node process must pass `--import scripts/ts-resolve.mjs`, or an extensionless import inside it fails.
 - Sounds: one rule for web and app in lib/soundGate.ts (never two within a second, the match chime always plays).
   Don't add a private timer in either feedback.ts; nativeParity fails on one.

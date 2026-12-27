@@ -104,6 +104,9 @@ with an off day.
    - With the phone set to another time zone (Settings, turn off automatic time zone, pick e.g. New York), add a
      Denver plan at 7:00 PM. The calendar shows 9:00 PM New York time, which is 7:00 PM in Denver. Set the time zone
      back afterwards.
+   - The same on the website (Safari on a Mac or iPhone): Add to calendar's file opens at 9:00 PM New York time, and
+     the same file imported into a Google Calendar set to Eastern shows 9:00 PM too (sheet 5.17, next website release;
+     before 27 Dec the file held a floating 7:00 PM that each calendar read in its own zone).
    - Share My Date opens the share sheet with the text.
    - Directions open the maps app, and Get a ride opens Uber or its web page.
    - In a city whose name repeats (Portland, Maine; Paris, Texas), Directions and Get a ride go to that city, and the
