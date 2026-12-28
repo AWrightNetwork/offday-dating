@@ -28,10 +28,13 @@ is done by a session on its own: production changes, store submissions and invit
       tests/unit/formLimits.test.ts (limits read from the migrations), and any new age, length or date rule uses one
       shared helper that copies the database's exact rule (lib/birthDate is the model).
 - [ ] Member travel data is never shared with partners (permanent principle, 18 Dec).
+- [ ] Every address a visitor without an account can call (middleware PUBLIC_PATHS) stores nothing without a limit:
+      the sign-in failure report is capped in the database (S33, W20); a new public route gets the same cap or a
+      sign-in before it ships.
 
 ## 3. Production changes (Aubrey approves each one separately)
 - [ ] Each database change has its approval-register entry, its private-database evidence and a ready rollback
-      script (W10, W13, W1, W2; W3 is the website endpoint).
+      script (W10, W13, W1, W2, W20; W3 is the website endpoint).
 - [ ] Applied in one window, in the register's order, by Aubrey or with her explicit go-ahead for that window.
 - [ ] After applying: browser and journey checks against the live site with team accounts only (level 7).
 
