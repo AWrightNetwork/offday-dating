@@ -190,6 +190,9 @@ needs to carry on without re-learning: where things are, how to build and test, 
   UTC date, the database's own adults_only rule, so the picker and the database never disagree. This is the one place
   a UTC "today" is right. Never approximate years as 365.25 days. The declined screen's reapply date is
   `localDateOf(reapply_after)` (nativeParity checks both).
+- Held for production (28 Dec, S33, W20): 20261228000100_signin_failure_cap.sql caps record_signin_failure (200
+  stored per 15 minutes, one alert row per address or flood); rollback in supabase/rollback. /api/security/signin-failed
+  is public by design (the sign-in page calls it), so anything it writes must stay capped in the database.
 - Privacy policy gaps for the apps (on-phone photos, push, crash reports): draft in docs/ops/PRIVACY-POLICY-APP-DRAFT.md,
   waiting on Aubrey with W4. Never edit app/privacy/page.tsx without her approval of the wording.
 - CI on mobile-app has the same hashFiles bug; it is fixed when native-journey is merged into it at release.
