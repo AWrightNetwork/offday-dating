@@ -96,6 +96,9 @@ with an off day.
    - On the smaller phone, open "Plan our off day" and scroll to the bottom. "Send plan" can be reached and tapped,
      also with the keyboard open in "Where". Do the same for Paste schedule. (Fixed 18 Dec after the emulator found
      the button out of reach.)
+   - Paste schedule mid-tour (sheet 5.18, next build and website release): paste a list with no year that starts with
+     two dates more than a week past and ends with upcoming ones. Only the upcoming dates are offered; nothing lands
+     next October or November (before 28 Dec, S32, past days more than a week old were read as next year and kept).
    - "Suggest a time" works.
 5. **After a plan is accepted.**
    - Add to calendar: on iPhone, the phone's own New Event screen opens with the right time; on Android, the calendar
