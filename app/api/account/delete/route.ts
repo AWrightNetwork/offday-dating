@@ -3,6 +3,7 @@ import { createClient as createTokenClient } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { bearerToken } from '@/lib/bearer';
+import { crossSite } from '@/lib/sameOrigin';
 
 // Deletes the signed-in member: photo files first, then the auth user.
 // Every table row cascades from auth.users, so profile, routing, likes, matches and messages go with it.
@@ -18,8 +19,7 @@ async function caller(req: Request) {
 
 export async function POST(req: Request) {
   // Cookie sign-ins only: refuse a request started from another site (defence in depth on top of SameSite cookies).
-  const origin = req.headers.get('origin');
-  if (!bearerToken(req.headers.get('authorization')) && origin && new URL(origin).host !== new URL(req.url).host)
+  if (!bearerToken(req.headers.get('authorization')) && crossSite(req.headers, req.url))
     return NextResponse.json({ error: 'wrong origin' }, { status: 403 });
   const user = await caller(req);
   if (!user) return NextResponse.json({ error: 'not signed in' }, { status: 401 });

@@ -193,6 +193,9 @@ needs to carry on without re-learning: where things are, how to build and test, 
 - Held for production (28 Dec, S33, W20): 20261228000100_signin_failure_cap.sql caps record_signin_failure (200
   stored per 15 minutes, one alert row per address or flood); rollback in supabase/rollback. /api/security/signin-failed
   is public by design (the sign-in page calls it), so anything it writes must stay capped in the database.
+- Cookie routes (28 Dec pm, S34): every POST/PUT/PATCH/DELETE route handler that acts on a member's cookie calls
+  crossSite(req.headers, req.url) from lib/sameOrigin and answers 403. Never parse Origin by hand: `new URL('null')`
+  throws, which answered 500. Routes with no cookie are listed with their reason in tests/unit/sameOrigin.test.ts.
 - Privacy policy gaps for the apps (on-phone photos, push, crash reports): draft in docs/ops/PRIVACY-POLICY-APP-DRAFT.md,
   waiting on Aubrey with W4. Never edit app/privacy/page.tsx without her approval of the wording.
 - CI on mobile-app has the same hashFiles bug; it is fixed when native-journey is merged into it at release.

@@ -1,13 +1,16 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { crossSite } from '@/lib/sameOrigin';
 import data from '@/data/world-cities.json';
 
 export const maxDuration = 300;
 type Row = [number, string, string | null, string, string, number, number, number, string, number | string | null];
 
 // Admin-only, idempotent: loads the world city list (GeoNames, CC BY 4.0) and links suburbs to metros.
-export async function POST() {
+export async function POST(req: Request) {
+  // Cookie sign-in only, and it writes with the service key: refuse a request started from another site.
+  if (crossSite(req.headers, req.url)) return NextResponse.json({ error: 'wrong origin' }, { status: 403 });
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: 'not signed in' }, { status: 401 });
