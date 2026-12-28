@@ -174,6 +174,10 @@ with an off day.
      profile photo from before shows (deletion ends in the one sign-out path).
    - The role list in onboarding (Your work) shows no "crew" names under any group (the test backend had two until
      24 Dec; production was already right).
+   - Added 28 Dec pm (sheet row 9.7, next website release): delete a second test account from the website in the phone's
+     own browser (Safari on iPhone, Chrome on Android), not the app. It completes and returns to sign-in, with no
+     "wrong origin" or error. The website now refuses deletion started from another site (S34); this proves the
+     phone's browser still counts as our own site.
 
 ## Things to watch the whole time
 
