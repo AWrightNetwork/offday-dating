@@ -1655,6 +1655,51 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
   });
 }
 
+// ---------------------------------------------------------------- sign-in failure flood cap (S33, 28 Dec 2026)
+{
+  await db.exec(readFileSync(new URL('../../supabase/migrations/20261228000100_signin_failure_cap.sql', import.meta.url), 'utf8'));
+  const n = async (where) => (await db.query(`select count(*)::int n from public.security_events where ${where}`)).rows[0].n;
+  const pushed = async () => (await db.query("select count(*)::int n from public.notifications where kind = 'admin_alert' and alert = 'signin_failures'")).rows[0].n;
+  const reset = async () => {
+    await db.query("delete from public.security_events where kind like 'signin_failure%'");
+    await db.query("delete from public.notifications where kind = 'admin_alert' and alert = 'signin_failures'");
+  };
+  await test('Sign-in failures (S33): 5 for one address still raise one alert, and repeats add no more alert rows', async () => {
+    await reset();
+    for (let i = 0; i < 4; i++) await db.query("select public.record_signin_failure('Target.Person@gmail.com', 'wrong_code')");
+    assert.equal(await pushed(), 0, 'no alert at 4');
+    for (let i = 0; i < 6; i++) await db.query("select public.record_signin_failure('target.person@gmail.com', 'wrong_code')");
+    assert.equal(await pushed(), 1, 'one pushed alert');
+    assert.equal(await n("kind = 'signin_failures_alert'"), 1, 'one alert row for that address, not one per attempt');
+    assert.equal(await n("kind = 'signin_failure'"), 10);
+    assert.equal(await n("coalesce(email_fp,'') ilike '%gmail%' or coalesce(detail,'') ilike '%gmail%'"), 0, 'no address stored');
+  });
+  await test('Sign-in failures (S33): a flood from many addresses stores at most 200 in 15 minutes and keeps one alert raised', async () => {
+    await reset();
+    for (let i = 0; i < 260; i++) await db.query('select public.record_signin_failure($1, $2)', [`flood${i}@example.test`, 'wrong_code']);
+    assert.equal(await n("kind = 'signin_failure'"), 200, 'stored failures stop at 200');
+    assert.equal(await n("kind = 'signin_failures_alert'"), 1, 'one alert row for the whole flood');
+    assert.equal(await pushed(), 1, 'admins alerted once');
+    await db.query("update public.security_events set at = now() - interval '16 minutes' where kind like 'signin_failure%'");
+    await db.query("select public.record_signin_failure('after.flood@example.test', 'wrong_code')");
+    assert.equal(await n("kind = 'signin_failure' and at > now() - interval '1 minute'"), 1, 'recording resumes after the window');
+  });
+  await test('Sign-in failures (S33): still closed to members and visitors', async () => {
+    await fails(as(U.amy, "select public.record_signin_failure('x@y.z', 'wrong_code')"), /permission denied/);
+    await fails(as(null, "select public.record_signin_failure('x@y.z', 'wrong_code')"), /permission denied/);
+  });
+  await test('Sign-in failures (S33): rollback runs cleanly (in a transaction, then undone)', async () => {
+    const sql = readFileSync(new URL('../../supabase/rollback/20261228_signin_failure_cap_rollback.sql', import.meta.url), 'utf8');
+    await db.exec('begin');
+    try {
+      await db.exec(sql);
+      assert.doesNotMatch((await db.query("select prosrc from pg_proc where proname = 'record_signin_failure'")).rows[0].prosrc, /total >= 200/);
+    } finally { await db.exec('rollback'); }
+    assert.match((await db.query("select prosrc from pg_proc where proname = 'record_signin_failure'")).rows[0].prosrc, /total >= 200/);
+  });
+  await reset();
+}
+
 // ---------------------------------------------------------------- report
 const pass = results.filter((r) => r.ok).length;
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : '\n      ' + r.err}`);
