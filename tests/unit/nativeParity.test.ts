@@ -384,3 +384,15 @@ console.log('nativeParity (plan places with state or country): all checks passed
   assert.match(readFileSync(new URL('../../app/api/plans/[id]/calendar/route.ts', import.meta.url), 'utf8'), /timezone/, 'the calendar file reads the city’s zone');
 }
 console.log('nativeParity (calendar times in the plan city): all checks passed');
+// Pasted schedules (28 Dec, S32): web and app read a pasted list with the one shared parser and offer only days from
+// the member's own today, so a tour sheet pasted mid-tour never turns its past days into next year's stops.
+{
+  const web = readFileSync(new URL('../../components/PasteSchedule.tsx', import.meta.url), 'utf8');
+  const app = src('components/PasteSchedule.tsx');
+  for (const [name, t] of [['web', web], ['app', app]] as const) {
+    assert.match(t, /import \{ parseSchedule[^}]*\} from '(@\/|(\.\.\/){3})lib\/parseSchedule'/, `${name} paste uses the shared parser`);
+    assert.match(t, /parseSchedule\(text, cities, today\)\.filter\(\(l\) => l\.date && l\.date >= today\)/, `${name} paste offers only days from today`);
+    assert.match(t, /localToday\(\)/, `${name} paste's today is the member's own date`);
+  }
+}
+console.log('nativeParity (pasted schedules read as one route): all checks passed');
