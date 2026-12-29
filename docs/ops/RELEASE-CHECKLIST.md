@@ -34,6 +34,8 @@ is done by a session on its own: production changes, store submissions and invit
 - [ ] Every route that changes something with a member's cookie refuses another site's request through crossSite
       (lib/sameOrigin, S34): an Origin from another host, "null" or garbage, or Sec-Fetch-Site cross-site.
       tests/unit/sameOrigin.test.ts fails on a new cookie route without it.
+- [ ] Every delete of a stored file checks Storage's answer with fileRemoved (lib/photoRemove, S35): a refused or
+      missed delete comes back with no error and an empty list. Delete the row that points at a file only after it.
 
 ## 3. Production changes (Aubrey approves each one separately)
 - [ ] Each database change has its approval-register entry, its private-database evidence and a ready rollback

@@ -178,6 +178,10 @@ with an off day.
      own browser (Safari on iPhone, Chrome on Android), not the app. It completes and returns to sign-in, with no
      "wrong origin" or error. The website now refuses deletion started from another site (S34); this proves the
      phone's browser still counts as our own site.
+   - Added 29 Dec (sheet row 2.14, next build and website release; 91 checks): remove a photo with airplane mode on.
+     It says "Could not remove that photo. Try again." and the photo stays; with signal it goes, and the other phone
+     no longer sees it on the profile. Since S35 the photo's row is deleted only after Storage confirms the file is
+     gone, so a failed removal can no longer leave the picture stored with nothing pointing at it.
 
 ## Things to watch the whole time
 
