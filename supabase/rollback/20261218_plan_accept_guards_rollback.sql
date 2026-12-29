@@ -23,7 +23,6 @@ begin
 end $$;
 revoke all on function public.respond_plan__core(uuid, text) from public, anon, authenticated;
 create or replace function public.respond_plan(target_plan uuid, new_status text)
-returns void language plpgsql volatile security definer set search_path = public as $$
-begin perform public.require_app_access(); perform public.respond_plan__core(target_plan, new_status); end $$;
+returns void language plpgsql volatile security definer set search_path = public as $$begin perform public.require_app_access(); perform public.respond_plan__core($1, $2); end$$;
 revoke all on function public.respond_plan(uuid, text) from public, anon;
 grant execute on function public.respond_plan(uuid, text) to authenticated;

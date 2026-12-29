@@ -57,4 +57,25 @@ alter table public.invites drop column if exists revoked_at;
 alter table public.invites drop column if exists pilot;
 drop table if exists public.pilot_settings;
 
+-- Keep the access gate on redeem_invite (29 Dec): where the gate wrapped it, the line above replaced the wrapper,
+-- so put the gate back in front of the restored body. Does nothing where the wrapper is intact.
+do $$
+begin
+  if to_regprocedure('public.require_app_access()') is not null  -- only where the gate is installed
+     and exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+             where n.nspname = 'public' and p.proname = 'redeem_invite'
+               and p.prosrc not like '%require_app_access%') then
+    drop function if exists public.redeem_invite__core(text);
+    alter function public.redeem_invite(text) rename to redeem_invite__core;
+    revoke all on function public.redeem_invite__core(text) from public, anon, authenticated;
+    create function public.redeem_invite(invite_code text) returns boolean
+      language plpgsql volatile security definer set search_path = public as
+      $f$begin perform public.require_app_access(); return public.redeem_invite__core($1); end$f$;
+    revoke all on function public.redeem_invite(text) from public, anon;
+    grant execute on function public.redeem_invite(text) to authenticated;
+    comment on function public.redeem_invite(text) is
+      'Gated by require_app_access (private access gate, 9 Dec 2026). Body: redeem_invite__core';
+  end if;
+end $$;
+
 commit;
