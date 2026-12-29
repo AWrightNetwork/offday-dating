@@ -1700,6 +1700,280 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
   await reset();
 }
 
+// ---------------------------------------------------------------- emergency pause (29 Dec 2026)
+// Definition: Claude Doc "Proposal: emergency pause for Off Day". While paused, members can't reach anyone new or add
+// anything; their own safety and privacy controls keep working; admins are never paused.
+{
+  await db.exec(readFileSync(new URL('../../supabase/migrations/20261229000100_emergency_pause.sql', import.meta.url), 'utf8'));
+  const PAUSED = /Off Day is paused/;
+  const id = (n) => `00000000-0000-4000-8000-00000000e0${n}`;
+  const [PA, PB, PC, PD, PN, PS] = ['a1', 'b1', 'c1', 'd1', 'e1', 'f1'].map(id);
+  await db.query('insert into auth.users (id) values ($1), ($2), ($3), ($4), ($5), ($6)', [PA, PB, PC, PD, PN, PS]);
+  await mk(PA, 'Ari', "tour_name='Pause Tour'"); await mk(PB, 'Bex'); await mk(PC, 'Cy'); await mk(PD, 'Dot'); await mk(PS, 'Sky');
+  await db.query("update public.profiles set status = 'approved' where id in ($1, $2, $3, $4)", [PA, PB, PC, PD]);
+  for (const u of [PA, PB, PC, PD, PS]) await db.query("insert into public.photos (user_id, storage_path, position) values ($1::uuid, $1::text || '/p0.jpg', 0)", [u]);
+  await db.query("insert into public.photos (user_id, storage_path, position) values ($1::uuid, $1::text || '/p1.jpg', 1), ($1::uuid, $1::text || '/p2.jpg', 2)", [PA]);
+  for (const u of [PA, PB, PC, PD]) await as(u, 'insert into public.stops (user_id, stop_date, city_id, day_type) values ($1, $2, $3, $4)', [u, day(60), CHI, 'off']);
+  await as(PA, 'insert into public.stops (user_id, stop_date, city_id) values ($1, $2, $3), ($1, $4, $3)', [PA, day(61), OMA, day(62)]);
+  await as(U.admin, 'insert into public.stops (user_id, stop_date, city_id, day_type) values ($1, $2, $3, $4) on conflict do nothing', [U.admin, day(60), CHI, 'off']);
+  await as(PA, 'select public.like_member($1)', [PB]);
+  const mAB = (await as(PB, 'select public.like_member($1) m', [PA]))[0].m;
+  await as(PA, 'select public.pass_member($1)', [PD]);
+  const plan1 = (await as(PA, "select public.propose_plan($1, $2, 'afternoon', '14:00', 'coffee', 'Pause Cafe', null) p", [mAB, day(60)]))[0].p;
+  const plan2 = (await as(PA, "select public.propose_plan($1, $2, 'evening', null, 'food', 'Pause Diner', null) p", [mAB, day(60)]))[0].p;
+  // An accepted plan from yesterday, for "Did you meet?"
+  const past = (await db.query("insert into public.plans (match_id, proposer_id, plan_date, city_id, slot, kind, place, status) values ($1, $2, $3, $4, 'evening', 'drinks', 'Old Bar', 'accepted') returning id", [mAB, PA, day(-1), CHI])).rows[0].id;
+  const discoverIds = async (u) => (await as(u, 'select id from public.discover_feed(50)')).map((r) => r.id);
+  const pushCalls = async () => (await db.query('select count(*)::int n from net.calls')).rows[0].n;
+  const pausedFlag = async () => (await db.query('select paused from public.app_pause')).rows[0].paused;
+
+  await test('Emergency pause: before pausing, Discover and Crossroads show people as usual', async () => {
+    assert.ok((await discoverIds(PA)).includes(PC), 'Cy is in Ari’s Discover');
+    assert.ok((await as(PA, 'select * from public.crossroads()')).length > 0);
+    assert.deepEqual(await as(null, 'select * from public.app_pause_state()'), [{ paused: false, member_message: null }]);
+  });
+  await test('Emergency pause: only admins can pause or resume; members and visitors are refused, and a reason is required', async () => {
+    await fails(as(PA, "select public.admin_pause('scam wave', null)"), /admins only/);
+    await fails(as(PA, "select public.admin_resume('all clear')"), /admins only/);
+    await fails(as(PA, 'select * from public.admin_pause_status()'), /admins only/);
+    await fails(as(null, "select public.admin_pause('scam wave', null)"), /permission denied/);
+    await fails(as(U.admin, "select public.admin_pause('x', null)"), /short reason/);
+    await fails(as(U.admin, 'select public.admin_pause($1, $2)', ['scam wave', 'x'.repeat(201)]), /under 200/);
+    await fails(as(PA, 'select public.require_not_paused()'), /permission denied/);
+    await fails(as(PA, 'select public.like_member__core($1)', [PC]), /permission denied/);
+    assert.equal(await pausedFlag(), false);
+  });
+  const callsBefore = await pushCalls();
+  const adminDiscover = await discoverIds(U.admin);
+  const lastBefore = (await db.query('select coalesce(max(id), 0)::bigint m from public.notifications')).rows[0].m;
+  await test('Emergency pause: an admin pauses with a reason; it is logged and every admin is alerted', async () => {
+    assert.equal((await as(U.admin, "select public.admin_pause('Fake profile wave, checking', 'We are checking some new profiles.') ok"))[0].ok, true);
+    assert.equal((await as(U.admin, "select public.admin_pause('second press', null) ok"))[0].ok, false, 'already paused');
+    const s = (await as(U.admin, 'select * from public.admin_pause_status()'))[0];
+    assert.equal(s.paused, true); assert.equal(s.reason, 'Fake profile wave, checking'); assert.equal(s.set_by_name, 'Aubrey');
+    assert.equal((await db.query("select count(*)::int n from public.admin_audit where action = 'app_paused' and note = 'Fake profile wave, checking'")).rows[0].n, 1);
+    const admins = (await db.query('select count(*)::int n from public.admins a join public.profiles p on p.id = a.user_id')).rows[0].n;
+    assert.equal((await db.query("select count(*)::int n from public.notifications where kind = 'admin_alert' and alert = 'app_paused'")).rows[0].n, admins);
+    assert.equal(await pushCalls(), callsBefore + admins, 'admin alerts are still pushed');
+  });
+  await test('Emergency pause: members and visitors see the banner state with the admin’s message, never who or why', async () => {
+    assert.deepEqual(await as(PA, 'select * from public.app_pause_state()'), [{ paused: true, member_message: 'We are checking some new profiles.' }]);
+    assert.deepEqual(await as(null, 'select * from public.app_pause_state()'), [{ paused: true, member_message: 'We are checking some new profiles.' }]);
+    await fails(as(PA, 'select * from public.app_pause'), /permission denied/);
+  });
+
+  // Every "Stops" row of the definition, as the member would do it from the website or app.
+  const STOPS = [
+    ['Send a message', () => as(PA, 'insert into public.messages (match_id, body) values ($1, $2)', [mAB, 'hello'])],
+    ['Like', () => as(PA, 'select public.like_member($1)', [PC])],
+    ['Pass', () => as(PA, 'select public.pass_member($1)', [PC])],
+    ['Undo a pass', () => as(PA, 'delete from public.passes where user_id = $1 and target_id = $2', [PA, PD])],
+    ['Propose a plan', () => as(PA, "select public.propose_plan($1, $2, 'morning', null, 'walk', 'River path', null)", [mAB, day(60)])],
+    ['Accept a plan', () => as(PB, "select public.respond_plan($1, 'accepted')", [plan1])],
+    ['Decline a plan', () => as(PB, "select public.respond_plan($1, 'declined')", [plan1])],
+    ['Re-time a plan', () => as(PB, "select public.suggest_plan_time($1, $2, 'late', null, 'drinks', 'Rooftop', null)", [plan1, day(60)])],
+    ['Edit profile text (bio)', () => as(PA, "update public.profiles set bio = 'new bio' where id = $1", [PA])],
+    ['Change first name', () => as(PA, "update public.profiles set first_name = 'Ariel' where id = $1", [PA])],
+    ['Change role or home city', () => as(PA, 'update public.profiles set role_title = $2, home_city_id = $3 where id = $1', [PA, 'Lighting', CHI])],
+    ['Change dating mode', () => as(PA, "update public.profiles set mode = 'date' where id = $1", [PA])],
+    ['Add a photo', () => as(PA, "insert into public.photos (user_id, storage_path, position) values ($1::uuid, $1::text || '/new.jpg', 3)", [PA])],
+    ['Swap a photo file', () => as(PA, "update public.photos set storage_path = user_id::text || '/swap.jpg' where user_id = $1 and position = 0", [PA])],
+    ['Add a date', () => as(PA, 'insert into public.stops (user_id, stop_date, city_id) values ($1, $2, $3)', [PA, day(70), KC])],
+    ['Change a date', () => as(PA, "update public.stops set day_type = 'show' where user_id = $1 and stop_date = $2", [PA, day(60)])],
+    ['Paste dates (upsert)', () => as(PA, 'insert into public.stops (user_id, stop_date, city_id) values ($1, $2, $3) on conflict (user_id, stop_date) do update set city_id = excluded.city_id', [PA, day(61), KC])],
+    ['Sign-up: create a profile', () => as(PN, "insert into public.profiles (id, first_name, birth_date, mode, terms_version) values ($1, 'New', '1990-02-02', 'both', '2026-11-30')", [PN])],
+    ['Submit for review', () => as(PS, 'select public.submit_for_review()')],
+    ['Redeem an invite code', () => as(PS, "select public.redeem_invite('od-anything')")],
+  ];
+  for (const [what, run] of STOPS) {
+    await test(`Emergency pause stops: ${what}`, () => fails(run(), PAUSED));
+  }
+  await test('Emergency pause stops: Discover and Crossroads show nobody (no error)', async () => {
+    assert.deepEqual(await discoverIds(PA), []);
+    assert.deepEqual(await as(PA, 'select * from public.crossroads()'), []);
+  });
+  await test('Emergency pause: nothing a stopped action touches changed', async () => {
+    const p = (await db.query('select bio, first_name, mode from public.profiles where id = $1', [PA])).rows[0];
+    assert.equal(p.first_name, 'Ari'); assert.equal(p.bio, null);
+    assert.equal((await db.query('select status from public.plans where id = $1', [plan1])).rows[0].status, 'proposed');
+    assert.equal((await db.query('select count(*)::int n from public.messages where match_id = $1', [mAB])).rows[0].n, 0);
+    assert.equal((await db.query('select count(*)::int n from public.passes where user_id = $1 and target_id = $2', [PA, PD])).rows[0].n, 1);
+    assert.equal((await db.query('select count(*)::int n from public.profiles where id = $1', [PN])).rows[0].n, 0);
+  });
+
+  // Every "Still works" row.
+  const callsKeep = await pushCalls();
+  await test('Emergency pause keeps: reading chats, matches and matched profiles', async () => {
+    assert.equal((await as(PA, 'select * from public.my_matches()')).length, 1);
+    assert.equal((await as(PA, 'select * from public.get_profile_card($1)', [PB])).length, 1);
+    await as(PA, 'select * from public.messages where match_id = $1', [mAB]);
+    await as(PA, 'select * from public.ended_matches()'); await as(PA, 'select * from public.my_blocks()'); await as(PA, 'select public.my_route_count()');
+    await as(PA, 'select public.mark_match_read($1)', [mAB]); await as(PA, 'select public.mark_crossroads_read()');
+    await as(PA, 'update public.notifications set read_at = now() where user_id = $1 and read_at is null', [PA]);
+    await as(PA, "select * from public.search_cities('Chic', 5)");
+  });
+  await test('Emergency pause keeps: privacy switches, snooze, and the private tour and company names used only to hide you', async () => {
+    await as(PA, "update public.profiles set hide_from_company = true, hide_from_own_tour = true, reveal_city_on_day = true, snoozed = true, tour_name = 'Other Tour', company = 'Acme' where id = $1", [PA]);
+    const p = (await db.query('select snoozed, tour_name, company from public.profiles where id = $1', [PA])).rows[0];
+    assert.deepEqual(p, { snoozed: true, tour_name: 'Other Tour', company: 'Acme' });
+    await as(PA, "update public.profiles set snoozed = false, tour_name = 'Pause Tour', company = null, bio = bio where id = $1", [PA]);
+  });
+  await test('Emergency pause keeps: notification switches (web and phone, on and off)', async () => {
+    await as(PA, "select public.register_push('https://push.example/pause', 'k', 'a', 'test')");
+    await as(PA, "select public.register_device_push('ExponentPushToken[pauseTestToken01]', 'ios')");
+    await as(PA, 'delete from public.push_subscriptions where user_id = $1', [PA]);
+    await as(PA, 'delete from public.device_push_tokens where user_id = $1', [PA]);
+  });
+  await test('Emergency pause keeps: remove a photo, and the renumbering after it', async () => {
+    await as(PA, 'delete from public.photos where user_id = $1 and position = 1', [PA]);
+    await as(PA, 'update public.photos set position = 1 where user_id = $1 and position = 2', [PA]);
+    assert.deepEqual((await db.query('select position from public.photos where user_id = $1 order by 1', [PA])).rows.map((r) => r.position), [0, 1]);
+  });
+  await test('Emergency pause keeps: remove a date (taking yourself off a day is protective)', async () => {
+    await as(PA, 'delete from public.stops where user_id = $1 and stop_date = $2', [PA, day(62)]);
+  });
+  await test('Emergency pause keeps: mute and unmute a chat', async () => {
+    await as(PA, 'insert into public.match_mutes (match_id) values ($1)', [mAB]);
+    await as(PA, 'delete from public.match_mutes where match_id = $1', [mAB]);
+  });
+  await test('Emergency pause keeps: cancel a plan (nobody is held to a meeting)', async () => {
+    await as(PA, "select public.respond_plan($1, 'cancelled')", [plan2]);
+    assert.equal((await db.query('select status from public.plans where id = $1', [plan2])).rows[0].status, 'cancelled');
+  });
+  await test('Emergency pause keeps: answer “Did you meet?”', async () => {
+    await as(PA, 'select public.answer_meet_checkin($1, true)', [past]);
+    assert.equal((await db.query('select count(*)::int n from public.meet_checkins where plan_id = $1', [past])).rows[0].n, 1);
+  });
+  await test('Emergency pause keeps: report someone', async () => {
+    await as(PA, "insert into public.reports (reported_id, reason, details) values ($1, 'Spam or scam', 'during the pause')", [PC]);
+    assert.equal((await db.query("select count(*)::int n from public.reports where reporter_id = $1 and details = 'during the pause'", [PA])).rows[0].n, 1);
+  });
+  await test('Emergency pause keeps: block and unblock (block writes passes and ends the match itself)', async () => {
+    await as(PC, "select public.block_member($1, 'Spam or scam', 'pause test')", [PD]);
+    assert.equal((await as(PC, 'select * from public.my_blocks()')).length, 1);
+    await as(PC, 'select public.unblock_member($1)', [PD]);
+  });
+  await test('Emergency pause keeps: unmatch', async () => {
+    await as(PB, 'select public.unmatch($1)', [mAB]);
+    assert.notEqual((await db.query('select ended_at from public.matches where id = $1', [mAB])).rows[0].ended_at, null);
+  });
+  await test('Emergency pause keeps: delete the account (the website deletes it with the service key; the cascade still runs)', async () => {
+    await db.exec("reset role; select set_config('request.jwt.claim.sub', '', false); set role service_role");
+    try { await db.query('select 1'); } finally { await db.exec('reset role'); }
+    await db.query('delete from auth.users where id = $1', [PD]);
+    assert.equal((await db.query('select count(*)::int n from public.profiles where id = $1', [PD])).rows[0].n, 0);
+  });
+  await test('Emergency pause: no member notification is pushed while paused (the row is still kept), admin alerts are', async () => {
+    const made = (await db.query("select count(*)::int n from public.notifications where kind = 'plan' and match_id = $1 and created_at > now() - interval '1 minute'", [mAB])).rows[0].n;
+    assert.ok(made >= 1, 'the cancelled plan made a notification row');
+    assert.equal(await pushCalls(), callsKeep, 'nothing was pushed for it');
+    await db.query("insert into public.notifications (user_id, kind) values ($1, 'approved')", [PB]);
+    assert.equal(await pushCalls(), callsKeep, 'a member notice made by an admin action is held too');
+    await db.query("insert into public.notifications (user_id, kind) values ($1, 'urgent_report')", [U.admin]);
+    assert.equal(await pushCalls(), callsKeep + 1, 'urgent reports still reach admins');
+  });
+  await test('Emergency pause: admins aren’t paused (they can still edit, add dates, see Discover and work the queue)', async () => {
+    await as(U.admin, "update public.profiles set bio = 'Admin bio during pause' where id = $1", [U.admin]);
+    assert.deepEqual(await discoverIds(U.admin), adminDiscover, 'admin’s Discover is unchanged');
+    await as(U.admin, 'insert into public.stops (user_id, stop_date, city_id) values ($1, $2, $3)', [U.admin, day(71), KC]);
+    await as(U.admin, 'delete from public.stops where user_id = $1 and stop_date = $2', [U.admin, day(71)]);
+    await as(U.admin, "select * from public.admin_report_queue()");
+  });
+  await test('Emergency pause: still paused after 12 hours → every admin is reminded once per 12 hours', async () => {
+    assert.equal((await db.query('select public.pause_reminder() r')).rows[0].r, false, 'not yet');
+    await db.query("update public.app_pause set set_at = now() - interval '13 hours'");
+    assert.equal((await db.query('select public.pause_reminder() r')).rows[0].r, true);
+    assert.equal((await db.query('select public.pause_reminder() r')).rows[0].r, false, 'not again within 12 hours');
+    assert.ok((await db.query("select count(*)::int n from public.notifications where alert = 'app_still_paused'")).rows[0].n >= 1);
+    await fails(as(PA, 'select public.pause_reminder()'), /permission denied/);
+  });
+  await test('Emergency pause: resume needs a reason, is logged, alerts admins; everything works again and nothing held is pushed', async () => {
+    await fails(as(U.admin, "select public.admin_resume('ok')"), /short reason/);
+    const held = (await db.query("select array_agg(id) ids from public.notifications where kind <> 'admin_alert' and kind <> 'urgent_report' and id > $1", [lastBefore])).rows[0].ids;
+    assert.ok((held ?? []).length >= 2, 'member notifications were made during the pause');
+    assert.equal((await as(U.admin, "select public.admin_resume('Profiles checked, all clear') ok"))[0].ok, true);
+    assert.equal((await as(U.admin, "select public.admin_resume('again please') ok"))[0].ok, false, 'not paused');
+    assert.equal((await db.query("select count(*)::int n from public.admin_audit where action = 'app_resumed'")).rows[0].n, 1);
+    assert.ok((await db.query("select count(*)::int n from public.notifications where alert = 'app_resumed'")).rows[0].n >= 1);
+    const pushedIds = (await db.query("select (body->>'id')::bigint id from net.calls")).rows.map((r) => String(r.id));
+    assert.deepEqual((held ?? []).map(String).filter((i) => pushedIds.includes(i)), [], 'no backlog pushed');
+    assert.deepEqual(await as(PA, 'select * from public.app_pause_state()'), [{ paused: false, member_message: null }]);
+    await as(PA, "update public.profiles set bio = 'after the pause' where id = $1", [PA]);
+    await as(PA, 'insert into public.stops (user_id, stop_date, city_id) values ($1, $2, $3)', [PA, day(70), KC]);
+    assert.ok((await discoverIds(PA)).length > 0, 'Discover is back');
+    const before = await pushCalls();
+    await as(PA, 'select public.like_member($1)', [PC]);
+    await as(PS, 'select public.redeem_invite($1)', ['od-anything']).catch(() => null);   // any answer but the pause is fine
+    await db.query("insert into public.notifications (user_id, kind) values ($1, 'approved')", [PB]);
+    assert.equal(await pushCalls(), before + 1, 'member notifications are pushed again');
+  });
+
+  // Nothing left undecided: every action the database lets a member take is in one list or the other.
+  const STOP_FNS = ['like_member', 'pass_member', 'propose_plan', 'suggest_plan_time', 'respond_plan', 'submit_for_review', 'redeem_invite'];
+  const EMPTY_FNS = ['discover_feed', 'crossroads'];
+  const KEEP_FNS = ['answer_meet_checkin', 'block_member', 'unblock_member', 'unmatch', 'ended_matches', 'my_matches', 'my_blocks',
+    'my_route_count', 'get_profile_card', 'mark_match_read', 'mark_crossroads_read', 'register_push', 'register_device_push',
+    'search_cities', 'guess_cities', 'can_send_in', 'can_view_photo_owner', 'is_admin', 'has_app_access', 'app_pause_state', 'paused_for_me'];
+  const STOP_WRITES = ['messages:insert', 'profiles:insert', 'profiles:update', 'stops:insert', 'stops:update', 'photos:insert', 'photos:update', 'passes:delete'];
+  const KEEP_WRITES = ['stops:delete', 'photos:delete', 'match_mutes:insert', 'match_mutes:delete', 'reports:insert', 'notifications:update',
+    'push_subscriptions:insert', 'push_subscriptions:delete', 'device_push_tokens:delete'];
+  await test('Emergency pause: every function a member can call is in the stop list or the keep list (fails on a new one)', async () => {
+    const fns = (await db.query(`select distinct p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.prokind = 'f' and p.prorettype <> 'trigger'::regtype
+        and has_function_privilege('authenticated', p.oid, 'execute') and p.proname not like 'admin\\_%' order by 1`)).rows.map((r) => r.proname);
+    assert.deepEqual(fns.filter((f) => ![...STOP_FNS, ...EMPTY_FNS, ...KEEP_FNS].includes(f)), [], 'decide: stop or keep');
+  });
+  await test('Emergency pause: every table write a member can make is in the stop list or the keep list (fails on a new one)', async () => {
+    const rows = (await db.query(`select c.relname t, x.op from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      cross join (values ('insert'), ('update'), ('delete')) x(op)
+      where n.nspname = 'public' and c.relkind = 'r' and (has_table_privilege('authenticated', c.oid, x.op)
+        or (x.op <> 'delete' and has_any_column_privilege('authenticated', c.oid, x.op))) order by 1, 2`)).rows.map((r) => `${r.t}:${r.op}`);
+    assert.deepEqual(rows.filter((w) => ![...STOP_WRITES, ...KEEP_WRITES].includes(w)), [], 'decide: stop or keep');
+    assert.deepEqual([...STOP_WRITES, ...KEEP_WRITES].filter((w) => !rows.includes(w)), [], 'listed but no longer possible');
+  });
+  const pauseGaps = async () => (await db.query(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.prokind = 'f' and ((p.proname = any ($1) and p.prosrc not like '%require_not_paused%')
+      or (p.proname = any ($2) and p.prosrc not like '%paused_for_me%')) order by 1`, [STOP_FNS, EMPTY_FNS])).rows.map((r) => r.proname);
+  await test('Emergency pause: every stopped function checks the pause, after the access gate (catches a later migration that restates one)', async () => {
+    assert.deepEqual(await pauseGaps(), []);
+    const ungatedNow = (await db.query(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.prokind = 'f' and p.prosecdef and has_function_privilege('authenticated', p.oid, 'execute')
+        and p.prorettype <> 'trigger'::regtype and p.proname not like 'admin\\_%'
+        and p.proname not in ('is_admin', 'has_app_access', 'can_send_in', 'can_view_photo_owner', 'search_cities', 'guess_cities', 'app_pause_state', 'paused_for_me')
+        and p.prosrc not like '%require_app_access%' order by 1`)).rows.map((r) => r.proname);
+    assert.deepEqual(ungatedNow, [], 'still behind the access gate');
+    for (const f of STOP_FNS) await fails(as(PA, `select public.${f}__core()`), /permission denied|does not exist/);
+    await fails(as(PS, 'select public.submit_for_review__core()'), /permission denied/);
+  });
+  await test('Emergency pause order: re-applying the plan accept guards (W10) after the pause would drop the pause from respond_plan; the check above catches it', async () => {
+    await db.exec('begin');
+    try {
+      await db.exec(readFileSync(new URL('../../supabase/migrations/20261218000100_plan_accept_guards.sql', import.meta.url), 'utf8'));
+      assert.deepEqual(await pauseGaps(), ['respond_plan']);
+    } finally { await db.exec('rollback'); }
+    assert.deepEqual(await pauseGaps(), []);
+  });
+  await test('Emergency pause: rollback removes it completely and keeps every function gated (in a transaction, then undone)', async () => {
+    const sql = readFileSync(new URL('../../supabase/rollback/20261229_emergency_pause_rollback.sql', import.meta.url), 'utf8').replace(/^(begin|commit);$/gm, '');
+    await db.exec('begin');
+    try {
+      await db.exec(sql);
+      assert.equal((await db.query("select count(*)::int n from pg_proc where (prosrc like '%paused_for_me%' or prosrc like '%require_not_paused%') and pronamespace = 'public'::regnamespace")).rows[0].n, 0);
+      assert.equal((await db.query("select count(*)::int n from pg_trigger where tgname = 'pause_guard'")).rows[0].n, 0);
+      assert.equal(await db.query("select to_regclass('public.app_pause') r").then((r) => r.rows[0].r), null);
+      const ungatedNow = (await db.query(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'public' and p.prokind = 'f' and p.prosecdef and has_function_privilege('authenticated', p.oid, 'execute')
+          and p.prorettype <> 'trigger'::regtype and p.proname not like 'admin\\_%' and p.proname not like '%\\_\\_core'
+          and p.proname not in ('is_admin', 'has_app_access', 'can_send_in', 'can_view_photo_owner', 'search_cities', 'guess_cities')
+          and p.prosrc not like '%require_app_access%' order by 1`)).rows.map((r) => r.proname);
+      assert.deepEqual(ungatedNow, []);
+      await as(PA, "update public.profiles set bio = 'after rollback' where id = $1", [PA]);
+      assert.ok((await discoverIds(U.admin)).length >= 0);
+    } finally { await db.exec('rollback'); }
+    assert.equal(await pausedFlag(), false);
+  });
+}
+
 // ---------------------------------------------------------------- report
 const pass = results.filter((r) => r.ok).length;
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : '\n      ' + r.err}`);
