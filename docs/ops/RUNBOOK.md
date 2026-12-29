@@ -201,6 +201,21 @@ needs to carry on without re-learning: where things are, how to build and test, 
   before deleting the photos row (web and app PhotoManager; nativeParity and photoRemove.test.ts check). Account
   deletion pages its folder listing (list stops at 1,000) and checks every file; the backend journey proves the silent
   answer and that a stray file with no row is removed at deletion.
+- Emergency pause (29 Dec pm, branch emergency-pause, NOT merged, NOT in production): migration
+  20261229000100_emergency_pause.sql, rollback supabase/rollback/20261229_emergency_pause_rollback.sql. One row
+  (app_pause); admin_pause / admin_resume / admin_pause_status (admins only, logged, alert every admin); app_pause_state()
+  for the banner (anon too). Stopped functions (like, pass, propose, suggest time, respond except cancel, submit for
+  review, redeem invite) are wrapper + __core with require_app_access THEN require_not_paused; discover_feed and
+  crossroads return nothing. Direct writes are stopped by the pause_guard trigger, which only acts when current_user =
+  'authenticated' (a member's own write), so block/unmatch/report holds inside security-definer functions still work.
+  Traps: (1) any later migration that restates one of those wrappers must keep require_not_paused (the DB test "every
+  stopped function checks the pause" fails otherwise; re-applying W10's 20261218000100 after it drops it from
+  respond_plan, proven by a test), so the pause goes to production AFTER W10 and after the 9 Dec regate
+  (d9-gate-fix, 20261209000110, which restates redeem_invite). Rolling back W10 or 9 Dec after the pause is live drops
+  the check from that function: re-run 20261229000100 straight after (it is safe to re-run and keeps the state; DB test). (2) A new member function or table write
+  fails the "stop list or keep list" tests until it is classified. (3) Web and app read the pause with one shared reading
+  (components/usePauseState.ts, mobile/src/lib/pauseState.ts); the app's PauseFrame keeps the same tree paused or not, so
+  the screens never remount. Words live in lib/pause.ts only.
 - Privacy policy gaps for the apps (on-phone photos, push, crash reports): draft in docs/ops/PRIVACY-POLICY-APP-DRAFT.md,
   waiting on Aubrey with W4. Never edit app/privacy/page.tsx without her approval of the wording.
 - CI on mobile-app has the same hashFiles bug; it is fixed when native-journey is merged into it at release.

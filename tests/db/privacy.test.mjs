@@ -1953,6 +1953,17 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
     } finally { await db.exec('rollback'); }
     assert.deepEqual(await pauseGaps(), []);
   });
+  await test('Emergency pause order: rolling back W10 after the pause drops it from respond_plan; re-running the pause change puts it back and keeps the state', async () => {
+    await db.exec('begin');
+    try {
+      await db.query("update public.app_pause set member_message = 'kept' where id");
+      await db.exec(readFileSync(new URL('../../supabase/rollback/20261218_plan_accept_guards_rollback.sql', import.meta.url), 'utf8'));
+      assert.deepEqual(await pauseGaps(), ['respond_plan']);
+      await db.exec(readFileSync(new URL('../../supabase/migrations/20261229000100_emergency_pause.sql', import.meta.url), 'utf8'));
+      assert.deepEqual(await pauseGaps(), [], 're-running is safe and restores the check');
+      assert.equal((await db.query('select member_message from public.app_pause')).rows[0].member_message, 'kept', 'state kept');
+    } finally { await db.exec('rollback'); }
+  });
   await test('Emergency pause: rollback removes it completely and keeps every function gated (in a transaction, then undone)', async () => {
     const sql = readFileSync(new URL('../../supabase/rollback/20261229_emergency_pause_rollback.sql', import.meta.url), 'utf8').replace(/^(begin|commit);$/gm, '');
     await db.exec('begin');
