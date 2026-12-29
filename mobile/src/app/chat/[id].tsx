@@ -29,6 +29,8 @@ import { ownChannel, sharedChannel } from '../../lib/realtime';
 import Press from '../../components/Press';
 import { useSession } from '../../lib/session';
 import { limitMessage } from '../../../../lib/errors';
+import { PAUSED_ACTION, isPausedError } from '../../../../lib/pause';
+import { recheckPause, usePauseState } from '../../lib/pauseState';
 import { C, T_MOVE, T_REDUCED_FADE } from '../../lib/motionTokens';
 import { easeEnter, reducedMotion, useReducedMotion } from '../../lib/motion';
 import { buzz, play } from '../../lib/feedback';
@@ -80,6 +82,7 @@ export default function Chat() {
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const { paused } = usePauseState();   // emergency pause: sending and new plans stop; Share My Date and the menu don't
   const list = useRef<FlatList<Row>>(null);
   const [perfReady] = useState(() => screenTimer('chat'));
   // iPhone QA, 19 Dec: the conversation stays on the latest message when the keyboard opens and while plan cards
@@ -190,6 +193,7 @@ export default function Chat() {
     if (e) {
       setOutbox((l) => l.map((x) => (x.key === o.key ? { ...x, state: 'failed' } : x)));
       setError(limitMessage(e));
+      if (isPausedError(e)) recheckPause();
       play('err'); buzz('err');
       return;
     }
@@ -318,7 +322,7 @@ export default function Chat() {
         {/* U6 (approved 23 Dec): while typing, the two shortcuts step aside so a new plan card or message isn't hidden on
             small phones; they come back when the keyboard closes. Share My Date stays in the ⋯ menu the whole time. */}
         {!kbOpen && <View style={s.chatbar} testID="chat-shortcuts">
-          {shared.length > 0 && <Press onPress={() => { setCounter(null); setPlanOpen(true); }} accessibilityRole="button" style={s.chip}><Text style={s.chipT}>Plan our off day</Text></Press>}
+          {shared.length > 0 && <Press onPress={() => { setCounter(null); setPlanOpen(true); }} disabled={paused} accessibilityState={{ disabled: paused }} accessibilityRole="button" style={[s.chip, paused && s.off]}><Text style={s.chipT}>Plan our off day</Text></Press>}
           <Press onPress={shareDate} accessibilityRole="button" style={s.chip}><Text style={s.chipT}>Share My Date</Text></Press>
         </View>}
         {nudge && (
@@ -329,11 +333,12 @@ export default function Chat() {
               <Press onPress={() => send(true)} accessibilityRole="button" style={[s.nudgeB, { backgroundColor: '#6b3d00' }]}><Text style={[s.nudgeBT, { color: '#fff' }]}>Send anyway</Text></Press>
             </View>
           </View>)}
+        {paused && <Text style={s.pausedNote} accessibilityRole="text">{PAUSED_ACTION}</Text>}
         <View style={s.composer}>
-          <TextInput style={s.input} testID="chat-input" value={text} onChangeText={(t) => { setText(t); setNudge(false); if (t) signalTyping(); }} placeholder={`Message ${who}`}
+          <TextInput style={[s.input, paused && s.off]} testID="chat-input" editable={!paused} value={text} onChangeText={(t) => { setText(t); setNudge(false); if (t) signalTyping(); }} placeholder={`Message ${who}`}
             multiline maxLength={2000} accessibilityLabel={`Message ${who}`} />
-          <Press accessibilityRole="button" style={[s.send, !text.trim() && { backgroundColor: '#e9eaf0' }]} disabled={!text.trim()} onPress={() => send()} accessibilityLabel="Send">
-            <Text style={[s.sendText, !text.trim() && { color: '#8a8c99' }]}>Send</Text>
+          <Press accessibilityRole="button" style={[s.send, (!text.trim() || paused) && { backgroundColor: '#e9eaf0' }]} disabled={!text.trim() || paused} accessibilityState={{ disabled: !text.trim() || paused }} onPress={() => send()} accessibilityLabel="Send">
+            <Text style={[s.sendText, (!text.trim() || paused) && { color: '#8a8c99' }]}>Send</Text>
           </Press>
         </View>
       </View>
@@ -384,6 +389,8 @@ const s = StyleSheet.create({
   chatbar: { flexDirection: 'row', gap: 8, paddingBottom: 8 },
   chip: { height: 44, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1.5, borderColor: C.blue, backgroundColor: '#fff', justifyContent: 'center' },
   chipT: { color: C.blueInk, fontSize: 13, fontWeight: '800' },
+  off: { opacity: 0.5 },
+  pausedNote: { color: C.mute, fontSize: 13, lineHeight: 18, marginBottom: 8, paddingHorizontal: 6 },
   nudge: { backgroundColor: '#fff5e6', borderRadius: 14, padding: 12, marginBottom: 8 },
   nudgeT: { color: '#6b3d00', fontSize: 14 },
   nudgeB: { borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: '#fff' }, nudgeBT: { color: '#6b3d00', fontWeight: '700', fontSize: 13 },

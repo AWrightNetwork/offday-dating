@@ -5,6 +5,7 @@ import { fmtDate } from '@/lib/format';
 import { expoPushUrl, expoReceiptsUrl } from '@/lib/pushUrl';
 import { RECEIPT_DELAY_MS, gonePhones, ticketPhones, type ExpoReceipt, type ExpoTicket } from '@/lib/pushReceipts';
 import { unreadChats, type UnreadRow } from '@/lib/unread';
+import { pushHeldByPause, readPauseState } from '@/lib/pause';
 
 // Called by the database when a notification is created. Carries only an id; everything is re-checked here:
 // the notification must exist, be unread, be recent and not already pushed. Each one is pushed at most once.
@@ -22,6 +23,10 @@ export async function POST(req: Request) {
     .eq('id', id).is('pushed_at', null).is('read_at', null).gte('created_at', since)
     .select('id, user_id, kind, match_id, about_date, about_city, alert').maybeSingle();
   if (!n) return NextResponse.json({ ok: true, skipped: true });
+  // Emergency pause: nothing about a frozen app buzzes a member's phone, and the claim above means it is never pushed
+  // later either (no backlog after the pause). Admin alerts and urgent reports still go out.
+  const { data: pauseRow, error: pauseErr } = await db.rpc('app_pause_state');
+  if (pushHeldByPause(n.kind, readPauseState(pauseRow, pauseErr))) return NextResponse.json({ ok: true, skipped: true, paused: true });
 
   let name = 'Someone';
   if (n.match_id) {
@@ -65,6 +70,9 @@ export async function POST(req: Request) {
       access_change: 'App access was granted or revoked.',
       member_removed: 'A member was removed.',
       signin_failures: 'Unusual number of failed sign-ins in the last 15 minutes.',
+      app_paused: 'Off Day was paused for every member.',
+      app_resumed: 'Off Day is running again for every member.',
+      app_still_paused: 'Off Day is still paused for every member.',
     };
     title = 'Off Day security'; body = ALERTS[n.alert ?? ''] ?? 'A security event needs a look.'; url = '/admin';
   }

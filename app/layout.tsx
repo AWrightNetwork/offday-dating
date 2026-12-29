@@ -19,6 +19,7 @@ import './styles/motion.css';
 import { MOTION_BOOT } from '@/lib/motion';
 import type { Metadata, Viewport } from 'next';
 import Splash from '@/components/Splash';
+import PauseBanner from '@/components/PauseBanner';
 
 const DESC = 'Same city. Same off day. Dating for people who travel for work: touring, film and TV, events, sports, aviation and more.';
 export const metadata: Metadata = {
@@ -42,7 +43,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* Off Day's own reduced-motion switch (Me), applied before first paint. */}
         <script dangerouslySetInnerHTML={{ __html: MOTION_BOOT }} />
       </head>
-      <body><Splash />{children}</body>
+      <body><Splash /><PauseBanner />{children}</body>
     </html>
   );
 }

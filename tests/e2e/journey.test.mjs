@@ -369,6 +369,58 @@ async function onboard(m, first, city, photo = true) {
     assert.ok((await again.auth.refreshSession({ refresh_token: old })).error, 'refresh refused');
   });
 
+  S('5c. Emergency pause (29 Dec definition)');
+  // A fresh pair, Gus and Hal, matched in Denver on day 40. Boss is the admin.
+  const gus = await member(`gus.${tag}@e2e.test`), hal = await member(`hal.${tag}@e2e.test`);
+  let gm, gp;
+  await t('Setup: Gus and Hal approved, on the same day, matched, with an open plan', async () => {
+    await onboard(gus, 'Gus', DEN); await onboard(hal, 'Hal', DEN);
+    for (const m of [gus, hal]) ok(await m.c.rpc('submit_for_review'), 'submit');
+    for (const m of [gus, hal]) ok(await boss.c.rpc('admin_approve', { target: m.id, note: 'e2e pause' }), 'approve');
+    for (const m of [gus, hal]) ok(await m.c.from('stops').insert({ user_id: m.id, stop_date: day(40), city_id: DEN, day_type: 'off' }), 'stops');
+    ok(await gus.c.rpc('like_member', { target: hal.id }), 'like');
+    gm = ok(await hal.c.rpc('like_member', { target: gus.id }), 'match');
+    gp = ok(await gus.c.rpc('propose_plan', { target_match: gm, on_date: day(40), at_slot: 'evening', at_time: '19:00', what: 'food', at_place: 'Pause Diner', plan_note: null }), 'propose');
+  });
+  await t('Only an admin can pause; a member is refused', async () => {
+    await fails(gus.c.rpc('admin_pause', { reason: 'not me', member_message: null }), /admins only/, 'member pausing');
+    assert.deepEqual(ok(await gus.c.rpc('app_pause_state'), 'state'), [{ paused: false, member_message: null }]);
+    assert.equal(ok(await boss.c.rpc('admin_pause', { reason: 'e2e pause rehearsal', member_message: 'We are checking something.' }), 'pause'), true);
+    const visitor = createClient(URL_, ANON, opts);
+    assert.deepEqual(ok(await visitor.rpc('app_pause_state'), 'visitor state'), [{ paused: true, member_message: 'We are checking something.' }]);
+  });
+  const PAUSED = /Off Day is paused/;
+  await t('While paused, the stopped actions are refused through the real API, with the words the screens show', async () => {
+    const r = await gus.c.from('messages').insert({ match_id: gm, body: 'hi during pause' });
+    assert.ok(r.error, 'message refused'); assert.match(r.error.message, PAUSED); assert.equal(r.error.hint, 'paused');
+    await fails(hal.c.rpc('respond_plan', { target_plan: gp, new_status: 'accepted' }), PAUSED, 'accepting a plan');
+    await fails(gus.c.rpc('propose_plan', { target_match: gm, on_date: day(40), at_slot: 'morning', at_time: null, what: 'walk', at_place: 'Park', plan_note: null }), PAUSED, 'proposing');
+    await fails(gus.c.from('profiles').update({ bio: 'new' }).eq('id', gus.id), PAUSED, 'editing the profile');
+    await fails(gus.c.from('stops').insert({ user_id: gus.id, stop_date: day(41), city_id: CHI }), PAUSED, 'adding a date');
+    const up = await gus.c.storage.from('photos').upload(`${gus.id}/${crypto.randomUUID()}.jpg`, JPEG, { contentType: 'image/jpeg' });
+    assert.ok(up.error, 'photo upload refused by the photos bucket');
+    assert.deepEqual(ok(await gus.c.rpc('discover_feed', { max_results: 20 }), 'discover'), []);
+    assert.deepEqual(ok(await gus.c.rpc('crossroads'), 'crossroads'), []);
+  });
+  await t('While paused, chats stay readable and reports, privacy switches and cancelling a plan still work', async () => {
+    assert.ok(ok(await gus.c.rpc('my_matches'), 'matches').some((x) => x.match_id === gm), 'match still there');
+    ok(await gus.c.from('messages').select('id').eq('match_id', gm), 'read chat');
+    ok(await gus.c.from('profiles').update({ snoozed: true }).eq('id', gus.id), 'snooze');
+    ok(await gus.c.from('profiles').update({ snoozed: false }).eq('id', gus.id), 'unsnooze');
+    ok(await hal.c.from('reports').insert({ reported_id: gus.id, reason: 'Spam or scam', details: 'e2e pause report' }), 'report');
+    ok(await gus.c.rpc('respond_plan', { target_plan: gp, new_status: 'cancelled' }), 'cancel a plan');
+  });
+  await t('Admins aren’t paused, and resuming brings everything back', async () => {
+    ok(await boss.c.rpc('admin_report_queue'), 'admin queue');
+    const st = ok(await boss.c.rpc('admin_pause_status'), 'status')[0];
+    assert.equal(st.paused, true); assert.equal(st.reason, 'e2e pause rehearsal');
+    assert.equal(ok(await boss.c.rpc('admin_resume', { note: 'e2e rehearsal over' }), 'resume'), true);
+    ok(await gus.c.from('messages').insert({ match_id: gm, body: 'after the pause' }), 'message after resume');
+    ok(await gus.c.from('profiles').update({ bio: 'after the pause' }).eq('id', gus.id), 'edit after resume');
+    const audit = ok(await admin.from('admin_audit').select('action').in('action', ['app_paused', 'app_resumed']), 'audit');
+    assert.deepEqual(audit.map((a) => a.action).sort(), ['app_paused', 'app_resumed'], 'both logged');
+  });
+
   S('6. Account deletion (the website endpoint the app calls)');
   if (!SITE) { results.push({ section, name: 'Account deletion', ok: false, error: 'SITE_URL not set: the website server was not running' }); }
   else {

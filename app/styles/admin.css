@@ -38,3 +38,9 @@
 .ready { color: var(--ink, inherit); }
 .missing { color: var(--warn); }
 tr.is-test td { opacity: .6; }
+
+/* Emergency pause, at the top of Admin */
+.pause-admin { border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin: 0 0 18px; background: #fff; }
+.pause-admin h2 { margin-top: 0; }
+.pause-admin.on { background: var(--warn-bg); border-color: var(--warn); }
+.pause-admin.on h2 { color: var(--warn); }

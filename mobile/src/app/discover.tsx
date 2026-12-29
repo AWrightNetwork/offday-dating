@@ -17,12 +17,16 @@ import TabBar from '../components/TabBar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F, T_MOVE, T_REDUCED_FADE } from '../lib/motionTokens';
 import { fmtDate } from '../../../lib/format';
+import { limitMessage } from '../../../lib/errors';
+import { PAUSED_ACTION, PAUSED_DISCOVER_TITLE } from '../../../lib/pause';
+import { usePauseState } from '../lib/pauseState';
 import { easeEnter, reducedMotion } from '../lib/motion';
 
 export default function Discover() {
   const [cards, setCards] = useState<Card[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { paused } = usePauseState();
   const [match, setMatch] = useState<{ id: string; name: string; city?: string; date?: string; myDay?: string; theirDay?: string; photo?: string } | null>(null);
   const [undo, setUndo] = useState<Card | null>(null);   // the last pass, free to take back for 5 seconds
   const undoTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -52,7 +56,7 @@ export default function Discover() {
     setBusy(true); setError(null);
     const res = like ? await supabase.rpc('like_member', { target: card.id }) : await supabase.rpc('pass_member', { target: card.id });
     setBusy(false);
-    if (res.error) { setError('That did not save. Try again.'); return false; }
+    if (res.error) { setError(limitMessage(res.error) ?? 'That did not save. Try again.'); return false; }
     setCards((c) => (c ?? []).filter((x) => x.id !== card.id));
     clearTimeout(undoTimer.current);
     if (like) setUndo(null);
@@ -67,7 +71,7 @@ export default function Discover() {
     clearTimeout(undoTimer.current); setUndo(null);
     const { data: me } = await supabase.auth.getUser();
     const { error: e } = await supabase.from('passes').delete().eq('user_id', me.user?.id ?? '').eq('target_id', card.id);
-    if (e) { setError('Could not undo that pass. Try again.'); return; }
+    if (e) { setError(limitMessage(e) ?? 'Could not undo that pass. Try again.'); return; }
     setCards((c) => [card, ...(c ?? []).filter((x) => x.id !== card.id)]);
   }
 
@@ -78,6 +82,10 @@ export default function Discover() {
     <View style={[s.wrap, full && s.dark]}>
       {cards === null ? <View style={{ paddingTop: insets.top + 80, paddingHorizontal: 16 }}><Skeleton kind="card" /></View>
         : cards.length ? <SwipeDeck cards={cards} photos={photos} busy={busy} onDecide={decide} onOpen={(c) => router.push({ pathname: '/people/[id]', params: { id: c.id } })} />
+        : paused ? <View style={[s.end, { paddingTop: insets.top }]} accessibilityRole="text">
+            <Text style={s.endB}>{PAUSED_DISCOVER_TITLE}</Text>
+            <Text style={s.endT}>{PAUSED_ACTION}</Text>
+          </View>
         : <View style={[s.end, { paddingTop: insets.top }]}>
             <Text style={s.endB}>You’ve seen everyone for now</Text>
             <Text style={s.endT}>Add more dates to your route to meet people in more cities. New members show up here as soon as they’re approved.</Text>

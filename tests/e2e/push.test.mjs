@@ -188,6 +188,29 @@ const opensChat = async (m) => ok(await admin.from('notifications').update({ rea
     assert.ok(!/Ari|Bea/.test(JSON.stringify(p)), 'a name on the lock screen');
     assert.equal(p.data.url, '/crossroads');
   });
+  await t('Emergency pause: nothing buzzes a member’s phone while paused, nor afterwards; the admin alert still goes out', async () => {
+    const BOSS = tok(`boss${tag}`);
+    ok(await boss.c.rpc('register_device_push', { push_token: BOSS, device_platform: 'ios' }), 'admin phone');
+    assert.equal(ok(await boss.c.rpc('admin_pause', { reason: 'e2e push pause', member_message: null }), 'pause'), true);
+    const a0 = pushesTo(BOSS).length;
+    const alert = await dispatch(await latest(boss.id, 'admin_alert'));
+    assert.equal(alert.body.sent, 1, `admin alert sent: ${JSON.stringify(alert.body)}`);
+    const pa = pushesTo(BOSS).slice(a0)[0];
+    assert.equal(pa.title, 'Off Day security'); assert.equal(pa.body, 'Off Day was paused for every member.');
+    ok(await admin.from('notifications').insert({ user_id: bea.id, kind: 'crossroad', about_date: day(10), about_city: DEN }), 'member notice during the pause');
+    const held = await latest(bea.id, 'crossroad');
+    const b0 = pushesTo(BEA).length;
+    const r = await dispatch(held);
+    assert.equal(r.status, 200); assert.equal(r.body.paused, true, JSON.stringify(r.body));
+    assert.equal(pushesTo(BEA).length, b0, 'nothing pushed to Bea');
+    assert.equal(ok(await boss.c.rpc('admin_resume', { note: 'e2e push pause over' }), 'resume'), true);
+    const again = await dispatch(held);
+    assert.equal(again.body.skipped, true, 'the held notice is never pushed later (no backlog)');
+    assert.equal(pushesTo(BEA).length, b0, 'still nothing pushed to Bea');
+    ok(await admin.from('notifications').insert({ user_id: bea.id, kind: 'crossroad', about_date: day(10), about_city: DEN }), 'after the pause');
+    await dispatch(await latest(bea.id, 'crossroad'));
+    assert.equal(pushesTo(BEA).length, b0 + 1, 'member pushes are back');
+  });
   await t('A phone whose app was deleted is forgotten; the member’s other phone still gets pushes', async () => {
     ok(await bea.c.rpc('register_device_push', { push_token: BEA_GONE, device_platform: 'ios' }), 'second phone');
     await opensChat(bea);

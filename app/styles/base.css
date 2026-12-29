@@ -168,3 +168,6 @@ table.admin td, table.admin th { padding: 8px 6px; border-bottom: 1px solid var(
 .photo-confirm > div { display: flex; flex-direction: column; gap: 5px; }
 .photo-confirm .btn.small { height: 38px; padding: 0 8px; font-size: 14px; width: 100%; }
 .field-nudge { display: block; margin-top: 8px !important; padding: 10px 12px; border-radius: 12px; background: #eef1fd; color: var(--ink) !important; font-size: 13px !important; line-height: 1.4; }
+
+/* Emergency pause banner (29 Dec 2026): every screen, while an admin has paused Off Day. Sticks to the top. */
+.pause-banner { position: sticky; top: 0; z-index: 60; background: var(--navy); color: #fff; font-size: 14px; line-height: 1.4; font-weight: 600; padding: 10px 16px; padding-top: max(10px, env(safe-area-inset-top)); text-align: center; }

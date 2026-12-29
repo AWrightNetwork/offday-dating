@@ -19,6 +19,7 @@ import { cityLabel } from '../../../lib/cityLabel';
 import { fmtDate, localToday, DAY_LABEL } from '../../../lib/format';
 import { C } from '../lib/motionTokens';
 import { RevealContext, revealAboveKeyboard } from '../lib/reveal';
+import { limitMessage } from '../../../lib/errors';
 
 type DayType = 'show' | 'off' | 'travel';
 type Stop = { id: string; stop_date: string; city_id: number; day_type: DayType; city?: { name: string; region: string | null; country: string } | null };
@@ -53,14 +54,14 @@ export default function RouteEditor({ embedded = false }: { embedded?: boolean }
   async function add() {
     setErr('');
     const { error } = await supabase.from('stops').insert({ user_id: uid, stop_date: d, city_id: c, day_type: t });
-    if (error) { setErr(error.code === '23505' ? 'You already have a stop on that date. Change it below.' : 'Could not add that stop.'); return false; }
+    if (error) { setErr(error.code === '23505' ? 'You already have a stop on that date. Change it below.' : limitMessage(error) ?? 'Could not add that stop.'); return false; }
     setC(null); setD(''); load(); return true;
   }
   async function update(st: Stop, patch: Partial<Stop>) {
     setStops((l) => (l ?? []).map((x) => (x.id === st.id ? { ...x, ...patch } : x)));
     setEdit((e) => (e && e.id === st.id ? { ...e, ...patch } : e));
     const { error } = await supabase.from('stops').update(patch).eq('id', st.id);
-    if (error) setErr('Could not save that change.');
+    if (error) setErr(limitMessage(error) ?? 'Could not save that change.');
     if (error || patch.city_id) load();
   }
   async function remove(st: Stop) {

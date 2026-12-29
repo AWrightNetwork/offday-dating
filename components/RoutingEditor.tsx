@@ -7,6 +7,7 @@ import CityPicker from './CityPicker';
 import { fmtDate, localToday, DAY_LABEL } from '@/lib/format';
 import { IconX } from './icons';
 import PasteSchedule from './PasteSchedule';
+import { limitMessage } from '@/lib/errors';
 
 type Stop = { id: string; stop_date: string; city_id: number; day_type: 'show' | 'off' | 'travel'; city?: { name: string; region: string | null; country: string } | null };
 
@@ -22,13 +23,13 @@ export default function RoutingEditor({ uid }: { uid: string }) {
   async function add(e: React.FormEvent) {
     e.preventDefault(); setErr('');
     const { error } = await createClient().from('stops').insert({ user_id: uid, stop_date: d, city_id: c, day_type: t });
-    if (error) return setErr(error.code === '23505' ? 'You already have a stop on that date. Change it below.' : 'Could not add that stop.');
+    if (error) return setErr(error.code === '23505' ? 'You already have a stop on that date. Change it below.' : limitMessage(error) ?? 'Could not add that stop.');
     setC(null); load();
   }
   async function update(s: Stop, patch: Partial<Stop>) {
     setStops((list) => list.map((x) => (x.id === s.id ? { ...x, ...patch } : x)));
     const { error } = await createClient().from('stops').update(patch).eq('id', s.id);
-    if (error) setErr('Could not save that change.');
+    if (error) setErr(limitMessage(error) ?? 'Could not save that change.');
     if (error || patch.city_id) load();
   }
   async function remove(s: Stop) { await createClient().from('stops').delete().eq('id', s.id); load(); }

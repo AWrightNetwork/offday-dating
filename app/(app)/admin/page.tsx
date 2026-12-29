@@ -10,6 +10,7 @@ import PilotDashboard from '@/components/admin/PilotDashboard';
 import PilotInvites from '@/components/admin/PilotInvites';
 import PilotMembers from '@/components/admin/PilotMembers';
 import AccessList from '@/components/admin/AccessList';
+import PauseSwitch from '@/components/admin/PauseSwitch';
 import type { Ask, Decision, Entry, Member, Report } from '@/components/admin/types';
 
 /** Admin: loads the data and holds the shared state; each section is its own component. */
@@ -51,6 +52,7 @@ export default function Admin() {
     <>
       <h1>Admin</h1>
       {msg && <div className="note" role="status">{msg}</div>}
+      <PauseSwitch key={`p${tick}`} onMessage={(m) => { setMsg(m); load(); }} />
       <ReportQueue reports={reports} ask={ask} startReview={startReview} />
       <PilotDashboard key={`d${tick}`} />
       <PilotInvites onMessage={(m) => { setMsg(m); load(); }} />

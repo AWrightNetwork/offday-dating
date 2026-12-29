@@ -1,0 +1,16 @@
+# Emergency pause (29 Dec definition): with Off Day paused by an admin, the banner is on every screen and Discover
+# shows nobody, saying why. The harness pauses before this flow and resumes after it.
+appId: com.offdaydating.app
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Off Day is paused for a moment\\. Your matches, messages and plans are safe\\..*"
+    timeout: 60000
+- takeScreenshot: 12m-paused-banner
+- tapOn: "Discover"
+- extendedWaitUntil:
+    visible: "Discover is paused for a moment"
+    timeout: 30000
+- assertVisible: "Off Day is paused for a moment\\. Your matches, messages and plans are safe\\..*"
+- takeScreenshot: 12n-paused-discover

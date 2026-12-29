@@ -5,6 +5,8 @@ import Skeleton from '@/components/Skeleton';
 import { Fragment, use, useCallback, useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { limitMessage } from '@/lib/errors';
+import { PAUSED_ACTION, isPausedError } from '@/lib/pause';
+import { recheckPause, usePauseState } from '@/components/usePauseState';
 import { hurtful, scamSignal, SCAM_COPY } from '@/lib/safetyText';
 import Avatar from '@/components/Avatar';
 import { usePhotoUrls } from '@/components/usePhotoUrls';
@@ -34,6 +36,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
   const [other, setOther] = useState<Other | null | undefined>(undefined);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [more, setMore] = useState(false);
+  const { paused } = usePauseState();   // emergency pause: sending and new plans stop; Share My Date and the menu don't
   const [draft, setDraft] = useState('');
   const [err, setErr] = useState('');
   const [plans, setPlans] = useState<Plan[]>([]);
@@ -146,6 +149,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
       setOutbox((list) => list.map((x) => (x.key === o.key ? { ...x, state: 'failed' } : x)));
       play('err'); buzz('err');
       setErr(limitMessage(error) ?? '');
+      if (isPausedError(error)) recheckPause();
       return;
     }
     setErr('');
@@ -247,7 +251,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
       </div>
       <div className="composer-wrap">
         <div className="chatbar">
-          {shared.length > 0 && <button type="button" onClick={() => { setCounter(null); setPlanOpen(true); }}>Plan our off day</button>}
+          {shared.length > 0 && <button type="button" disabled={paused} onClick={() => { setCounter(null); setPlanOpen(true); }}>Plan our off day</button>}
           <button type="button" onClick={shareDate}>Share My Date</button>
         </div>
       {nudge && (
@@ -256,10 +260,11 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
           <span><button type="button" onClick={() => setNudge(false)}>Edit</button><button type="button" onClick={() => send(undefined, true)}>Send anyway</button></span>
         </div>
       )}
+      {paused && <p className="paused-note" role="status">{PAUSED_ACTION}</p>}
       <form className="composer" onSubmit={send}>
         <label className="sr" htmlFor="msg">Message {other.first_name}</label>
-        <input id="msg" autoComplete="off" maxLength={2000} placeholder={`Message ${other.first_name}`} value={draft} onChange={(e) => { setDraft(e.target.value); setNudge(false); if (e.target.value) signalTyping(); }} />
-        <button aria-label="Send"><IconSend /></button>
+        <input id="msg" autoComplete="off" maxLength={2000} placeholder={`Message ${other.first_name}`} value={draft} disabled={paused} onChange={(e) => { setDraft(e.target.value); setNudge(false); if (e.target.value) signalTyping(); }} />
+        <button aria-label="Send" disabled={paused}><IconSend /></button>
       </form>
       </div>
       <ActionMenu open={menuOpen} onClose={() => setMenuOpen(false)} name={other.first_name} otherId={other.other_id} matchId={id}

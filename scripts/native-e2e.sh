@@ -89,6 +89,9 @@ run "$F/05i-code-back-in.yaml" -e CODE="$CODE";               pass "Signed back 
 if grep '^05i-code-back-in: image me hero' "$OUT/perf.txt" | head -1 | grep -qE 'from none'; then
   pass "Sign-out removed the photos kept on the phone: signed back in, your photo was downloaded again ($(grep '^05i-code-back-in: image me hero' "$OUT/perf.txt" | head -1 | sed 's/^.*hero //'))"
 else echo "✗ After signing out and back in, the photo still came from the phone (or no timing mark):"; grep '^05i-code-back-in' "$OUT/perf.txt" || true; exit 1; fi
+$H pauseOn;                                                    pass "Backend: an admin paused Off Day (emergency pause)"
+run "$F/05j-paused.yaml";                                     pass "Paused: the banner shows on the phone, and Discover shows nobody and says why"
+$H pauseOff;                                                   pass "Backend: the admin resumed Off Day; logged"
 run "$F/06-delete-account.yaml";                              pass "Account deleted from the phone; back at sign-in"
 $H checkDeleted;                                              pass "Backend: account, profile, photos and files, dates, messages and plans removed"
 echo "ALL NATIVE JOURNEY STEPS PASSED" | tee -a "$OUT/results.txt"

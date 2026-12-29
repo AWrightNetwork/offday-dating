@@ -399,3 +399,36 @@ console.log('nativeParity (calendar times in the plan city): all checks passed')
   }
 }
 console.log('nativeParity (pasted schedules read as one route): all checks passed');
+// Emergency pause (29 Dec 2026): web and app show the same banner on every screen from one shared reading, stop the
+// chat composer, "Plan our off day", new photos and Discover in the same words, and name the pause after a refusal.
+{
+  const web = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
+  assert.match(web('app/layout.tsx'), /<PauseBanner \/>/, 'website: the banner is in the root layout (every screen, signed in or not)');
+  assert.match(src('app/_layout.tsx'), /<PauseFrame>[\s\S]*<Stack[\s\S]*<\/Stack>[\s\S]*<\/PauseFrame>/, 'app: the banner frames every screen');
+  for (const [name, t] of [['web banner', web('components/PauseBanner.tsx')], ['app banner', src('components/PauseFrame.tsx')]] as const) {
+    assert.match(t, /pauseBanner\(memberMessage\)/, `${name} uses the shared words`);
+  }
+  for (const [name, t] of [['web', web('components/usePauseState.ts')], ['app', src('lib/pauseState.ts')]] as const) {
+    assert.match(t, /rpc\('app_pause_state'\)/, `${name} reads app_pause_state`);
+    assert.match(t, /readPauseState\(data, error\)/, `${name} reads it with the shared helper (not paused before the database change)`);
+    assert.match(t, /setInterval\(refresh, PAUSE_POLL_MS\)/, `${name} checks again while open`);
+  }
+  for (const [name, t] of [['web chat', web('app/(app)/matches/[id]/page.tsx')], ['app chat', src('app/chat/[id].tsx')]] as const) {
+    assert.match(t, /usePauseState\(\)/, `${name} knows about the pause`);
+    assert.match(t, /PAUSED_ACTION/, `${name} says why sending stopped`);
+    assert.match(t, /disabled=\{paused\}/, `${name}: Plan our off day is disabled while paused`);
+    assert.match(t, /isPausedError\((e|error)\)\) recheckPause\(\)/, `${name}: a refused send brings the banner up at once`);
+  }
+  for (const [name, t] of [['web discover', web('app/(app)/discover/page.tsx')], ['app discover', src('app/discover.tsx')]] as const) {
+    assert.match(t, /paused \?/, `${name}: the end of the deck says Discover is paused, not "seen everyone"`);
+    assert.match(t, /PAUSED_DISCOVER_TITLE/, `${name} uses the shared words`);
+  }
+  for (const [name, t] of [['web photos', web('components/PhotoManager.tsx')], ['app photos', src('components/PhotoManager.tsx')]] as const) {
+    assert.match(t, /if \(paused\) (return setMsg\(PAUSED_ACTION\)|\{ setMsg\(PAUSED_ACTION\); return; \})/, `${name}: no upload while paused`);
+  }
+  for (const [name, t] of [['web schedule', web('components/RoutingEditor.tsx')], ['app schedule', src('components/RouteEditor.tsx')]] as const) {
+    assert.match(t, /limitMessage\(error\) \?\? 'Could not add that stop\.'/, `${name}: a refused date names the pause`);
+  }
+  assert.match(web('app/api/push/dispatch/route.ts'), /pushHeldByPause\(n\.kind, readPauseState\(pauseRow, pauseErr\)\)/, 'the website holds member pushes while paused');
+}
+console.log('nativeParity (emergency pause on web and app): all checks passed');

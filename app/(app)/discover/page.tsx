@@ -4,6 +4,8 @@ import Skeleton from '@/components/Skeleton';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { limitMessage } from '@/lib/errors';
+import { PAUSED_ACTION, PAUSED_DISCOVER_TITLE } from '@/lib/pause';
+import { usePauseState } from '@/components/usePauseState';
 import SwipeDeck from '@/components/SwipeDeck';
 import MatchScreen from '@/components/MatchScreen';
 import PrivacyLine from '@/components/PrivacyLine';
@@ -12,6 +14,7 @@ import { UNDO_FOR_MS } from '@/lib/swipe';
 
 export default function Discover() {
   const [cards, setCards] = useState<Card[] | null>(null);
+  const { paused } = usePauseState();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [match, setMatch] = useState<{ id: string; name: string; city?: string; date?: string; myDay?: string; theirDay?: string; photo?: string; photoPath?: string | null } | null>(null);
@@ -45,7 +48,7 @@ export default function Discover() {
     const sb = createClient();
     const { data: me } = await sb.auth.getUser();
     const { error: e } = await sb.from('passes').delete().eq('user_id', me.user?.id ?? '').eq('target_id', card.id);
-    if (e) { setError('Could not undo that pass. Try again.'); return; }
+    if (e) { setError(limitMessage(e) ?? 'Could not undo that pass. Try again.'); return; }
     setCards((c) => [card, ...(c ?? []).filter((x) => x.id !== card.id)]);
   }, [undo]);
 
@@ -82,6 +85,11 @@ export default function Discover() {
       </div>
       {cards === null ? <Skeleton kind="card" /> : cards.length ? (
         <SwipeDeck cards={cards} busy={busy} onDecide={decide} />
+      ) : paused ? (
+        <div className="deck-end" role="status">
+          <b>{PAUSED_DISCOVER_TITLE}</b>
+          <p>{PAUSED_ACTION}</p>
+        </div>
       ) : (
         <div className="deck-end">
           <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="6" cy="18" r="2.2" /><circle cx="18" cy="6" r="2.2" /><path d="M8 17c5 0 3-10 8-10" strokeDasharray="2.5 3" /></svg>

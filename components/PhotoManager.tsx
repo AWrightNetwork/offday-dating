@@ -5,6 +5,8 @@ import { usePhotoUrls } from './usePhotoUrls';
 import { movePhoto, changedPositions } from '@/lib/photoOrder';
 import { fileRemoved } from '@/lib/photoRemove';
 import { IconX } from './icons';
+import { PAUSED_ACTION } from '@/lib/pause';
+import { usePauseState } from './usePauseState';
 
 type Photo = { id: string; storage_path: string; position: number };
 
@@ -20,6 +22,7 @@ async function cleanImage(file: File): Promise<Blob> {
 }
 
 export default function PhotoManager({ uid, onCount }: { uid: string; onCount?: (n: number) => void }) {
+  const { paused } = usePauseState();   // emergency pause: no new photos; removing and reordering still work
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [msg, setMsg] = useState('');
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -30,6 +33,7 @@ export default function PhotoManager({ uid, onCount }: { uid: string; onCount?: 
 
   async function add(file?: File) {
     if (!file) return;
+    if (paused) return setMsg(PAUSED_ACTION);
     if (!file.type.startsWith('image/')) return setMsg('Choose a photo (JPEG, PNG or WebP).');
     setMsg('Uploading…');
     try {

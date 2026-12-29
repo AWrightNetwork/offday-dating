@@ -12,11 +12,14 @@ import { usePhotoUrls } from '../lib/photos';
 import { movePhoto, changedPositions } from '../../../lib/photoOrder';
 import { fileRemoved } from '../../../lib/photoRemove';
 import { C } from '../lib/motionTokens';
+import { PAUSED_ACTION } from '../../../lib/pause';
+import { usePauseState } from '../lib/pauseState';
 
 type Photo = { id: string; storage_path: string; position: number };
 const uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = (Math.random() * 16) | 0; return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16); });
 
 export default function PhotoManager({ uid, onCount }: { uid: string; onCount?: (n: number) => void }) {
+  const { paused } = usePauseState();   // emergency pause: no new photos; removing and reordering still work
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [msg, setMsg] = useState('');
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -27,6 +30,7 @@ export default function PhotoManager({ uid, onCount }: { uid: string; onCount?: 
   useEffect(() => { onCount?.(photos.length); }, [photos.length, onCount]);
 
   async function add() {
+    if (paused) { setMsg(PAUSED_ACTION); return; }
     const pick = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, exif: false });
     if (pick.canceled || !pick.assets?.[0]) return;
     setMsg('Uploading…');

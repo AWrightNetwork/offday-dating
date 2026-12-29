@@ -4,6 +4,7 @@ import * as Notifications from 'expo-notifications';
 import { pushTapHandler } from '../lib/pushRoute';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SessionProvider } from '../lib/session';
+import PauseFrame from '../components/PauseFrame';
 import { startMonitoring, wrap } from '../lib/monitoring';
 import { useReducedMotion } from '../lib/motion';
 import { C, T_QUICK, T_REDUCED_FADE } from '../lib/motionTokens';
@@ -35,6 +36,7 @@ function RootLayout() {
   return (
     <SafeAreaProvider>
       <SessionProvider>
+        <PauseFrame>
         <Stack screenOptions={{ headerTitleStyle: { fontWeight: '600' },
           // A solid top bar, so every screen starts below it (iOS draws a see-through bar by default, which hid the
           // Crossroads menu and first card until you pulled down).
@@ -58,6 +60,7 @@ function RootLayout() {
           <Stack.Screen name="chat/[id]" options={{ title: 'Chat', headerShown: false }} />
           <Stack.Screen name="sign-in" options={{ title: 'Off Day', headerShown: false }} />
         </Stack>
+        </PauseFrame>
       </SessionProvider>
     </SafeAreaProvider>
   );

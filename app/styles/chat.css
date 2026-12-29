@@ -40,3 +40,7 @@
 .chat-day { align-self: center; font-size: 12px; font-weight: 700; color: var(--mute); margin: 10px 0 2px; }
 .b-time { font-size: 11px; color: var(--mute); margin: -2px 4px 4px; }
 .b-time.me { align-self: flex-end; }
+
+/* Emergency pause: the stopped actions say why, in the same words as the banner. */
+.paused-note { margin: 0 0 8px; font-size: 13px; line-height: 1.4; color: var(--mute); }
+.chatbar button:disabled, .composer button:disabled, .composer input:disabled { opacity: .5; cursor: not-allowed; }

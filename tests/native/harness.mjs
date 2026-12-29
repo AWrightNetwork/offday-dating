@@ -76,6 +76,19 @@ const steps = {
     assert.equal(r.length, 0, 'unmatching reports nobody');
     console.log('matched, then unmatched from the phone; the match is ended and nobody was reported');
   },
+  // For 05j: an admin pauses Off Day (emergency pause), then resumes it after the flow.
+  async pauseOn() {
+    const boss = await signIn(state.boss);
+    assert.equal(ok(await boss.rpc('admin_pause', { reason: 'native journey pause check', member_message: null }), 'pause'), true);
+    console.log('Off Day paused by the admin');
+  },
+  async pauseOff() {
+    const boss = await signIn(state.boss);
+    assert.equal(ok(await boss.rpc('admin_resume', { note: 'native journey pause check over' }), 'resume'), true);
+    const ari = ok(await admin.from('profiles').select('id').eq('id', await ariId()), 'ari');
+    assert.equal(ari.length, 1, 'Ari is still here');
+    console.log('Off Day resumed by the admin; logged');
+  },
   // For 05f: which day to pick in the date picker (three days from now), and whether that is next month.
   async pickDay() {
     const now = new Date(), t = new Date(Date.now() + 3 * 864e5);
