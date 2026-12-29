@@ -10,6 +10,7 @@ import Press from './Press';
 import { supabase } from '../lib/supabase';
 import { usePhotoUrls } from '../lib/photos';
 import { movePhoto, changedPositions } from '../../../lib/photoOrder';
+import { fileRemoved } from '../../../lib/photoRemove';
 import { C } from '../lib/motionTokens';
 
 type Photo = { id: string; storage_path: string; position: number };
@@ -54,7 +55,10 @@ export default function PhotoManager({ uid, onCount }: { uid: string; onCount?: 
     load();
   }
   async function remove(p: Photo) {
-    await supabase.storage.from('photos').remove([p.storage_path]);
+    // The file first, and the row only once Storage says the file is gone (S35, same rule as the website).
+    if (!fileRemoved(await supabase.storage.from('photos').remove([p.storage_path]), p.storage_path)) {
+      setMsg('Could not remove that photo. Try again.'); load(); return;
+    }
     const { error } = await supabase.from('photos').delete().eq('id', p.id);
     if (error) setMsg('Could not remove that photo. Try again.');
     else {   // close the gap, so the next photo is numbered within 0–5 and the order holds

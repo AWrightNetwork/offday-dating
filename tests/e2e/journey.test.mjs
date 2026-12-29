@@ -91,6 +91,19 @@ async function onboard(m, first, city, photo = true) {
     for (const [m, rows] of [[ari, [[10, DEN, 'off'], [11, DEN, 'show'], [30, LA, 'off']]], [bea, [[10, DEN, 'off'], [20, CHI, 'show'], [21, CHI, 'off']]], [cal, [[12, DEN, 'off']]]])
       ok(await m.c.from('stops').insert(rows.map(([d, c, ty]) => ({ user_id: m.id, stop_date: day(d), city_id: c, day_type: ty }))), 'stops');
   });
+  await t('Removing a photo removes its file; a refused removal answers with no error and an empty list (S35)', async () => {
+    const path = `${ari.id}/extra-${Date.now()}.jpg`;
+    ok(await ari.c.storage.from('photos').upload(path, JPEG, { contentType: 'image/jpeg' }), 'extra photo');
+    const refused = await bea.c.storage.from('photos').remove([path]);
+    assert.equal(refused.error, null, 'Storage reports no error for a delete it refused');
+    assert.equal((refused.data ?? []).length, 0, 'and names nothing removed');
+    const name = path.slice(path.indexOf('/') + 1);
+    assert.ok(ok(await admin.storage.from('photos').list(ari.id), 'files').some((f) => f.name === name), 'so the file is still there');
+    const own = ok(await ari.c.storage.from('photos').remove([path]), 'own removal');
+    assert.ok(own.some((o) => o.name === path || o.name === name), `own removal names the file (got ${JSON.stringify(own.map((o) => o.name))})`);
+    console.log(`      removal names: ${own.map((o) => (o.name === path ? 'full path' : 'file name')).join(', ')}`);
+    assert.ok(!ok(await admin.storage.from('photos').list(ari.id), 'files after').some((f) => f.name === name), 'file gone');
+  });
   await t('A profile goes to review, and nobody can browse before approval', async () => {
     for (const m of [ari, bea, cal, boss]) ok(await m.c.rpc('submit_for_review'), 'submit');
     const st = ok(await ari.c.from('profiles').select('status').eq('id', ari.id).single(), 'status').status;
@@ -366,8 +379,9 @@ async function onboard(m, first, city, photo = true) {
     });
     await t('Deleting Ari removes her account, profile, dates, likes, messages, plans, check-ins, photos and files; the report stays, unlinked', async () => {
       const token = (await ari.c.auth.getSession()).data.session.access_token;
+      ok(await admin.storage.from('photos').upload(`${ari.id}/orphan.jpg`, JPEG, { contentType: 'image/jpeg' }), 'a file with no photo row (S35)');
       const files = ok(await admin.storage.from('photos').list(ari.id), 'files');
-      assert.ok(files.length >= 1, 'she had a photo file');
+      assert.ok(files.length >= 2, 'she had a photo file and a stray one');
       const res = await fetch(`${SITE}/api/account/delete`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
       assert.equal(res.status, 200, `endpoint said ${res.status}`);
       assert.ok((await admin.auth.admin.getUserById(ari.id)).error, 'auth user gone');

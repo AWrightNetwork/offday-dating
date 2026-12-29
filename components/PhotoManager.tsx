@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { usePhotoUrls } from './usePhotoUrls';
 import { movePhoto, changedPositions } from '@/lib/photoOrder';
+import { fileRemoved } from '@/lib/photoRemove';
 import { IconX } from './icons';
 
 type Photo = { id: string; storage_path: string; position: number };
@@ -56,9 +57,14 @@ export default function PhotoManager({ uid, onCount }: { uid: string; onCount?: 
   }
   async function remove(p: Photo) {
     const sb = createClient();
-    await sb.storage.from('photos').remove([p.storage_path]);  // file deleted, not orphaned
+    // The file first, and the row only once Storage says the file is gone (S35): a silent refusal must not leave
+    // the picture stored with nothing pointing at it.
+    if (!fileRemoved(await sb.storage.from('photos').remove([p.storage_path]), p.storage_path)) {
+      setMsg('Could not remove that photo. Try again.'); return load();
+    }
     const { error } = await sb.from('photos').delete().eq('id', p.id);
-    if (!error) {   // close the gap, so the next photo is numbered within 0–5 and the order holds
+    if (error) setMsg('Could not remove that photo. Try again.');
+    else {   // close the gap, so the next photo is numbered within 0–5 and the order holds
       const rest = photos.filter((x) => x.id !== p.id);
       const renum = movePhoto(rest, rest[0]?.id ?? '', 0);
       await Promise.all(changedPositions(rest, renum).map((c) => sb.from('photos').update({ position: c.position }).eq('id', c.id)));

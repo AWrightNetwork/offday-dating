@@ -199,6 +199,9 @@ console.log('nativeParity (day, route, me, plans): all checks passed');
     assert.doesNotMatch(src(f), /<Image\b/, `${f}: photos use the cached component`);
     assert.doesNotMatch(src(f), /Image\.getSize/, `${f}: no separate download to read a photo's shape`);
   }
+  // S35 (29 Dec): removing a photo deletes its row only after Storage names the file as removed, on web and app.
+  assert.match(src('components/PhotoManager.tsx'), /fileRemoved\(await supabase\.storage\.from\('photos'\)\.remove/, 'app: photo removal is checked');
+  assert.match(src('../../components/PhotoManager.tsx'), /fileRemoved\(await sb\.storage\.from\('photos'\)\.remove/, 'web: photo removal is checked');
   // iPhone QA, 19 Dec (Build 5): chat stays on the latest message when the keyboard opens; no gap above the keyboard.
   const chat = src('app/chat/[id].tsx');
   assert.match(chat, /keyboardDidShow', \(\) => toEnd\(true\)/, 'opening the keyboard scrolls to the latest message');
