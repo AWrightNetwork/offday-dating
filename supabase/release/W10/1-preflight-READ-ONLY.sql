@@ -11,6 +11,9 @@ select
   --    757b4c60… is the whitespace-normalised body in the rollback script, identical to the original 30 Nov function.
   (select md5(regexp_replace(prosrc, '\s+', ' ', 'g')) = '757b4c602187dc526e0aea8fca88cf29' from pg_proc
      where oid = to_regprocedure('public.respond_plan__core(uuid,text)'))                               as live_core_matches_rollback_ok,
+  -- 2b. The wrapper is exactly the gate's form (W10 leaves it alone; the emergency pause, if ever live first, would differ).
+  (select md5(regexp_replace(prosrc, '\s+', ' ', 'g')) = 'd3d848688fa88e58c27a75e576513ccc' from pg_proc
+     where oid = to_regprocedure('public.respond_plan(uuid,text)'))                       as wrapper_is_gate_form_ok,
   -- 3. Everything the new body calls already exists.
   (to_regprocedure('public.shared_stops(uuid,uuid)') is not null
      and to_regprocedure('public.is_blocked_between(uuid,uuid)') is not null
