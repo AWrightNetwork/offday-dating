@@ -209,13 +209,24 @@ needs to carry on without re-learning: where things are, how to build and test, 
   crossroads return nothing. Direct writes are stopped by the pause_guard trigger, which only acts when current_user =
   'authenticated' (a member's own write), so block/unmatch/report holds inside security-definer functions still work.
   Traps: (1) any later migration that restates one of those wrappers must keep require_not_paused (the DB test "every
-  stopped function checks the pause" fails otherwise; re-applying W10's 20261218000100 after it drops it from
-  respond_plan, proven by a test), so the pause goes to production AFTER W10 and after the 9 Dec regate
-  (d9-gate-fix, 20261209000110, which restates redeem_invite). Rolling back W10 or 9 Dec after the pause is live drops
-  the check from that function: re-run 20261229000100 straight after (it is safe to re-run and keeps the state; DB test). (2) A new member function or table write
+  stopped function checks the pause" fails otherwise). Since 30 Dec W10 (20261218000100) and its rollback touch only
+  respond_plan__core and leave the wrapper alone, so W10 no longer has an order with the pause (DB tests). The 9 Dec
+  regate (d9-gate-fix, 20261209000110) still restates redeem_invite's wrapper, so the pause goes to production after
+  it; rolling 9 Dec back after the pause is live drops the check from redeem_invite: re-run 20261229000100 straight
+  after (it is safe to re-run and keeps the state; DB test). (2) A new member function or table write
   fails the "stop list or keep list" tests until it is classified. (3) Web and app read the pause with one shared reading
   (components/usePauseState.ts, mobile/src/lib/pauseState.ts); the app's PauseFrame keeps the same tree paused or not, so
   the screens never remount. Words live in lib/pause.ts only.
+- Old-site compatibility (30 Dec): tests/db/oldSite.test.mjs, on branch old-site-check (stacked on d9-gate-fix,
+  because it needs 20261209000110), replays all 88 database calls in the live website's code (main f1f2c82) against
+  production's assumed state and after each pending change in the approved order; only admin_create_invite may differ.
+  Merge it with the 9 Dec package. Refresh its call list from main's code whenever main moves.
+- Waitlist (30 Dec): public.waitlist holds only email, source and dates of signing up. No cities, dates or job, so no
+  production query can score wave 1 by overlap; routes must come from people (waitlist replies or applicants' stops).
+- Density model (research, synthetic members): python3 scripts/density/model.py (about a minute). Replace its
+  assumptions with real counts only after Aubrey approves a read; never point it at production.
+- Production read access: the Supabase connector refused list_migrations on mbfzhkphtkcvljdzebop again on 30 Dec.
+  Preflight queries stay with Aubrey (SQL editor).
 - Privacy policy gaps for the apps (on-phone photos, push, crash reports): draft in docs/ops/PRIVACY-POLICY-APP-DRAFT.md,
   waiting on Aubrey with W4. Never edit app/privacy/page.tsx without her approval of the wording.
 - CI on mobile-app has the same hashFiles bug; it is fixed when native-journey is merged into it at release.

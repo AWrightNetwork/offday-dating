@@ -1538,6 +1538,21 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
       assert.doesNotMatch(core, /no longer in the same city/, 'old body back');
     } finally { await db.exec('rollback'); }
   });
+  await test('Plan accept guards: the change and its rollback touch only the core, never the wrapper members call (30 Dec)', async () => {
+    // A later check on the wrapper (the emergency pause) must survive W10 being applied or rolled back after it.
+    const wrapper = async () => (await db.query("select prosrc from pg_proc where oid = 'public.respond_plan(uuid,text)'::regprocedure")).rows[0].prosrc;
+    await db.exec('begin');
+    try {
+      await db.exec(`create or replace function public.respond_plan(target_plan uuid, new_status text) returns void
+        language plpgsql volatile security definer set search_path = public as
+        $w$begin perform public.require_app_access(); /* a later check */ perform public.respond_plan__core($1, $2); end$w$`);
+      const marked = await wrapper();
+      await db.exec(readFileSync(new URL('../../supabase/migrations/20261218000100_plan_accept_guards.sql', import.meta.url), 'utf8'));
+      assert.equal(await wrapper(), marked, 'applying W10 leaves the wrapper');
+      await db.exec(readFileSync(new URL('../../supabase/rollback/20261218_plan_accept_guards_rollback.sql', import.meta.url), 'utf8'));
+      assert.equal(await wrapper(), marked, 'rolling W10 back leaves the wrapper');
+    } finally { await db.exec('rollback'); }
+  });
 }
 
 // ---------------------------------------------------------------- phone push stays gated in production's order (W2, 18 Dec)
@@ -1945,20 +1960,22 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
     for (const f of STOP_FNS) await fails(as(PA, `select public.${f}__core()`), /permission denied|does not exist/);
     await fails(as(PS, 'select public.submit_for_review__core()'), /permission denied/);
   });
-  await test('Emergency pause order: re-applying the plan accept guards (W10) after the pause would drop the pause from respond_plan; the check above catches it', async () => {
+  await test('Emergency pause order: applying the plan accept guards (W10) after the pause keeps the pause on respond_plan (W10 touches only the core, 30 Dec)', async () => {
     await db.exec('begin');
     try {
       await db.exec(readFileSync(new URL('../../supabase/migrations/20261218000100_plan_accept_guards.sql', import.meta.url), 'utf8'));
-      assert.deepEqual(await pauseGaps(), ['respond_plan']);
+      assert.deepEqual(await pauseGaps(), []);
+      const core = (await db.query("select prosrc from pg_proc where proname = 'respond_plan__core'")).rows[0].prosrc;
+      assert.match(core, /no longer in the same city/, 'the W10 body is in');
     } finally { await db.exec('rollback'); }
     assert.deepEqual(await pauseGaps(), []);
   });
-  await test('Emergency pause order: rolling back W10 after the pause drops it from respond_plan; re-running the pause change puts it back and keeps the state', async () => {
+  await test('Emergency pause order: rolling back W10 after the pause keeps the pause on respond_plan; re-running the pause change is still safe and keeps the state', async () => {
     await db.exec('begin');
     try {
       await db.query("update public.app_pause set member_message = 'kept' where id");
       await db.exec(readFileSync(new URL('../../supabase/rollback/20261218_plan_accept_guards_rollback.sql', import.meta.url), 'utf8'));
-      assert.deepEqual(await pauseGaps(), ['respond_plan']);
+      assert.deepEqual(await pauseGaps(), [], 'W10 rollback leaves the pause in place');
       await db.exec(readFileSync(new URL('../../supabase/migrations/20261229000100_emergency_pause.sql', import.meta.url), 'utf8'));
       assert.deepEqual(await pauseGaps(), [], 're-running is safe and restores the check');
       assert.equal((await db.query('select member_message from public.app_pause')).rows[0].member_message, 'kept', 'state kept');
