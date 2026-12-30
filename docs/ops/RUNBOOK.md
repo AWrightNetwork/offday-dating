@@ -201,6 +201,12 @@ needs to carry on without re-learning: where things are, how to build and test, 
   before deleting the photos row (web and app PhotoManager; nativeParity and photoRemove.test.ts check). Account
   deletion pages its folder listing (list stops at 1,000) and checks every file; the backend journey proves the silent
   answer and that a stray file with no row is removed at deletion.
+- Old-site compatibility (30 Dec, branch old-site-check on d9-gate-fix): tests/db/oldSite.test.mjs runs all 88 database
+  calls in the live website's code (main f1f2c82: every .rpc and table read or write, same names, named arguments,
+  columns and caller) against production's assumed state and after each pending change in the approved order, each call
+  in its own rolled-back transaction, and compares outcome, columns and row counts. The only allowed difference is
+  admin_create_invite (retired by 9 Dec). Not covered: Storage, realtime, page rendering (team-account check after each
+  window). When main moves, refresh the call list from main's code. A call refused at baseline is printed, not hidden.
 - Privacy policy gaps for the apps (on-phone photos, push, crash reports): draft in docs/ops/PRIVACY-POLICY-APP-DRAFT.md,
   waiting on Aubrey with W4. Never edit app/privacy/page.tsx without her approval of the wording.
 - CI on mobile-app has the same hashFiles bug; it is fixed when native-journey is merged into it at release.
