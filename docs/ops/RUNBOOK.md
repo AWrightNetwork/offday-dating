@@ -201,6 +201,16 @@ needs to carry on without re-learning: where things are, how to build and test, 
   before deleting the photos row (web and app PhotoManager; nativeParity and photoRemove.test.ts check). Account
   deletion pages its folder listing (list stops at 1,000) and checks every file; the backend journey proves the silent
   answer and that a stray file with no row is removed at deletion.
+- Old-site compatibility (30 Dec): tests/db/oldSite.test.mjs, on branch old-site-check (stacked on d9-gate-fix,
+  because it needs 20261209000110), replays all 88 database calls in the live website's code (main f1f2c82) against
+  production's assumed state and after each pending change in the approved order; only admin_create_invite may differ.
+  Merge it with the 9 Dec package. Refresh its call list from main's code whenever main moves.
+- Waitlist (30 Dec): public.waitlist holds only email, source and dates of signing up. No cities, dates or job, so no
+  production query can score wave 1 by overlap; routes must come from people (waitlist replies or applicants' stops).
+- Density model (research, synthetic members): python3 scripts/density/model.py (about a minute). Replace its
+  assumptions with real counts only after Aubrey approves a read; never point it at production.
+- Production read access: the Supabase connector refused list_migrations on mbfzhkphtkcvljdzebop again on 30 Dec.
+  Preflight queries stay with Aubrey (SQL editor).
 - Privacy policy gaps for the apps (on-phone photos, push, crash reports): draft in docs/ops/PRIVACY-POLICY-APP-DRAFT.md,
   waiting on Aubrey with W4. Never edit app/privacy/page.tsx without her approval of the wording.
 - CI on mobile-app has the same hashFiles bug; it is fixed when native-journey is merged into it at release.
