@@ -2,8 +2,9 @@
 -- One transaction. The body between the markers is supabase/rollback/20261218_plan_accept_guards_rollback.sql, byte for byte.
 begin;
 -- ===== rollback file starts =====
--- Rollback for 20261218000100_plan_accept_guards.sql: restores the body of respond_plan as it was before (its core;
--- the gated wrapper members call is restated unchanged).
+-- Rollback for 20261218000100_plan_accept_guards.sql: restores the body of respond_plan as it was before (its core
+-- only). The gated wrapper members call is left exactly as it is, so the access gate and any later check on it (the
+-- emergency pause) stay in place.
 create or replace function public.respond_plan__core(target_plan uuid, new_status text)
 returns void language plpgsql security definer set search_path = public as $$
 declare p public.plans; m public.matches; other uuid;
@@ -26,11 +27,6 @@ begin
   insert into public.notifications (user_id, kind, match_id) values (other, 'plan', p.match_id);
 end $$;
 revoke all on function public.respond_plan__core(uuid, text) from public, anon, authenticated;
-create or replace function public.respond_plan(target_plan uuid, new_status text)
-returns void language plpgsql volatile security definer set search_path = public as $$
-begin perform public.require_app_access(); perform public.respond_plan__core(target_plan, new_status); end $$;
-revoke all on function public.respond_plan(uuid, text) from public, anon;
-grant execute on function public.respond_plan(uuid, text) to authenticated;
 -- ===== rollback file ends =====
 delete from supabase_migrations.schema_migrations where version = '20261218000100' and name = 'plan_accept_guards';
 commit;
