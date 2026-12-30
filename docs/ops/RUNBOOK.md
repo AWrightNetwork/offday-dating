@@ -207,6 +207,12 @@ needs to carry on without re-learning: where things are, how to build and test, 
   in its own rolled-back transaction, and compares outcome, columns and row counts. The only allowed difference is
   admin_create_invite (retired by 9 Dec). Not covered: Storage, realtime, page rendering (team-account check after each
   window). When main moves, refresh the call list from main's code. A call refused at baseline is printed, not hidden.
+- Waitlist (30 Dec): public.waitlist holds only email, source and dates of signing up. No cities, dates or job, so no
+  production query can score wave 1 by overlap; routes must come from people (waitlist replies or applicants' stops).
+- Density model (research, synthetic members): python3 scripts/density/model.py (about a minute). Replace its
+  assumptions with real counts only after Aubrey approves a read; never point it at production.
+- Production read access: the Supabase connector refused list_migrations on mbfzhkphtkcvljdzebop again on 30 Dec.
+  Preflight queries stay with Aubrey (SQL editor).
 - Privacy policy gaps for the apps (on-phone photos, push, crash reports): draft in docs/ops/PRIVACY-POLICY-APP-DRAFT.md,
   waiting on Aubrey with W4. Never edit app/privacy/page.tsx without her approval of the wording.
 - CI on mobile-app has the same hashFiles bug; it is fixed when native-journey is merged into it at release.

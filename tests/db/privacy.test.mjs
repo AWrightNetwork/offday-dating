@@ -1538,6 +1538,21 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
       assert.doesNotMatch(core, /no longer in the same city/, 'old body back');
     } finally { await db.exec('rollback'); }
   });
+  await test('Plan accept guards: the change and its rollback touch only the core, never the wrapper members call (30 Dec)', async () => {
+    // A later check on the wrapper (the emergency pause) must survive W10 being applied or rolled back after it.
+    const wrapper = async () => (await db.query("select prosrc from pg_proc where oid = 'public.respond_plan(uuid,text)'::regprocedure")).rows[0].prosrc;
+    await db.exec('begin');
+    try {
+      await db.exec(`create or replace function public.respond_plan(target_plan uuid, new_status text) returns void
+        language plpgsql volatile security definer set search_path = public as
+        $w$begin perform public.require_app_access(); /* a later check */ perform public.respond_plan__core($1, $2); end$w$`);
+      const marked = await wrapper();
+      await db.exec(readFileSync(new URL('../../supabase/migrations/20261218000100_plan_accept_guards.sql', import.meta.url), 'utf8'));
+      assert.equal(await wrapper(), marked, 'applying W10 leaves the wrapper');
+      await db.exec(readFileSync(new URL('../../supabase/rollback/20261218_plan_accept_guards_rollback.sql', import.meta.url), 'utf8'));
+      assert.equal(await wrapper(), marked, 'rolling W10 back leaves the wrapper');
+    } finally { await db.exec('rollback'); }
+  });
 }
 
 // ---------------------------------------------------------------- phone push stays gated in production's order (W2, 18 Dec)
