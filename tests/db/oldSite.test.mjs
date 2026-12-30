@@ -39,6 +39,8 @@ const CORE = '20261130000100_core_schema.sql';
 // Differences each change is meant to make: [step after which it starts, call name, reason].
 const EXPECTED = [
   ['9 Dec pilot tools', 'admin_create_invite', 'the old Admin "create invite" button is retired by the 9 Dec change (Production release plan: its one live effect)'],
+  ['W10 plan guards', 'respond_plan: accept, day passed', 'W10 refuses accepting a plan whose day has passed in its city (the old site shows "That did not save. Try again.")'],
+  ['W10 plan guards', 'respond_plan: accept, city no longer shared', 'W10 refuses accepting a plan for a day the two no longer share (same message on the old site)'],
 ];
 
 const U = {
@@ -91,11 +93,19 @@ async function fixtures(db) {
   const past = (await db.query(`insert into public.plans (match_id, proposer_id, plan_date, city_id, slot, kind, place, status, responded_at)
     values ($1, $2, $3, $4, 'evening', 'drinks', 'Ophelia''s', 'accepted', now() - interval '3 days') returning id`,
     [match, U.amy, day(-2), DEN])).rows[0].id;
+  // Two open plans the old site would still show Ben an Accept button for, in a second match (Cal and Ben) so the first
+  // match's open-plan limit is untouched. Made directly: propose_plan refuses both.
+  await as(U.cal, `select public.like_member('${U.ben}')`);
+  await as(U.ben, `select public.like_member('${U.cal}')`);
+  const match2 = (await db.query(`select id from public.matches where id <> $1 limit 1`, [match])).rows[0].id;
+  const stale = async (d) => (await db.query(`insert into public.plans (match_id, proposer_id, plan_date, city_id, slot, kind, place, status)
+    values ($1, $2, $3, $4, 'afternoon', 'coffee', 'Union Station', 'proposed') returning id`, [match2, U.cal, d, DEN])).rows[0].id;
+  const passed = await stale(day(-1)), unshared = await stale(day(9));
   const report = (await db.query(`insert into public.reports (reporter_id, reported_id, reason, details)
     values ($1, $2, 'other', 'Test report') returning id`, [U.ben, U.cal])).rows[0].id;
   const note = (await db.query(`select id from public.notifications where user_id = $1 order by created_at limit 1`, [U.ben])).rows[0]?.id ?? null;
   const stop = (await db.query(`select id from public.stops where user_id = $1 order by stop_date limit 1`, [U.amy])).rows[0].id;
-  return { DEN, match, plan, past, report, note, stop };
+  return { DEN, match, plan, past, passed, unshared, report, note, stop };
 }
 
 // Every database call in the live site's code (main at f1f2c82), as [file, who, name, sql].
@@ -124,6 +134,9 @@ const calls = f => [
   ['chat', U.amy, 'meet_checkins: mine', `select plan_id, met from public.meet_checkins where plan_id in ('${f.plan}')`],
   ['plan sheet', U.ben, 'propose_plan', `select * from public.propose_plan(target_match => '${f.match}', on_date => '${day(6)}', at_slot => 'evening', at_time => null, what => 'food', at_place => 'Larimer Square', plan_note => null)`],
   ['plan card', U.ben, 'respond_plan: accept', `select * from public.respond_plan(target_plan => '${f.plan}', new_status => 'accepted')`],
+  ['plan card', U.ben, 'respond_plan: accept, day passed', `select * from public.respond_plan(target_plan => '${f.passed}', new_status => 'accepted')`],
+  ['plan card', U.ben, 'respond_plan: accept, city no longer shared', `select * from public.respond_plan(target_plan => '${f.unshared}', new_status => 'accepted')`],
+  ['plan card', U.ben, 'respond_plan: decline, day passed', `select * from public.respond_plan(target_plan => '${f.passed}', new_status => 'declined')`],
   ['plan card', U.ben, 'respond_plan: decline', `select * from public.respond_plan(target_plan => '${f.plan}', new_status => 'declined')`],
   ['plan card', U.amy, 'respond_plan: cancel', `select * from public.respond_plan(target_plan => '${f.plan}', new_status => 'cancelled')`],
   ['plan card', U.amy, 'answer_meet_checkin', `select * from public.answer_meet_checkin(target_plan => '${f.past}', did_meet => true)`],
@@ -218,7 +231,7 @@ const same = (a, b) => a.ok === b.ok && (a.ok ? b.cols.every(c => a.cols.include
 const show = o => o.ok ? `works, ${o.rows} rows, ${o.affected} changed, columns ${o.cols.join(',')}` : `error: ${o.err}`;
 
 const base = await outcomes(await production());
-const names = calls({ DEN: 0, match: '', plan: '', past: '', report: '', note: null, stop: '' }).map(c => c[2]);
+const names = calls({ DEN: 0, match: '', plan: '', past: '', passed: '', unshared: '', report: '', note: null, stop: '' }).map(c => c[2]);
 await test(`production as it stands: all ${names.length} live-site calls run`, async () => {
   assert.equal(new Set(names).size, names.length, 'call names are unique');
   // What fails today is part of production's behaviour, so it's compared too; list it so nobody reads it as a pass.
