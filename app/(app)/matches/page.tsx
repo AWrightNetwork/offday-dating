@@ -9,6 +9,7 @@ import SwipeRow from '@/components/SwipeRow';
 import ActionMenu from '@/components/ActionMenu';
 import PushToggle from '@/components/PushToggle';
 import { usePhotoUrls } from '@/components/usePhotoUrls';
+import { usePhotoFailed } from '@/components/usePhotoFailed';
 import { fmtDate, localDateOf } from '@/lib/format';
 import { unreadChats, type UnreadRow } from '@/lib/unread';
 
@@ -36,6 +37,7 @@ export default function Matches() {
   }, []);
   useEffect(load, [load]);
   const urls = usePhotoUrls((rows ?? []).map((r) => r.photo_path));
+  const { shown, watch } = usePhotoFailed();   // a photo that fails shows the letter
 
   async function toggleMute(r: M) {
     const sb = createClient();
@@ -64,7 +66,7 @@ export default function Matches() {
               <div className="newmatches">
                 {fresh.map((r) => (
                   <Link key={r.match_id} href={`/matches/${r.match_id}`}>
-                    <span className="ring">{r.photo_path && urls[r.photo_path] ? <img src={urls[r.photo_path]} alt="" /> : r.first_name.charAt(0)}</span>
+                    <span className="ring">{r.photo_path && shown(urls[r.photo_path]) ? <img src={urls[r.photo_path]} alt="" {...watch(urls[r.photo_path])} /> : r.first_name.charAt(0)}</span>
                     <b>{r.first_name}</b><small>{r.next_shared ? fmtDate(r.next_shared) : 'Say hi'}</small>
                   </Link>
                 ))}

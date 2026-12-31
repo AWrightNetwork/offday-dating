@@ -7,6 +7,7 @@ import { cardOverlap, overlapTag, roleLine } from '@/lib/overlap';
 import { fmtDate } from '@/lib/format';
 import { isSmallScreen, layerFor, photoFit, stepPhoto } from '@/lib/discoverPhoto';
 import { usePhotoUrls } from './usePhotoUrls';
+import { usePhotoFailed } from './usePhotoFailed';
 import { IconX } from './icons';
 import { prefersReducedMotion, popHeart, markOrigin } from '@/lib/motion';
 import { follow, verdict, tilt } from '@/lib/swipe';
@@ -28,6 +29,7 @@ export default function SwipeDeck({ cards, onDecide, busy }: {
   const next = cards[1];
   const urls = usePhotoUrls([...(top?.photo_paths ?? []), next?.photo_paths[0]]);
   const [at, setAt] = useState<{ id?: string; i: number }>({ i: 0 });     // which photo of the top card is showing
+  const { shown, watch } = usePhotoFailed();                              // a photo that fails shows the letter
   const [shapes, setShapes] = useState<Record<string, number>>({});        // width / height, read from each image as it loads
   const [small, setSmall] = useState(false);
   useEffect(() => { const on = () => setSmall(isSmallScreen(window.innerHeight)); on(); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on); }, []);
@@ -108,11 +110,11 @@ export default function SwipeDeck({ cards, onDecide, busy }: {
   const role = roleLine(top.role_title, top.role_category);
   const nShared = small ? 1 : 2;
   const photo = (uri: string | undefined, tone: string, initial: string, alt: string) => {
-    if (!uri) return <div className="dz-photo" style={{ background: tone }}><span className="swipe-ini" aria-hidden="true">{initial}</span></div>;
+    if (!shown(uri)) return <div className="dz-photo" style={{ background: tone }}><span className="swipe-ini" aria-hidden="true">{initial}</span></div>;
     const fit = shapes[uri] ? photoFit(shapes[uri], 1) : 'fill';
     return (
       <div className={`dz-photo ${fit === 'card' ? 'is-card' : ''}`} style={{ background: fit === 'card' ? '#141a2e' : tone }}>
-        <img src={uri} alt={alt} draggable={false} onLoad={(e) => { const im = e.currentTarget; if (im.naturalWidth) setShapes((m) => ({ ...m, [uri]: im.naturalWidth / im.naturalHeight })); }} />
+        <img src={uri} alt={alt} draggable={false} {...watch(uri)} onLoad={(e) => { const im = e.currentTarget; if (im.naturalWidth) setShapes((m) => ({ ...m, [uri]: im.naturalWidth / im.naturalHeight })); }} />
       </div>
     );
   };

@@ -8,6 +8,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import { usePhotoUrls } from '../lib/photos';
+import { usePhotoFailed } from '../lib/usePhotoFailed';
 import { localToday, DAY_LABEL } from '../../../lib/format';
 import { roleLine } from '../../../lib/overlap';
 import { OWN_SELECT, toOwnCard, type OwnRow } from '../../../lib/ownCard';
@@ -61,13 +62,14 @@ function You() {
       .then(({ data }) => setStops((data ?? []) as unknown as Stop[]));
   }, [uid]);
   const urls = usePhotoUrls(first);
+  const { shown, fail } = usePhotoFailed();   // a photo that fails shows the letter
   const card = row ? toOwnCard(row, first, localToday()) : null;
   const photo = first[0] ? urls[first[0]] : undefined;
   const role = card ? roleLine(card.role_title, card.role_category) : '';
   return (
     <View style={{ gap: 12 }}>
       <View style={s.hero}>
-        {photo ? <CachedPhoto uri={photo} style={StyleSheet.absoluteFill} accessibilityLabel="Your main photo" perfLabel="me hero" />
+        {shown(photo) ? <CachedPhoto uri={photo} style={StyleSheet.absoluteFill} accessibilityLabel="Your main photo" perfLabel="me hero" onError={() => fail(photo)} />
           : <Text style={s.heroIni}>{card?.first_name.charAt(0) ?? ''}</Text>}
         <LinearGradient pointerEvents="none" colors={['rgba(8,12,26,0)', 'rgba(8,12,26,0.85)']} locations={[0, 0.7]} style={s.heroFade} />
         <Press onPress={() => router.push('/me/preview')} accessibilityRole="button" accessibilityLabel="Preview my profile" style={s.preview}>

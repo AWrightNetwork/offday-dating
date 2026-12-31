@@ -17,6 +17,7 @@ import Press from '../components/Press';
 import SwipeRow from '../components/SwipeRow';
 import ActionMenu from '../components/ActionMenu';
 import { usePhotoUrls } from '../lib/photos';
+import { usePhotoFailed } from '../lib/usePhotoFailed';
 import { fmtDate, localDateOf } from '../../../lib/format';
 import { unreadChats, type UnreadRow } from '../../../lib/unread';
 import StatusScrim from '../components/StatusScrim';
@@ -32,6 +33,7 @@ export default function Matches() {
   const [menu, setMenu] = useState<{ row: M; start: 'menu' | 'report' | 'confirm-unmatch' } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const urls = usePhotoUrls((rows ?? []).map((r) => r.photo_path).filter(Boolean) as string[]);
+  const { shown, fail } = usePhotoFailed();   // a photo that fails shows the letter
   const load = useCallback(() => {
     // my_matches also counts an unanswered "Did you meet?" as unread; the dot follows lib/unread instead, like the tab badge.
     Promise.all([
@@ -72,7 +74,7 @@ export default function Matches() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 14, paddingBottom: 16 }}>
               {fresh.map((r) => (
                 <Press key={r.match_id} onPress={() => open(r)} accessibilityRole="link" accessibilityLabel={`${r.first_name}, new match`} style={s.fresh}>
-                  <View style={s.ring}>{r.photo_path && urls[r.photo_path] ? <CachedPhoto uri={urls[r.photo_path]} style={{ width: '100%', height: '100%' }} /> : <Text style={s.ringT}>{r.first_name.charAt(0)}</Text>}</View>
+                  <View style={s.ring}>{r.photo_path && shown(urls[r.photo_path]) ? <CachedPhoto uri={urls[r.photo_path]} style={{ width: '100%', height: '100%' }} onError={() => fail(urls[r.photo_path!])} /> : <Text style={s.ringT}>{r.first_name.charAt(0)}</Text>}</View>
                   <Text style={s.freshB} numberOfLines={1}>{r.first_name}</Text>
                   <Text style={s.freshS}>{r.next_shared ? fmtDate(r.next_shared) : 'Say hi'}</Text>
                 </Press>))}

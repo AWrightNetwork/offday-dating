@@ -5,6 +5,7 @@ import type { Card } from '@/lib/format';
 import { dayParts, fmtDate } from '@/lib/format';
 import { overlapTag, roleLine } from '@/lib/overlap';
 import { usePhotoUrls } from './usePhotoUrls';
+import { usePhotoFailed } from './usePhotoFailed';
 
 const TONES = ['#46557c', '#6b5a4e', '#4f6458', '#5a6488', '#7a5a6e'];
 const LIGHT = ['#d6d2c9', '#cfd3de', '#d9d4cc'];
@@ -13,7 +14,9 @@ const LIGHT = ['#d6d2c9', '#cfd3de', '#d9d4cc'];
  *  paths, their perfect off day, further photos edge to edge, then work. */
 export default function ProfileView({ card, preview = false }: { card: Card; preview?: boolean }) {
   const urls = usePhotoUrls(card.photo_paths);
-  const photos = card.photo_paths.map((p) => urls[p]).filter(Boolean) as string[];
+  const { shown, watch } = usePhotoFailed();
+  // A photo that fails to load drops out: the next one moves up, or the letter shows (as with no photos).
+  const photos = card.photo_paths.map((p) => urls[p]).filter(shown);
   const tone = TONES[card.first_name.length % TONES.length];
   const [allDates, setAllDates] = useState(false);
   const role = roleLine(card.role_title, card.role_category);
@@ -24,7 +27,7 @@ export default function ProfileView({ card, preview = false }: { card: Card; pre
   return (
     <article className="pv">
       <div className="pv-hero" style={{ background: tone }}>
-        {photos[0] ? <img src={photos[0]} alt={`Photo 1 of ${name}`} /> : <span className="pv-ini" aria-hidden="true">{name.charAt(0)}</span>}
+        {photos[0] ? <img src={photos[0]} alt={`Photo 1 of ${name}`} {...watch(photos[0])} /> : <span className="pv-ini" aria-hidden="true">{name.charAt(0)}</span>}
         <div className="pv-hero-text">
           <div className="pv-hero-chips">
             {firstTag?.on && <span className="pv-chip-blue">Both off · {fmtDate(first!.date)}</span>}
@@ -68,7 +71,7 @@ export default function ProfileView({ card, preview = false }: { card: Card; pre
       )}
 
       {photos.slice(1).map((src, k) => (
-        <div className="pv-photo" key={k} style={{ background: LIGHT[k % LIGHT.length] }}><img src={src} alt={`Photo ${k + 2} of ${name}`} /></div>
+        <div className="pv-photo" key={k} style={{ background: LIGHT[k % LIGHT.length] }}><img src={src} alt={`Photo ${k + 2} of ${name}`} {...watch(src)} /></div>
       ))}
 
       {role && (

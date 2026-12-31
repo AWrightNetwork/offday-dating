@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from 'next/link';
 import { usePhotoUrls } from './usePhotoUrls';
+import { usePhotoFailed } from './usePhotoFailed';
 import { roleLine } from '@/lib/overlap';
 import type { Card } from '@/lib/format';
 
@@ -15,10 +16,11 @@ export default function MeHero({ card, stops }: { card: Card; stops: Stop[] }) {
   const urls = usePhotoUrls(card.photo_paths.slice(0, 1));
   const photo = card.photo_paths[0] ? urls[card.photo_paths[0]] : undefined;
   const role = roleLine(card.role_title, card.role_category);
+  const { shown, watch } = usePhotoFailed();
   return (
     <section className="me-you" aria-label="You">
       <div className="me-hero">
-        {photo ? <img src={photo} alt="Your main photo" /> : <span className="pv-ini" aria-hidden="true">{card.first_name.charAt(0)}</span>}
+        {shown(photo) ? <img src={photo} alt="Your main photo" {...watch(photo)} /> : <span className="pv-ini" aria-hidden="true">{card.first_name.charAt(0)}</span>}
         <Link href="/me/preview" className="me-preview">Preview</Link>
         <div className="me-hero-text">
           <div className="me-name">{card.first_name} <span>{card.age}</span></div>

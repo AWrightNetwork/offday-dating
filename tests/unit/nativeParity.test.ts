@@ -399,3 +399,27 @@ console.log('nativeParity (calendar times in the plan city): all checks passed')
   }
 }
 console.log('nativeParity (pasted schedules read as one route): all checks passed');
+// Larger photos (31 Dec): on web and app, a Discover card, a profile, the Me photo and a Matches ring that fail to
+// load show the letter (or the next photo) they show with no photo, through the one rule in lib/avatar.
+{
+  const web = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
+  const pairs: [string, string, string][] = [
+    ['Discover card', 'components/SwipeDeck.tsx', 'components/SwipeDeck.tsx'],
+    ['profile', 'components/ProfileView.tsx', 'components/ProfileView.tsx'],
+    ['Me photo', 'components/MeHero.tsx', 'app/settings.tsx'],
+    ['Matches ring', 'app/(app)/matches/page.tsx', 'app/matches.tsx'],
+  ];
+  for (const [what, w, a] of pairs) {
+    const tw = web(w), ta = src(a);
+    assert.match(tw, /usePhotoFailed\(\)/, `web ${what} keeps failed photos`);
+    assert.match(ta, /usePhotoFailed\(\)/, `app ${what} keeps failed photos`);
+    const tags = (t: string, open: string) => t.split(open).slice(1).map((x) => x.slice(0, x.indexOf(' />')));
+    const webImgs = tags(tw, '<img src={');
+    assert.ok(webImgs.length > 0 && webImgs.every((i) => /\{\.\.\.watch\(/.test(i)), `web ${what}: every member photo reports a failure`);
+    const appImgs = tags(ta, '<CachedPhoto uri={');
+    assert.ok(appImgs.length > 0 && appImgs.every((i) => /onError=\{\(\) => fail\(/.test(i)), `app ${what}: every member photo reports a failure`);
+  }
+  assert.match(web('components/usePhotoFailed.ts'), /from '@\/lib\/avatar'/, 'web uses the shared rule');
+  assert.match(src('lib/usePhotoFailed.ts'), /from '\.\.\/\.\.\/\.\.\/lib\/avatar'/, 'app uses the shared rule');
+}
+console.log('nativeParity (larger photos fall back when they fail to load): all checks passed');
