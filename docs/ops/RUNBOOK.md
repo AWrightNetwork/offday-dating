@@ -224,3 +224,18 @@ needs to carry on without re-learning: where things are, how to build and test, 
 - Privacy policy gaps for the apps (on-phone photos, push, crash reports): draft in docs/ops/PRIVACY-POLICY-APP-DRAFT.md,
   waiting on Aubrey with W4. Never edit app/privacy/page.tsx without her approval of the wording.
 - CI on mobile-app has the same hashFiles bug; it is fixed when native-journey is merged into it at release.
+- W1 (31 Dec): 20261211000100 now builds suggest_plan_time as a gated wrapper plus suggest_plan_time__core (locked).
+  The emergency pause wraps only functions that exist when it runs, so W1 reaching production after the pause would
+  have been unpaused; the file now writes the pause's own wrapper form when require_not_paused() exists, the gate's
+  form otherwise (fingerprints: core 5766b3ff…, wrapper 801387ef… gate form, 526cbb78… pause form). Rollback drops both
+  parts. Scripts in supabase/release/W1; rehearsal: push to w1-rehearsal (two cases, pause not live and pause live
+  first, the pause file taken from the emergency-pause branch). Any NEW member function written after the gate must
+  follow the same pattern (wrapper + core, pause guard when installed) until the pause is merged into native-journey.
+- W20 (31 Dec): scripts in supabase/release/W20 (before/after-rollback 2dd773c6…, after af0c07a0…); rehearsal on
+  w20-rehearsal includes a behaviour check (rehearsal-behaviour-TEST-ONLY.sql, never for production).
+- Rehearsal workflows (w1/w10/w20-rehearsal.yml) run only on their own branches; push native-journey's head there
+  (`git push -f origin HEAD:refs/heads/w1-rehearsal`). The w1 and w20 ones fail the run unless every *_ok is true and
+  both safety steps were refused. A push under supabase/** to native-journey cancels a running native-e2e: push the
+  rehearsal branch first and native-journey after the emulator run finishes.
+- W3 has no database part: it is the deletion endpoint, released with the website. Packages for W1, W3 and W20 are
+  Claude Docs (links on the execution board, 31 Dec).
