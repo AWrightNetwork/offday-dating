@@ -60,13 +60,18 @@ jobs:
             echo "roles.sql holds:"; grep -v '^--\|^$\|^SET ' roles.sql
             echo "roles.sql applied on its own (Supabase's own roles already exist in a new project; errors listed):"
             psql "$DBB" -X -q -f roles.sql 2>&1 | grep -i error || echo "no errors"
+            # Tables in the export that the restoring account may not write (Supabase-managed): leave them out, and stop
+            # if any held rows.
+            grep -o '^COPY "[^"]*"\."[^"]*"' data.sql | sed 's/^COPY //; s/"//g' | sort -u | while read t; do
+              psql "$DBB" -X -tA -c "select case when to_regclass('$t') is null or has_table_privilege(current_user, '$t', 'INSERT') then '' else '$t' end" ; done | grep . > unwritable.txt
+            python3 scripts/restore/strip_unwritable.py data.sql unwritable.txt > data.restorable.sql; r0=$?
             psql "$DBB" -X --single-transaction -v ON_ERROR_STOP=1 -f schema.sql \
-              -c 'SET session_replication_role = replica' -f data.sql 2>&1 | grep -v '^\(SET\|COPY\|CREATE\|ALTER\|COMMENT\|GRANT\|REVOKE\|DO\|INSERT\| set_config\|------------\|$\)' | tail -20
+              -c 'SET session_replication_role = replica' -f data.restorable.sql 2>&1 | grep -v '^\(SET\|COPY\|CREATE\|ALTER\|COMMENT\|GRANT\|REVOKE\|DO\|INSERT\| set_config\|------------\|$\)' | tail -20
             r1=${PIPESTATUS[0]}
             psql "$DBB" -X --single-transaction -v ON_ERROR_STOP=1 -f history_schema.sql \
               -c 'SET session_replication_role = replica' -f history_data.sql 2>&1 | tail -3
             r2=${PIPESTATUS[0]}
-            echo "exit: $(( r1 + r2 ))"
+            echo "exit: $(( r0 + r1 + r2 ))"
             run "B-before. Check after the restore, before the repair (falses expected here)" "$DBB" $R/1-verify-after-restore-READ-ONLY.sql
             run "B-repair. Repair" "$DBB" $R/2-repair-after-logical-restore-CHANGES-PRODUCTION.sql
             run "B-repair-again. Repair a second time (must be harmless)" "$DBB" $R/2-repair-after-logical-restore-CHANGES-PRODUCTION.sql
