@@ -2,6 +2,7 @@
 // so who you see, and why, is identical on web and in the app. Step 2 of the approved motion build (1 Dec 2026):
 // the steady swipe deck, a free 5-second Undo after a pass, and a warm end of the deck instead of an empty screen.
 // Photos come from the private bucket as short-lived signed links, only where the database allows it.
+import BreakScreen, { useSnoozed } from '../components/BreakScreen';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { screenTimer } from '../lib/perf';
 import { Animated, StyleSheet, Text, View } from 'react-native';
@@ -20,6 +21,7 @@ import { fmtDate } from '../../../lib/format';
 import { easeEnter, reducedMotion } from '../lib/motion';
 
 export default function Discover() {
+  const [snoozed, setSnoozed] = useSnoozed();
   const [cards, setCards] = useState<Card[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,6 +73,7 @@ export default function Discover() {
     setCards((c) => [card, ...(c ?? []).filter((x) => x.id !== card.id)]);
   }
 
+  if (snoozed) return <BreakScreen where="Discover" onEnded={() => { setSnoozed(false); load(); }} />;
   const offRoute = !!cards?.length && (cards[0].shared ?? []).length === 0;
   const lead = cards?.[0]?.shared?.[0];
   const full = !!cards?.length;   // a card fills the screen: words and controls go white over the photo

@@ -1,4 +1,5 @@
 'use client';
+import BreakCard, { useSnoozed } from '@/components/BreakCard';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Skeleton from '@/components/Skeleton';
 import Link from 'next/link';
@@ -11,6 +12,7 @@ import { fmtDate, type Card } from '@/lib/format';
 import { UNDO_FOR_MS } from '@/lib/swipe';
 
 export default function Discover() {
+  const [snoozed, setSnoozed] = useSnoozed();
   const [cards, setCards] = useState<Card[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -63,6 +65,7 @@ export default function Discover() {
 
   const lead = cards?.[0]?.shared[0];
   const full = !!cards?.length;
+  if (snoozed) return <BreakCard where="Discover" onEnded={() => setSnoozed(false)} />;
   return (
     <div className={full ? 'dz-wrap' : ''}>
       {full ? (

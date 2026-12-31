@@ -1761,6 +1761,77 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
   await reset();
 }
 
+// ---------------------------------------------------------------- snooze both ways (31 Dec 2026, for review)
+{
+  const S = { sky: '00000000-0000-4000-8000-0000000005a1', sol: '00000000-0000-4000-8000-0000000005b1', sam: '00000000-0000-4000-8000-0000000005c1' };
+  for (const id of Object.values(S)) await db.query('insert into auth.users (id) values ($1)', [id]);
+  for (const [k, id] of Object.entries(S)) {
+    await mk(id, k[0].toUpperCase() + k.slice(1));
+    await db.query("update public.profiles set status = 'approved' where id = $1", [id]);
+  }
+  const OMAHA = await city('Omaha');
+  for (const id of [S.sky, S.sol]) await as(id, 'insert into public.stops (user_id, stop_date, city_id, day_type) values ($1, $2, $3, $4)', [id, day(9), OMAHA, 'off']);
+  // Sky and Sol match before Sky snoozes.
+  await as(S.sky, 'select public.like_member($1)', [S.sol]);
+  const mid = (await as(S.sol, 'select public.like_member($1) m', [S.sky]))[0].m;
+  const sees = async (viewer, target) => (await as(viewer, 'select id from public.discover_feed(50)')).some((r) => r.id === target);
+  const crossesWith = async (viewer, target) => JSON.stringify(await as(viewer, 'select people from public.crossroads()')).includes(target);
+  await db.exec(readFileSync(new URL('../../supabase/migrations/20261231000100_snooze_both_ways.sql', import.meta.url), 'utf8'));
+
+  await test('Snooze both ways: before snoozing, Sam and Sky see each other', async () => {
+    await as(S.sam, 'insert into public.stops (user_id, stop_date, city_id, day_type) values ($1, $2, $3, $4)', [S.sam, day(9), OMAHA, 'off']);
+    assert.ok(await sees(S.sam, S.sky) && await sees(S.sky, S.sam));
+  });
+  await test('Snooze both ways: a snoozed member is hidden from others (unchanged)', async () => {
+    await as(S.sky, 'update public.profiles set snoozed = true where id = $1', [S.sky]);
+    assert.ok(!(await sees(S.sam, S.sky)), 'not in Discover');
+    assert.ok(!(await crossesWith(S.sam, S.sky)), 'not in Crossroads');
+    await fails(as(S.sam, 'select public.like_member($1)', [S.sky]), /not available/);
+  });
+  await test('Snooze both ways: a snoozed member sees no one and cannot like (new)', async () => {
+    assert.equal((await as(S.sky, 'select id from public.discover_feed(50)')).length, 0, 'Discover is empty');
+    assert.ok(!(await crossesWith(S.sky, S.sam)), 'Crossroads shows no one');
+    await fails(as(S.sky, 'select public.like_member($1)', [S.sam]), /not available/);
+    assert.equal((await as(S.sky, 'select * from public.get_profile_card($1)', [S.sam])).length, 0, 'no new profile cards');
+  });
+  await test('Snooze both ways: existing matches, chats and profiles stay open both ways', async () => {
+    assert.ok((await as(S.sky, 'select match_id from public.my_matches()')).some((r) => r.match_id === mid), 'Sky still has the match');
+    assert.ok((await as(S.sol, 'select match_id from public.my_matches()')).some((r) => r.match_id === mid), 'Sol still has the match');
+    await as(S.sky, 'insert into public.messages (match_id, body) values ($1, $2)', [mid, 'Taking a break, still here']);
+    await as(S.sol, 'insert into public.messages (match_id, body) values ($1, $2)', [mid, 'No problem']);
+    assert.equal((await as(S.sky, 'select count(*)::int n from public.messages where match_id = $1', [mid]))[0].n, 2, 'both can read and send');
+    assert.equal((await as(S.sol, 'select * from public.get_profile_card($1)', [S.sky])).length, 1, 'the match can still open the profile');
+    assert.equal((await as(S.sky, 'select * from public.get_profile_card($1)', [S.sol])).length, 1, 'and the snoozed member can open theirs');
+  });
+  await test('Snooze both ways: no crossroad alerts to or about a snoozed member', async () => {
+    const alerts = async (u) => (await db.query("select count(*)::int n from public.notifications where user_id = $1 and kind = 'crossroad'", [u])).rows[0].n;
+    await db.query("delete from public.notifications where kind = 'crossroad' and user_id in ($1, $2)", [S.sky, S.sam]);
+    // Sky (snoozed) is on the day first, so Sam arriving is what would alert Sky.
+    await as(S.sky, 'insert into public.stops (user_id, stop_date, city_id, day_type) values ($1, $2, $3, $4)', [S.sky, day(11), OMAHA, 'off']);
+    await as(S.sam, 'insert into public.stops (user_id, stop_date, city_id, day_type) values ($1, $2, $3, $4)', [S.sam, day(11), OMAHA, 'off']);
+    assert.equal(await alerts(S.sky), 0, 'the snoozed member is not alerted');
+    assert.equal(await alerts(S.sam), 0, 'nobody is alerted about the snoozed member');
+  });
+  await test('Snooze both ways: turning snooze off brings everything back, nothing lost', async () => {
+    await as(S.sky, 'update public.profiles set snoozed = false where id = $1', [S.sky]);
+    assert.ok(await sees(S.sky, S.sam) && await sees(S.sam, S.sky), 'both see each other again');
+    assert.ok(await crossesWith(S.sky, S.sam), 'Crossroads is back');
+    assert.equal((await as(S.sky, 'select count(*)::int n from public.messages where match_id = $1', [mid]))[0].n, 2, 'chat kept');
+  });
+  await test('Snooze both ways: rollback restores the one-way rule exactly', async () => {
+    const before = (await db.query("select md5(prosrc) f from pg_proc where proname = 'pair_visible'")).rows[0].f;
+    await db.exec('begin');
+    try {
+      await db.exec(readFileSync(new URL('../../supabase/rollback/20261231_snooze_both_ways_rollback.sql', import.meta.url), 'utf8'));
+      const src = (await db.query("select prosrc from pg_proc where proname = 'pair_visible'")).rows[0].prosrc;
+      assert.doesNotMatch(src, /not v\.snoozed/);
+      const orig = readFileSync(new URL('../../supabase/migrations/20261201001100_one_visibility_rule.sql', import.meta.url), 'utf8');
+      assert.ok(orig.includes(src.trim().split('\n')[1].trim()), 'the old body is back');
+    } finally { await db.exec('rollback'); }
+    assert.equal((await db.query("select md5(prosrc) f from pg_proc where proname = 'pair_visible'")).rows[0].f, before);
+  });
+}
+
 // ---------------------------------------------------------------- report
 const pass = results.filter((r) => r.ok).length;
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : '\n      ' + r.err}`);
