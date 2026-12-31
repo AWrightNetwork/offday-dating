@@ -1631,6 +1631,49 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
   });
 }
 
+// ---------------------------------------------------------------- a phone handed on keeps no one else's notifications (31 Dec, for approval)
+{
+  await db.exec(readFileSync(new URL('../../supabase/migrations/20261218000500_device_push_release.sql', import.meta.url), 'utf8'));
+  const two = (await db.query("select p.id from public.profiles p where p.removed_at is null and p.status = 'approved' and not exists (select 1 from public.admins a where a.user_id = p.id) order by p.id limit 2")).rows.map((r) => r.id);
+  const [A, B] = two, T = 'ExponentPushToken[sharedphone00000000000]';
+  const rows = async () => (await db.query('select user_id from public.device_push_tokens where token = $1', [T])).rows.map((r) => r.user_id);
+  await test('Shared phone: A turns notifications on; the phone is linked to A only', async () => {
+    await as(A, `select public.register_device_push('${T}', 'ios')`);
+    assert.deepEqual(await rows(), [A]);
+  });
+  await test('Shared phone: B cannot see or remove A\'s link directly', async () => {
+    assert.equal((await as(B, 'select token from public.device_push_tokens where token = $1', [T])).length, 0, 'B sees nothing');
+    await as(B, 'delete from public.device_push_tokens where token = $1', [T]);
+    assert.deepEqual(await rows(), [A], 'a plain delete by B removes nothing');
+  });
+  await test('Shared phone: A signs out offline (the link stays); B signs in and the phone is released from A, with nothing added for B', async () => {
+    await as(B, `select public.release_device_push('${T}')`);
+    assert.deepEqual(await rows(), [], 'A no longer gets notifications on this phone; B was not signed up');
+  });
+  await test('Shared phone: B turning notifications on later links the phone to B only', async () => {
+    await as(A, `select public.register_device_push('${T}', 'ios')`);
+    await as(B, `select public.register_device_push('${T}', 'ios')`);
+    assert.deepEqual(await rows(), [B]);
+  });
+  await test('Shared phone: release never removes the caller\'s own link, and ignores a blank token', async () => {
+    await as(B, `select public.release_device_push('${T}')`);
+    await as(B, "select public.release_device_push('')");
+    assert.deepEqual(await rows(), [B]);
+  });
+  await test('Shared phone: release is behind the access gate, and closed to visitors', async () => {
+    await fails(as('00000000-0000-4000-8000-00000000d1b1', `select public.release_device_push('${T}')`), /private testing/);
+    await fails(as(null, `select public.release_device_push('${T}')`), /permission denied/);
+  });
+  await test('Shared phone: rollback removes the function cleanly (in a transaction, then undone)', async () => {
+    await db.exec('begin');
+    try {
+      await db.exec(readFileSync(new URL('../../supabase/rollback/20261218_device_push_release_rollback.sql', import.meta.url), 'utf8'));
+      assert.equal((await db.query("select count(*)::int n from pg_proc where proname = 'release_device_push'")).rows[0].n, 0);
+    } finally { await db.exec('rollback'); }
+  });
+  await db.query('delete from public.device_push_tokens where token = $1', [T]);
+}
+
 // ---------------------------------------------------------------- pilot dashboard counts people in review (W13, 18 Dec)
 {
   await db.exec(readFileSync(new URL('../../supabase/migrations/20261218000200_pilot_dashboard_in_review.sql', import.meta.url), 'utf8'));

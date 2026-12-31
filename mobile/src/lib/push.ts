@@ -10,6 +10,7 @@ import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { supabase } from './supabase';
+import { shouldFinishPush, shouldReleasePhone } from './pushDecision';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: true }),
@@ -68,9 +69,8 @@ export async function finishPushIfAllowed(): Promise<void> {
     const [wanted, token] = await Promise.all([AsyncStorage.getItem(WANTED_KEY), AsyncStorage.getItem(TOKEN_KEY)]);
     if (!wanted || token) return;
     const { data: who } = await supabase.auth.getUser();
-    if (who.user?.id !== wanted) return;
     const perm = await Notifications.getPermissionsAsync();
-    if (perm.granted) await enablePush();
+    if (shouldFinishPush({ wanted, token, uid: who.user?.id ?? null, granted: perm.granted })) await enablePush();
   } catch { /* best effort */ }
 }
 
@@ -89,4 +89,18 @@ export async function signOutHere(): Promise<void> {
   clearPhotoCache();   // signed photo links belong to this member
   await forgetPhotosOnPhone();   // and so do the photos kept on the phone (memory and disk)
   await supabase.auth.signOut();
+}
+
+/** On every sign-in: if this phone could show notifications, make sure no other member's notifications still point
+ *  at it (a sign-out made offline can fail to remove them). Adds nothing for the member signing in; that stays their
+ *  choice. Needs release_device_push (part of the W2 window, for approval); until then it does nothing. */
+export async function releasePhoneFromOthers(uid: string | null): Promise<void> {
+  try {
+    if (!Device.isDevice) return;
+    const perm = await Notifications.getPermissionsAsync();
+    if (!shouldReleasePhone({ uid, granted: perm.granted })) return;
+    const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
+    const { data: token } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
+    await supabase.rpc('release_device_push', { push_token: token });
+  } catch { /* best effort */ }
 }
