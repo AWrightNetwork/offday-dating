@@ -28,9 +28,9 @@ export default function MeHero({ card, stops }: { card: Card; stops: Stop[] }) {
           {card.verified && <span className="pv-chip-green me-check">Work checked</span>}
         </div>
       </div>
-      <a className="btn" href="#profile">Edit profile</a>
+      <a className="btn" href="/me/profile">Edit profile</a>
       <div className="me-sched">
-        <div className="me-sched-head"><span className="pv-k">MY TRAVEL SCHEDULE</span><a href="#schedule">Edit</a></div>
+        <div className="me-sched-head"><span className="pv-k">MY TRAVEL SCHEDULE</span><a href="/me/travel">Edit</a></div>
         {stops.length === 0 ? <p className="meta">No dates coming up. Add where you’ll be.</p> : stops.map((s) => (
           <div className="me-stop" key={s.stop_date}><small>{SHORT(s.stop_date)}</small><b>{s.city}</b><span className={s.day_type === 'off' ? 'on' : ''}>{KIND[s.day_type] ?? ''}</span></div>
         ))}

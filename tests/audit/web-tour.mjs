@@ -133,9 +133,9 @@ for (const [w, h] of [[390, 844], [1280, 900]]) {
   await tryClick(page, dir, '25b-plan-sheet', page.getByRole('button', { name: /plan|suggest a time|make a plan/i }));
   await page.keyboard.press('Escape').catch(() => {});
   await shot(page, dir, '26-me', '/me');
-  for (const [n, rx] of [['26b-me-edit-profile', /edit profile/i], ['26c-me-travel', /travel|route|schedule/i]]) {
-    await page.goto(SITE + '/me'); await tryClick(page, dir, n, page.getByRole('link', { name: rx }).or(page.getByRole('button', { name: rx })));
-  }
+  // Me screens (31 Dec): the hub opens one screen per topic, as in the app.
+  for (const [n, path] of [['26b-me-edit-profile', '/me/profile'], ['26c-me-travel', '/me/travel'], ['26d-me-privacy', '/me/privacy'],
+    ['26e-me-blocked', '/me/blocked'], ['26f-me-account', '/me/account']]) await shot(page, dir, n, path);
   if (w === 390) {   // the match moment: Cal already likes Ari, so liking Cal on his profile makes the match
     await page.goto(SITE + `/people/${cal.id}`, { waitUntil: 'networkidle' });
     await tryClick(page, dir, '27-match-moment', page.getByRole('button', { name: /^like/i }));

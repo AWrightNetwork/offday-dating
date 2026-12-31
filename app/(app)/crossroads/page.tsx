@@ -86,13 +86,13 @@ export default function Crossroads() {
     <>
       <div className="xr-head">
         <div><h1>Crossroads</h1><PrivacyLine /></div>
-        <Link className="btn small ghost" href="/me#schedule">Edit my route</Link>
+        <Link className="btn small ghost" href="/me/travel">Edit my route</Link>
       </div>
       {error && <div className="note warn" role="alert">{error}</div>}
 
       {stops === null ? <Skeleton kind="rows" /> : stops.length === 0 ? (
         <div className="empty"><b>Add your schedule</b>Upload a tour routing, call sheet or itinerary, and you&apos;ll see who lands in the same city on the same day.
-          <div style={{ marginTop: 14 }}><Link className="btn small" href="/me#schedule">Add your dates</Link></div></div>
+          <div style={{ marginTop: 14 }}><Link className="btn small" href="/me/travel">Add your dates</Link></div></div>
       ) : (
         <>
           <nav ref={routeRef} className="route" aria-label="Your route">
@@ -189,7 +189,7 @@ export default function Crossroads() {
           {empty > 0 && filter === 'all' && (
             <p className="meta xr-foot">
               {empty} more {empty === 1 ? 'stop has' : 'stops have'} nobody yet. They fill in as more people add their schedules.{' '}
-              <Link href="/me#schedule">Edit my route</Link>
+              <Link href="/me/travel">Edit my route</Link>
             </p>
           )}
         </>

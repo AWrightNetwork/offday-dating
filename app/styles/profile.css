@@ -87,3 +87,16 @@
 .ep-switch { display: flex; padding: 4px; border-radius: 14px; background: #ebe8e1; margin: 0 0 14px; }
 .ep-switch a { flex: 1; height: 40px; border-radius: 11px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; color: var(--mute); text-decoration: none; }
 .ep-switch a[aria-current='page'] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+
+/* Me hub (31 Dec): grouped rows that open a Me screen, as in the app's Me tab. */
+.me-nav { background: #fff; border-radius: 20px; box-shadow: 0 1px 0 rgba(13, 18, 40, .04), 0 6px 20px rgba(13, 18, 40, .05); margin: 12px 0 4px; overflow: hidden; }
+.me-nav-row { display: flex; align-items: center; gap: 12px; padding: 14px 16px; min-height: 64px; color: var(--ink); text-decoration: none; }
+.me-nav-row + .me-nav-row { border-top: 1px solid #eceef4; }
+.me-nav-row span { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.me-nav-row b { font-size: 16px; font-weight: 700; }
+.me-nav-row small { color: var(--mute); font-size: 13px; line-height: 1.35; }
+.me-nav-row svg { color: var(--mute); flex: none; }
+.me-nav-row:hover b { color: var(--blue); }
+.me-nav-row:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.me-h { font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); margin: 22px 0 8px; }
+.me-group { background: #fff; border-radius: 20px; padding: 6px 16px 12px; box-shadow: 0 1px 0 rgba(13, 18, 40, .04), 0 6px 20px rgba(13, 18, 40, .05); }

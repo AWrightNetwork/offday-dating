@@ -50,7 +50,7 @@ export default function Pending() {
           <p className="sub">Add your name and at least one photo, then send it to the team for review.</p>
           {msg && <div className="note warn" role="alert">{msg}</div>}
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <a className="btn ghost" href="/me">Edit profile</a>
+            <a className="btn ghost" href="/me/profile">Edit profile</a>
             <button className="btn" onClick={submit} disabled={busy}>{busy ? 'Sending…' : 'Send for review'}</button>
           </div>
         </>
@@ -68,7 +68,7 @@ export default function Pending() {
           <p className="sub">Off Day is invite-only while we build with our founding members. You&apos;ll get a notification when you&apos;re in.</p>
           <ol className="review-steps" aria-label="Your progress">
             <li className="done">Profile sent</li>
-            {dates ? <li className="done">Travel dates added</li> : <li><span><a href="/me#schedule">Add your travel dates</a> so people on your route are ready when you&apos;re in</span></li>}
+            {dates ? <li className="done">Travel dates added</li> : <li><span><a href="/me/travel">Add your travel dates</a> so people on your route are ready when you&apos;re in</span></li>}
             <li className="now">Review by the Off Day team</li>
           </ol>
         </>

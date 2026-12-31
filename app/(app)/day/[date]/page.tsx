@@ -71,7 +71,7 @@ export default function Day() {
   if (stop === undefined) return <Skeleton kind="rows" />;
   if (stop === null) return (
     <div className="empty"><b>This date isn&apos;t on your route</b>Add it to your schedule to see who&apos;s there.
-      <div style={{ marginTop: 14 }}><Link className="btn small" href="/me#schedule">Edit my route</Link></div></div>
+      <div style={{ marginTop: 14 }}><Link className="btn small" href="/me/travel">Edit my route</Link></div></div>
   );
 
   const [y, m, d] = date.split('-').map(Number);
