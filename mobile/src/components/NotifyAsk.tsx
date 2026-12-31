@@ -1,0 +1,57 @@
+// Asks for notifications at the moment they make sense, in Off Day's words, before the phone's own prompt (31 Dec).
+// Push used to be reachable only from Me → Notifications, so most members would never hear about a new crossroad,
+// a match or a message, while Crossroads promised "We'll let you know when someone lands on one".
+// Shown on Crossroads while notifications are off; "Not now" hides it on this phone (Me keeps the switch). The
+// phone's prompt only opens after "Turn on", so a quick dismissal never spends the one system prompt iOS allows.
+import { useEffect, useState } from 'react';
+import { Linking, StyleSheet, Text, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import Press from './Press';
+import { enablePush, pushState, type PushState } from '../lib/push';
+import { C } from '../lib/motionTokens';
+
+export const NOTIFY_ASK_KEY = 'offday.notifyAskDismissed';
+
+export default function NotifyAsk() {
+  const [state, setState] = useState<PushState | 'hidden' | 'done' | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    (async () => {
+      const dismissed = await AsyncStorage.getItem(NOTIFY_ASK_KEY).catch(() => null);
+      const p = await pushState().catch(() => 'unavailable' as const);
+      setState(dismissed || p === 'on' || p === 'unavailable' ? 'hidden' : p);
+    })();
+  }, []);
+  if (state === null || state === 'hidden') return null;
+  if (state === 'done') return <View style={s.card} accessibilityLiveRegion="polite"><Text style={s.title}>Notifications are on</Text><Text style={s.body}>Change them any time in Me.</Text></View>;
+  const denied = state === 'denied';
+  async function turnOn() {
+    setBusy(true);
+    const r = await enablePush().catch(() => 'unavailable' as const);
+    setBusy(false);
+    setState(r === 'on' ? 'done' : r === 'unavailable' ? 'hidden' : r);
+  }
+  async function notNow() { setState('hidden'); await AsyncStorage.setItem(NOTIFY_ASK_KEY, new Date().toISOString()).catch(() => {}); }
+  return (
+    <View style={s.card}>
+      <Text style={s.title} accessibilityRole="header">Know when someone lands on your dates</Text>
+      <Text style={s.body}>{denied ? 'Notifications are turned off for Off Day in your phone’s settings. Turn them on there to hear about new crossroads, matches and messages.'
+        : 'New crossroads, matches, messages and off-day plans. Message text never shows on your lock screen.'}</Text>
+      <View style={s.row}>
+        <Press onPress={denied ? () => Linking.openSettings() : turnOn} busy={busy} accessibilityRole="button" style={s.on}>
+          <Text style={s.onT}>{denied ? 'Open settings' : 'Turn on'}</Text></Press>
+        <Press onPress={notNow} accessibilityRole="button" style={s.later}><Text style={s.laterT}>Not now</Text></Press>
+      </View>
+    </View>
+  );
+}
+const s = StyleSheet.create({
+  card: { backgroundColor: C.tint, borderRadius: 20, padding: 16, gap: 6, marginTop: 12 },
+  title: { fontSize: 16, fontWeight: '800', color: C.ink },
+  body: { fontSize: 14, lineHeight: 20, color: C.ink },
+  row: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  on: { backgroundColor: C.blue, borderRadius: 999, paddingHorizontal: 20, height: 44, alignItems: 'center', justifyContent: 'center' },
+  onT: { color: '#fff', fontWeight: '800', fontSize: 15 },
+  later: { borderRadius: 999, paddingHorizontal: 16, height: 44, alignItems: 'center', justifyContent: 'center' },
+  laterT: { color: C.blueInk, fontWeight: '700', fontSize: 15 },
+});
