@@ -1,0 +1,12 @@
+// The app asks for notifications on Crossroads, in its own words first (31 Dec).
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const ask = readFileSync(new URL('../../mobile/src/components/NotifyAsk.tsx', import.meta.url), 'utf8');
+const home = readFileSync(new URL('../../mobile/src/app/index.tsx', import.meta.url), 'utf8');
+assert.match(home, /<NotifyAsk \/>/, 'Crossroads shows the ask');
+assert.match(ask, /onPress=\{denied \? \(\) => Linking\.openSettings\(\) : turnOn\}/, 'the phone prompt opens only after Turn on; blocked phones go to settings');
+assert.doesNotMatch(ask.replace(/async function turnOn[\s\S]*?\n  \}/, ''), /enablePush\(/, 'nothing else asks the phone');
+assert.match(ask, /AsyncStorage\.setItem\(NOTIFY_ASK_KEY/, '"Not now" is remembered on this phone');
+assert.match(ask, /p === 'on' \|\| p === 'unavailable'/, 'hidden when already on, or on a phone that cannot get notifications');
+assert.match(ask, /Message text never shows on your lock screen/, 'says what is and is not shown');
+console.log('notifyAsk: all checks passed');

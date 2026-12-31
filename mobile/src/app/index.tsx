@@ -24,6 +24,7 @@ import { usePhotoUrls } from '../lib/photos';
 import { play } from '../lib/feedback';
 import { C, F, TYPE } from '../lib/motionTokens';
 import StatusScrim from '../components/StatusScrim';
+import NotifyAsk from '../components/NotifyAsk';
 
 type Filter = 'all' | 'off' | 'matches';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -119,6 +120,7 @@ export default function Crossroads() {
             <Press onPress={() => router.push('/route')} accessibilityRole="button" style={s.editRoute}><Text style={s.editRouteT}>Edit my route</Text></Press>
           </View>
           {error && <Text style={s.warn} accessibilityRole="alert">{error}</Text>}
+          <NotifyAsk />
           {runs && runs.length > 0 && <RouteStrip runs={runs} onJump={(key) => { const i = rows.findIndex((x) => x.r.key === key); if (i >= 0) list.current?.scrollToIndex({ index: i, animated: !reducedMotion(), viewOffset: 8 }); }} />}
           {runs && runs.length > 0 && (next ? (
             <View style={s.ed}>
