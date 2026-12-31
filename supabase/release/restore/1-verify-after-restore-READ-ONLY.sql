@@ -13,8 +13,8 @@ select
   (select count(*) = 5 from pg_policies where schemaname = 'storage' and tablename = 'objects'
      and policyname in ('photos_owner_insert','photos_owner_update','photos_owner_delete',
                         'photos_viewer_read','private_access_gate_photos'))           as photo_rules_ok,
-  (select permissive = 'RESTRICTIVE' from pg_policies where schemaname = 'storage' and tablename = 'objects'
-     and policyname = 'private_access_gate_photos')                                    as photo_access_gate_ok,
+  coalesce((select permissive = 'RESTRICTIVE' from pg_policies where schemaname = 'storage' and tablename = 'objects'
+     and policyname = 'private_access_gate_photos'), false)                            as photo_access_gate_ok,
   -- Security alert for every new account (admins are told)
   (select count(*) = 1 from pg_trigger t where t.tgrelid = 'auth.users'::regclass
      and t.tgname = 'security_new_account' and t.tgenabled = 'O'
@@ -23,7 +23,7 @@ select
   (select count(*) = 2 from pg_publication_tables where pubname = 'supabase_realtime'
      and schemaname = 'public' and tablename in ('messages','notifications'))        as live_updates_ok,
   -- Every member table keeps its privacy rules switched on
-  (select bool_and(c.relrowsecurity) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  (select coalesce(bool_and(c.relrowsecurity), false) from pg_class c join pg_namespace n on n.oid = c.relnamespace
      where n.nspname = 'public' and c.relkind = 'r')                                   as row_rules_on_ok,
   -- The private access gate is there and every member function goes through it
   (to_regprocedure('public.require_app_access()') is not null)                         as access_gate_ok,

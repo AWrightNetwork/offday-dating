@@ -219,8 +219,8 @@ needs to carry on without re-learning: where things are, how to build and test, 
   Expected fingerprints (whitespace-normalised): core 757b4c60… before, d51ca133… after; wrapper d3d84868… throughout.
   The old-site check now also covers W10's intended change (91 calls).
 - Round avatars (30 Dec): web and app Avatar fall back to the letter (lib/avatar avatarInitial) when the photo fails
-  to load; mobile Photo passes onError on. avatar.test checks both. Bigger photos (Discover cards, profile, Me hero)
-  don't have this fallback yet.
+  to load; mobile Photo passes onError on. avatar.test checks both. Bigger photos got the same
+  fallback on 31 Dec (see Larger photos below).
 - Privacy policy gaps for the apps (on-phone photos, push, crash reports): draft in docs/ops/PRIVACY-POLICY-APP-DRAFT.md,
   waiting on Aubrey with W4. Never edit app/privacy/page.tsx without her approval of the wording.
 - CI on mobile-app has the same hashFiles bug; it is fixed when native-journey is merged into it at release.
@@ -239,3 +239,17 @@ needs to carry on without re-learning: where things are, how to build and test, 
   rehearsal branch first and native-journey after the emulator run finishes.
 - W3 has no database part: it is the deletion endpoint, released with the website. Packages for W1, W3 and W20 are
   Claude Docs (links on the execution board, 31 Dec).
+- Backups (31 Dec): production is on Supabase's Free plan, which keeps **no backups**; Pro keeps 7 daily ones (and 7 days
+  of logs). Photo files are in no backup. get_project on production is refused to sessions too. Procedure and
+  recommendation: docs/ops/BACKUP-RESTORE.md (proposed; the plan change and its cost are Aubrey's). Read-only
+  after-restore check and the repair for a do-it-yourself export: supabase/release/restore. Drill: push native-journey's
+  head to restore-drill (two throwaway stacks in one job, ports 5442x for the second; about 6 minutes). Traps the drill
+  found in Supabase's documented CLI export: roles.sql has a GRANT on log_min_messages that a project's postgres user
+  can't run (apply roles on their own, the error is harmless); data.sql has COPY blocks for Supabase-managed tables
+  (storage.buckets_vectors) that postgres can't write, which rolls back the whole restore
+  (scripts/restore/strip_unwritable.py leaves them out and fails if any held rows); the export leaves out our storage
+  policies (including the access gate on photos) and the auth.users new-account trigger (the repair script restores them).
+  If a migration ever adds a storage policy, an auth trigger or a realtime table, add it to both restore scripts.
+- Larger photos (31 Dec): Discover cards, profile, Me and Matches rings drop a photo that fails to load (usePhotoFailed,
+  web components/ and app mobile/src/lib/, rule photoShown in lib/avatar). Every member <img> / CachedPhoto on those
+  screens must report its failure; nativeParity checks.

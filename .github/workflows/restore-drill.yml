@@ -81,7 +81,7 @@ jobs:
           import re, sys
           log = open('drill.log').read()
           parts = {p.splitlines()[0].split('.')[0]: p for p in re.split(r'\n### ', log)[1:]}
-          def vals(p): return dict(re.findall(r'^(\w+)\s*\|\s*(.*?)\s*$', p, re.M))
+          def vals(p): return dict(re.findall(r'^(\w+)[ \t]*\|[ \t]*(.*?)[ \t]*$', p, re.M))
           bad = []
           for key, p in parts.items():
               code = re.search(r'exit: (\d+)', p)
