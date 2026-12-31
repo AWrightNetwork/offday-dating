@@ -1,0 +1,100 @@
+# Restore drill: builds a throwaway database from our migrations and seed, adds a few test accounts and a photo file,
+# exports it the do-it-yourself way (Supabase CLI: roles, schema, data, migration history), restores that into a second,
+# empty throwaway database, and runs supabase/release/restore/1-verify-after-restore-READ-ONLY.sql before and after
+# 2-repair-after-logical-restore-CHANGES-PRODUCTION.sql. Both databases live inside this job and are discarded with it;
+# nothing here can reach production. Runs only when the restore-drill branch is pushed.
+name: restore-drill
+on:
+  push: { branches: [restore-drill] }   # its own branch only; never runs on native-journey, mobile-app or main
+permissions: { contents: write }
+jobs:
+  drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with: { version: 2.122.1 }
+      - name: Start database A (all migrations + seed)
+        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta || { sleep 30; supabase stop --no-backup || true; supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta; }
+      - name: Start database B (empty Supabase project, other ports)
+        run: |
+          mkdir -p /tmp/b && cd /tmp/b && supabase init --force >/dev/null
+          sed -i 's/^project_id = .*/project_id = "offday-restore-b"/; s/= 5432\([0-9]\)/= 5442\1/; s/inspector_port = 8083/inspector_port = 8093/' supabase/config.toml
+          sed -i "s/^major_version = .*/$(grep '^major_version' $GITHUB_WORKSPACE/supabase/config.toml)/" supabase/config.toml
+          grep -n '^port\|shadow_port\|project_id' supabase/config.toml | head
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta
+      - name: Test data in A (three test accounts through the auth API, one photo file through the storage API)
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env | sed -n 's/^\(API_URL\|SERVICE_ROLE_KEY\)=/A_\1=/p')"
+          for i in 1 2 3; do
+            curl -sf -X POST "$A_API_URL/auth/v1/admin/users" -H "apikey: $A_SERVICE_ROLE_KEY" -H "Authorization: Bearer $A_SERVICE_ROLE_KEY" \
+              -H 'Content-Type: application/json' -d "{\"email\":\"drill$i@example.test\",\"email_confirm\":true}" > /tmp/u$i.json
+          done
+          U1=$(python3 -c "import json;print(json.load(open('/tmp/u1.json'))['id'])")
+          head -c 2048 /dev/urandom > /tmp/p.jpg
+          curl -sf -X POST "$A_API_URL/storage/v1/object/photos/$U1/drill.jpg" -H "apikey: $A_SERVICE_ROLE_KEY" \
+            -H "Authorization: Bearer $A_SERVICE_ROLE_KEY" -H 'Content-Type: image/jpeg' --data-binary @/tmp/p.jpg > /dev/null
+          echo "3 accounts and 1 photo file added"
+      - name: Drill
+        shell: bash
+        run: |
+          set +e
+          DBA=$(supabase status -o env | sed -n 's/^DB_URL="\(.*\)"/\1/p')
+          DBB=$(cd /tmp/b && supabase status -o env | sed -n 's/^DB_URL="\(.*\)"/\1/p')
+          R=supabase/release/restore
+          run() { echo; echo "### $1"; psql "$2" -X -x -v ON_ERROR_STOP=1 -f "$3" 2>&1; echo "exit: $?"; }
+          {
+            run "A. Check on the original" "$DBA" $R/1-verify-after-restore-READ-ONLY.sql
+            echo; echo "### Export from A (roles, schema, data, migration history)"
+            supabase db dump --db-url "$DBA" -f roles.sql --role-only 2>&1 | tail -2
+            supabase db dump --db-url "$DBA" -f schema.sql 2>&1 | tail -2
+            supabase db dump --db-url "$DBA" -f data.sql --use-copy --data-only 2>&1 | tail -2
+            supabase db dump --db-url "$DBA" -f history_schema.sql --schema supabase_migrations 2>&1 | tail -2
+            supabase db dump --db-url "$DBA" -f history_data.sql --use-copy --data-only --schema supabase_migrations 2>&1 | tail -2
+            ls -la roles.sql schema.sql data.sql history_schema.sql history_data.sql | awk '{print $5, $9}'
+            echo "exit: 0"
+            echo; echo "### Restore into B"
+            psql "$DBB" -X --single-transaction -v ON_ERROR_STOP=1 -f roles.sql -f schema.sql \
+              -c 'SET session_replication_role = replica' -f data.sql 2>&1 | grep -v '^\(SET\|COPY\|CREATE\|ALTER\|COMMENT\|GRANT\|REVOKE\|DO\|INSERT\| set_config\|------------\|$\)' | tail -20
+            r1=${PIPESTATUS[0]}
+            psql "$DBB" -X --single-transaction -v ON_ERROR_STOP=1 -f history_schema.sql \
+              -c 'SET session_replication_role = replica' -f history_data.sql 2>&1 | tail -3
+            r2=${PIPESTATUS[0]}
+            echo "exit: $(( r1 + r2 ))"
+            run "B-before. Check after the restore, before the repair (falses expected here)" "$DBB" $R/1-verify-after-restore-READ-ONLY.sql
+            run "B-repair. Repair" "$DBB" $R/2-repair-after-logical-restore-CHANGES-PRODUCTION.sql
+            run "B-repair-again. Repair a second time (must be harmless)" "$DBB" $R/2-repair-after-logical-restore-CHANGES-PRODUCTION.sql
+            run "B-after. Check after the repair" "$DBB" $R/1-verify-after-restore-READ-ONLY.sql
+          } | tee drill.log
+          python3 - <<'PY'
+          import re, sys
+          log = open('drill.log').read()
+          parts = {p.splitlines()[0].split('.')[0]: p for p in re.split(r'\n### ', log)[1:]}
+          def vals(p): return dict(re.findall(r'^(\w+)\s*\|\s*(.*?)\s*$', p, re.M))
+          bad = []
+          for key, p in parts.items():
+              code = re.search(r'exit: (\d+)', p)
+              if not code or code.group(1) != '0': bad.append(f'{key}: exit {code.group(1) if code else "?"}')
+          a, before, after = vals(parts['A']), vals(parts['B-before']), vals(parts['B-after'])
+          for name, v in a.items():
+              if name.endswith('_ok') and v != 't': bad.append(f'A: {name} false on the original')
+          for name, v in after.items():
+              if name.endswith('_ok') and v != 't': bad.append(f'B-after: {name} still false')
+          for name in ('migrations_recorded', 'latest_migration', 'accounts', 'profiles', 'photo_rows', 'photo_files', 'messages'):
+              if a.get(name) != after.get(name): bad.append(f'{name}: original {a.get(name)} restored {after.get(name)}')
+          summary = ['', '### Summary',
+                     'Missing straight after the restore: ' + (', '.join(n for n, v in before.items() if n.endswith('_ok') and v != 't') or 'nothing'),
+                     'Counts, original and restored: ' + str({n: (a.get(n), after.get(n)) for n in ('migrations_recorded', 'latest_migration', 'accounts', 'photo_rows', 'photo_files')}),
+                     '\n'.join(bad) or 'ALL CHECKS AS EXPECTED']
+          print('\n'.join(summary)); open('drill.log', 'a').write('\n'.join(summary) + '\n')
+          sys.exit(1 if bad else 0)
+          PY
+      - name: Post the output on the commit
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          body="Restore drill output (two throwaway databases)"$'\n\n```\n'"$(cat drill.log 2>/dev/null | head -c 60000)"$'\n```'
+          gh api repos/${{ github.repository }}/commits/${{ github.sha }}/comments -f body="$body"
