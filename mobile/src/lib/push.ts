@@ -16,6 +16,10 @@ Notifications.setNotificationHandler({
 });
 
 const TOKEN_KEY = 'offday.pushToken';
+// "<user id>": this member asked for notifications on this phone (Turn on, or the switch in Me). Lets the app finish
+// turning them on when the member allows them later in the phone's settings (31 Dec). Removed when they turn
+// notifications off or sign out, so the next person on a shared phone is never signed up for notifications.
+const WANTED_KEY = 'offday.pushWanted';
 export type PushState = 'on' | 'off' | 'denied' | 'unavailable';
 
 export async function pushState(): Promise<PushState> {
@@ -29,6 +33,8 @@ export async function pushState(): Promise<PushState> {
 
 export async function enablePush(): Promise<PushState> {
   if (!Device.isDevice) return 'unavailable';
+  const { data: who } = await supabase.auth.getUser();
+  if (who.user) await AsyncStorage.setItem(WANTED_KEY, who.user.id).catch(() => {});
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('default', { name: 'Off Day', importance: Notifications.AndroidImportance.HIGH });
   }
@@ -49,6 +55,22 @@ export async function disablePush(): Promise<void> {
     const token = await AsyncStorage.getItem(TOKEN_KEY);
     if (token) await supabase.from('device_push_tokens').delete().eq('token', token);
     await AsyncStorage.removeItem(TOKEN_KEY);
+    await AsyncStorage.removeItem(WANTED_KEY);
+  } catch { /* best effort */ }
+}
+
+/** On launch and each return to the app: a member who asked for notifications on this phone but declined the
+ *  phone's prompt, then allowed them in the phone's settings, gets them without a second trip to Me (31 Dec). Never
+ *  prompts (permission is already granted) and never acts for anyone else signed in on the phone. */
+export async function finishPushIfAllowed(): Promise<void> {
+  try {
+    if (!Device.isDevice) return;
+    const [wanted, token] = await Promise.all([AsyncStorage.getItem(WANTED_KEY), AsyncStorage.getItem(TOKEN_KEY)]);
+    if (!wanted || token) return;
+    const { data: who } = await supabase.auth.getUser();
+    if (who.user?.id !== wanted) return;
+    const perm = await Notifications.getPermissionsAsync();
+    if (perm.granted) await enablePush();
   } catch { /* best effort */ }
 }
 
