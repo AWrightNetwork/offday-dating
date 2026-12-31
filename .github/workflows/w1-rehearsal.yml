@@ -1,0 +1,80 @@
+# W1 rehearsal: runs the five paste-ready scripts in supabase/release/W1, in order, on a throwaway local database built
+# to production's state at W1's turn (every earlier change applied, W1 left out). Two cases: as planned (the emergency
+# pause not live yet) and with the pause already live (its migration taken from the emergency-pause branch), because
+# the order of the two is not fixed. Nothing here can reach production: the database is created inside this job and
+# discarded with it. Runs only when the w1-rehearsal branch is pushed.
+name: w1-rehearsal
+on:
+  push: { branches: [w1-rehearsal] }   # its own branch only; never runs on native-journey, mobile-app or main
+permissions: { contents: write }
+jobs:
+  rehearse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [pause-not-live, pause-live-first]
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: supabase/setup-cli@v1
+        with: { version: 2.122.1 }
+      - name: Production's state at W1's turn - leave out W1 only
+        run: |
+          mkdir held
+          git mv supabase/migrations/20261211000100_plan_suggest_time.sql held/
+          if [ "${{ matrix.case }}" = "pause-live-first" ]; then
+            git fetch origin emergency-pause
+            git show origin/emergency-pause:supabase/migrations/20261229000100_emergency_pause.sql > supabase/migrations/20261229000100_emergency_pause.sql
+          fi
+          ls supabase/migrations | tail -3
+      - name: Start the throwaway database (migrations + seed)
+        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta || { sleep 30; supabase stop --no-backup || true; supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta; }
+      - name: Rehearse
+        shell: bash
+        run: |
+          set +e   # the safety steps are meant to fail; keep going and report each exit code
+          DB=$(supabase status -o env | sed -n 's/^DB_URL="\(.*\)"/\1/p')
+          R=supabase/release/W1
+          run() { echo; echo "### $1"; psql "$DB" -X -x -v ON_ERROR_STOP=1 -f "$2" 2>&1; echo "exit: $?"; }
+          {
+            echo "## Case: ${{ matrix.case }}"
+            echo "## The scripts carry the reviewed files byte for byte"
+            sed -n '/===== migration file starts/,/===== migration file ends/p' $R/2-apply-CHANGES-PRODUCTION.sql | sed '1d;$d' | diff - held/20261211000100_plan_suggest_time.sql && echo "apply script = migration file: identical"
+            sed -n '/===== rollback file starts/,/===== rollback file ends/p' $R/4-rollback-CHANGES-PRODUCTION.sql | sed '1d;$d' | diff - supabase/rollback/20261211_plan_suggest_time_rollback.sql && echo "rollback script = rollback file: identical"
+            run "1. Preflight on production's state" $R/1-preflight-READ-ONLY.sql
+            run "2. Apply" $R/2-apply-CHANGES-PRODUCTION.sql
+            run "3. Verify after apply" $R/3-verify-after-READ-ONLY.sql
+            run "Safety: applying a second time is refused as a whole (history row already there)" $R/2-apply-CHANGES-PRODUCTION.sql
+            run "Safety: preflight now says stop (W1 is there)" $R/1-preflight-READ-ONLY.sql
+            run "4. Rollback" $R/4-rollback-CHANGES-PRODUCTION.sql
+            run "5. Verify the state before W1 is back" $R/5-verify-rollback-READ-ONLY.sql
+            run "Preflight after rollback (back to go)" $R/1-preflight-READ-ONLY.sql
+          } | tee rehearsal.log
+          # The run fails unless every check that must be true is true and the two safety steps were refused.
+          python3 - <<'PY'
+          import re, sys
+          log = open('rehearsal.log').read()
+          parts = re.split(r'\n### ', log)
+          bad = []
+          for p in parts[1:]:
+              title = p.splitlines()[0]
+              falses = re.findall(r'^(\w+_ok)\s*\|\s*f\s*$', p, re.M)
+              code = re.search(r'exit: (\d+)', p).group(1)
+              if title.startswith('Safety'):
+                  if code == '0' and 'preflight' not in title.lower(): bad.append(f'{title}: was not refused')
+                  if 'preflight' in title.lower() and not falses: bad.append(f'{title}: preflight did not say stop')
+              else:
+                  if code != '0': bad.append(f'{title}: exit {code}')
+                  if falses: bad.append(f'{title}: false {falses}')
+          if 'identical' not in log or log.count('identical') < 2: bad.append('scripts differ from the reviewed files')
+          print('\n'.join(bad) or 'ALL CHECKS AS EXPECTED')
+          sys.exit(1 if bad else 0)
+          PY
+      - name: Post the output on the commit
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          body="W1 rehearsal output, case ${{ matrix.case }} (throwaway database in production's state)"$'\n\n```\n'"$(cat rehearsal.log 2>/dev/null | head -c 60000)"$'\n```'
+          gh api repos/${{ github.repository }}/commits/${{ github.sha }}/comments -f body="$body"
