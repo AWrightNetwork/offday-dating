@@ -1500,6 +1500,52 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
       await db.exec(sql);
       assert.equal((await db.query("select count(*)::int n from public.plans where status = 'countered'")).rows[0].n, 0);
       assert.equal((await db.query("select count(*)::int n from pg_proc where proname = 'suggest_plan_time'")).rows[0].n, 0);
+      assert.equal((await db.query("select count(*)::int n from pg_proc where proname = 'suggest_plan_time__core'")).rows[0].n, 0, 'the core goes too');
+      assert.equal((await db.query("select count(*)::int n from information_schema.columns where table_name = 'plans' and column_name = 'replaces'")).rows[0].n, 0);
+    } finally { await db.exec('rollback'); }
+  });
+  // 31 Dec: W1 may reach production after the emergency pause, which only wraps functions that exist when it is applied.
+  const W1 = readFileSync(new URL('../../supabase/migrations/20261211000100_plan_suggest_time.sql', import.meta.url), 'utf8');
+  const W1_BACK = readFileSync(new URL('../../supabase/rollback/20261211_plan_suggest_time_rollback.sql', import.meta.url), 'utf8');
+  const wrapperSrc = async () => (await db.query("select prosrc from pg_proc where oid = 'public.suggest_plan_time(uuid,date,text,time,text,text,text)'::regprocedure")).rows[0].prosrc;
+  await test('Suggest another time: members call a gated wrapper; the body is a core nobody can call directly (31 Dec)', async () => {
+    assert.equal((await wrapperSrc()).replace(/\s+/g, ' ').trim(),
+      'begin perform public.require_app_access(); return public.suggest_plan_time__core($1, $2, $3, $4, $5, $6, $7); end');
+    const priv = (await db.query(`select has_function_privilege('authenticated', 'public.suggest_plan_time__core(uuid,date,text,time,text,text,text)', 'execute') m,
+      has_function_privilege('anon', 'public.suggest_plan_time(uuid,date,text,time,text,text,text)', 'execute') s`)).rows[0];
+    assert.equal(priv.m, false, 'core locked'); assert.equal(priv.s, false, 'signed out refused');
+    await fails(as(x, "select public.suggest_plan_time__core($1, $2, 'evening', null, 'food', 'Bar', null)", [orig, day(50)]), /permission denied/);
+  });
+  await test('Suggest another time: applied after the emergency pause, it is paused too; its rollback then leaves nothing behind (31 Dec)', async () => {
+    await db.exec('begin');
+    try {
+      // Stand-in for the pause (its own branch): a require_not_paused() that refuses while a flag is set.
+      await db.exec(`create table public.w1_pause_flag (on_ boolean); insert into public.w1_pause_flag values (true);
+        create or replace function public.require_not_paused() returns void language plpgsql security definer set search_path = public as
+        $p$begin if (select on_ from public.w1_pause_flag) then raise exception 'paused for safety' using errcode = '42501'; end if; end$p$;
+        grant execute on function public.require_not_paused() to authenticated; grant select on public.w1_pause_flag to authenticated;`);
+      await db.exec(W1_BACK);
+      await db.exec(W1);   // production order: the pause first, then W1
+      assert.match(await wrapperSrc(), /require_app_access\(\); perform public\.require_not_paused\(\); return public\.suggest_plan_time__core/);
+      const p3 = (await as(a, "select public.propose_plan($1, $2, 'evening', null, 'food', 'Diner', null) p", [mid, day(50)]))[0].p;
+      // A refused call inside a transaction needs a savepoint (PGlite aborts the transaction otherwise).
+      await db.exec('savepoint w1');
+      await db.exec(`select set_config('request.jwt.claim.sub', '${b}', false); set role authenticated`);
+      await fails(db.query("select public.suggest_plan_time($1, $2, 'evening', null, 'drinks', 'Bar', null)", [p3, day(50)]), /paused for safety/);
+      await db.exec('rollback to savepoint w1'); await db.exec('reset role');
+      await db.exec('update public.w1_pause_flag set on_ = false');
+      assert.ok((await as(b, "select public.suggest_plan_time($1, $2, 'evening', null, 'drinks', 'Bar', null) p", [p3, day(50)]))[0].p, 'works once resumed');
+      await db.exec(W1);   // a second run keeps the pause check (no plain function over the wrapper)
+      assert.match(await wrapperSrc(), /require_not_paused/);
+      await db.exec(W1_BACK);
+      assert.equal((await db.query("select count(*)::int n from pg_proc where proname like 'suggest_plan_time%'")).rows[0].n, 0);
+    } finally { await db.exec('rollback'); }
+  });
+  await test('Suggest another time: refuses to run where the access gate is not installed (31 Dec)', async () => {
+    await db.exec('begin');
+    try {
+      await db.exec('alter function public.require_app_access() rename to require_app_access_hidden');
+      await fails(db.exec(W1), /access gate .* must be applied first/);
     } finally { await db.exec('rollback'); }
   });
 }

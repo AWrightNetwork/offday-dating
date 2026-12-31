@@ -13,15 +13,16 @@ type Props = {
   accessibilityLabel?: string;
   perfLabel?: string;   // test build only: logs load time and whether it came from the phone
   onLoad?: (e: ImageLoadEventData) => void;
+  onError?: () => void; // the photo couldn't be shown (expired link, removed file, no signal and not on the phone)
 };
 
-export default function Photo({ uri, style, resizeMode = 'cover', accessibilityLabel, perfLabel, onLoad }: Props) {
+export default function Photo({ uri, style, resizeMode = 'cover', accessibilityLabel, perfLabel, onLoad, onError }: Props) {
   const timer = perfLabel ? imageTimer(perfLabel) : undefined;
   return (
     <Image source={{ uri, cacheKey: photoCacheKey(uri) }} cachePolicy="memory-disk" contentFit={resizeMode} transition={0}
       style={style} accessible={!!accessibilityLabel} accessibilityLabel={accessibilityLabel}
       onLoadStart={timer?.onLoadStart}
-      onLoad={(e) => { timer?.onLoad?.(e); onLoad?.(e); }} />
+      onLoad={(e) => { timer?.onLoad?.(e); onLoad?.(e); }} onError={onError ? () => onError() : undefined} />
   );
 }
 
