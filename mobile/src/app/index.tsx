@@ -190,7 +190,7 @@ export default function Crossroads() {
                           <Avatar name={x.first_name} url={x.photo ? urls[x.photo] : undefined} size={46} style={x.match_id ? s.ring : undefined} />
                           <View style={{ flex: 1, minWidth: 0 }}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Text style={s.name}>{x.first_name}</Text>{x.match_id && <Text style={s.matched}>Matched</Text>}</View>
-                            <Text style={s.small} numberOfLines={1}>{x.role_title || 'On Off Day'}</Text>
+                            <Text style={s.small} numberOfLines={1}>{x.role_title || 'Travels for work'}</Text>
                             {extra ? <Text style={s.extra}>{extra}</Text> : null}
                             <Text style={[s.tag, t.on && s.tagOn]}>{r.days.length > 1 ? `${dayName(x.date)}: ` : ''}{t.text}</Text>
                           </View>

@@ -103,7 +103,7 @@ export default function Day() {
           <View style={s.card}>
             {people.map((x, i) => (
               <PersonRow key={x.id} first={i === 0} person={x} photoUrl={x.photo ? urls[x.photo] : undefined}
-                subtitle={`${x.role_title || 'On Off Day'}${x.is_local ? ' · Lives here' : ''}`}
+                subtitle={`${x.role_title || 'Travels for work'}${x.is_local ? ' · Lives here' : ''}`}
                 tag={overlapTag(stop.day_type as never, x.their_day as never)} liked={liked.has(x.id)} busy={busy === x.id} onLike={() => like(x.id, x.first_name)} />))}
           </View>)}
 

@@ -10,9 +10,11 @@ function split(style: StyleProp<ViewStyle>) {
   const flat = (StyleSheet.flatten(style) ?? {}) as Record<string, unknown>;
   const outer: Record<string, unknown> = {}, inner: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(flat)) (OUTER as readonly string[]).includes(k) ? (outer[k] = v) : (inner[k] = v);
-  if (outer.flex !== undefined || outer.width !== undefined || outer.alignSelf === 'stretch') inner.flexGrow = 1;
+  if (shouldGrowInner(outer, inner)) inner.flexGrow = 1;
+  else if (inner.height !== undefined) outer.justifyContent = 'center';   // a fixed shape in a taller space sits centred
   return { outer: outer as ViewStyle, inner: inner as ViewStyle };
 }
+import { shouldGrowInner } from '../lib/pressLayout';
 import { MIN_TAP, PRESS_SCALE, REDUCED_PRESS_DIM, T_INSTANT } from '../lib/motionTokens';
 import { easeMove, useReducedMotion } from '../lib/motion';
 import { pressA11yState } from '../lib/a11yState';
