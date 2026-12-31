@@ -57,7 +57,10 @@ jobs:
             ls -la roles.sql schema.sql data.sql history_schema.sql history_data.sql | awk '{print $5, $9}'
             echo "exit: 0"
             echo; echo "### Restore into B"
-            psql "$DBB" -X --single-transaction -v ON_ERROR_STOP=1 -f roles.sql -f schema.sql \
+            echo "roles.sql holds:"; grep -v '^--\|^$\|^SET ' roles.sql
+            echo "roles.sql applied on its own (Supabase's own roles already exist in a new project; errors listed):"
+            psql "$DBB" -X -q -f roles.sql 2>&1 | grep -i error || echo "no errors"
+            psql "$DBB" -X --single-transaction -v ON_ERROR_STOP=1 -f schema.sql \
               -c 'SET session_replication_role = replica' -f data.sql 2>&1 | grep -v '^\(SET\|COPY\|CREATE\|ALTER\|COMMENT\|GRANT\|REVOKE\|DO\|INSERT\| set_config\|------------\|$\)' | tail -20
             r1=${PIPESTATUS[0]}
             psql "$DBB" -X --single-transaction -v ON_ERROR_STOP=1 -f history_schema.sql \

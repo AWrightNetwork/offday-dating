@@ -18,7 +18,7 @@ select
   -- Security alert for every new account (admins are told)
   (select count(*) = 1 from pg_trigger t where t.tgrelid = 'auth.users'::regclass
      and t.tgname = 'security_new_account' and t.tgenabled = 'O'
-     and t.tgfoid = 'public.on_new_account()'::regprocedure)                          as new_account_alert_ok,
+     and t.tgfoid = to_regprocedure('public.on_new_account()'))                          as new_account_alert_ok,
   -- Live chat updates: messages and notifications reach the other person as they happen
   (select count(*) = 2 from pg_publication_tables where pubname = 'supabase_realtime'
      and schemaname = 'public' and tablename in ('messages','notifications'))        as live_updates_ok,
