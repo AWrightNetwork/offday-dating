@@ -106,7 +106,7 @@ for (const [w, h] of [[390, 844], [1280, 900]]) {
   for (const [p, pages] of [
     [fresh, [['10-onboarding-start', '/onboarding']]],
     [waiting, [['11-waitlisted-signed-in', '/crossroads']]],
-    [pending, [['12-pending-review', '/crossroads']]],
+    [pending, [['12-pending-review', '/crossroads'], ['12b-pending-edit-profile', '/me/profile'], ['12c-pending-travel', '/me/travel']]],
     [empty, [['13-empty-crossroads', '/crossroads'], ['13b-empty-discover', '/discover'], ['13c-empty-matches', '/matches'], ['13d-empty-me', '/me']]],
   ]) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h } });

@@ -52,7 +52,7 @@ test('Fraunces stays out of Messages (familiar, functional); only the screen tit
 }
 
 test('no member-facing "Verified" badge: the product says "Work checked" (audit D1, 23 Dec)', () => {
-  const files = ['app/safety/page.tsx', 'app/terms/page.tsx', 'app/(app)/me/profile/MeProfileClient.tsx', 'app/(app)/me/page.tsx', 'mobile/src/app/me/profile.tsx', 'app/privacy/page.tsx'];
+  const files = ['app/safety/page.tsx', 'app/terms/page.tsx', 'app/(open)/me/profile/MeProfileClient.tsx', 'app/(app)/me/page.tsx', 'mobile/src/app/me/profile.tsx', 'app/privacy/page.tsx'];
   for (const f of files) { const s = readFileSync(f, 'utf8'); assert.doesNotMatch(s, /Verified[^a-z]*badge|Not yet verified|get a badge/i, `${f}: retired "Verified" badge wording`); }
 });
 

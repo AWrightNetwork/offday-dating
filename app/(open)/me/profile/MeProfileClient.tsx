@@ -8,7 +8,7 @@ import { createClient } from '@/lib/supabase/client';
 import { limitMessage } from '@/lib/errors';
 import { profileEditPatch } from '@/lib/profileEdit';
 
-export default function MeProfileClient({ uid, profile, verification }: { uid: string; profile: ProfileValues; verification: string }) {
+export default function MeProfileClient({ uid, profile, verification, back = '/me' }: { uid: string; profile: ProfileValues; verification: string; back?: string }) {
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
   async function save(v: ProfileValues) {
@@ -19,7 +19,7 @@ export default function MeProfileClient({ uid, profile, verification }: { uid: s
   }
   return (
     <>
-      <MeSubHead title="Edit profile" />
+      <MeSubHead title="Edit profile" back={back} backLabel={back === '/me' ? 'Back to Me' : 'Back'} />
       <nav className="ep-switch" aria-label="Edit or preview"><Link href="/me/profile" aria-current="page">Edit</Link><Link href="/me/preview">Preview</Link></nav>
       {verification === 'verified' ? <div className="note good">Work checked by the Off Day team</div>
         : <div className="note">Work not checked yet. The Off Day team checks work by hand; once it&apos;s confirmed, your profile shows &ldquo;Work checked&rdquo;.</div>}
