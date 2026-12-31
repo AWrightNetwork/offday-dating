@@ -211,6 +211,16 @@ needs to carry on without re-learning: where things are, how to build and test, 
   assumptions with real counts only after Aubrey approves a read; never point it at production.
 - Production read access: the Supabase connector refused list_migrations on mbfzhkphtkcvljdzebop again on 30 Dec.
   Preflight queries stay with Aubrey (SQL editor).
+- W10 (30 Dec): 20261218000100 and its rollback replace only respond_plan__core and leave the wrapper alone (the file
+  refuses to run without the gate). So W10 has no order with the emergency pause any more; a migration that changes
+  a member function only needs to restate the wrapper if the wrapper itself changes. Paste-ready scripts in
+  supabase/release/W10 embed the files byte for byte; after editing either file, re-embed them and push native-journey's
+  head to the w10-rehearsal branch (fast-forward) to rerun the real-Postgres rehearsal (posted as a commit comment).
+  Expected fingerprints (whitespace-normalised): core 757b4c60… before, d51ca133… after; wrapper d3d84868… throughout.
+  The old-site check now also covers W10's intended change (91 calls).
+- Round avatars (30 Dec): web and app Avatar fall back to the letter (lib/avatar avatarInitial) when the photo fails
+  to load; mobile Photo passes onError on. avatar.test checks both. Bigger photos (Discover cards, profile, Me hero)
+  don't have this fallback yet.
 - Privacy policy gaps for the apps (on-phone photos, push, crash reports): draft in docs/ops/PRIVACY-POLICY-APP-DRAFT.md,
   waiting on Aubrey with W4. Never edit app/privacy/page.tsx without her approval of the wording.
 - CI on mobile-app has the same hashFiles bug; it is fixed when native-journey is merged into it at release.
