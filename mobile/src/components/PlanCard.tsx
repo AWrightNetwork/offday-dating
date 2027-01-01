@@ -62,7 +62,7 @@ export default function PlanCard({ plan, me, name, answer, onChange, onSuggest }
         <View style={c.actions}>
           {/* Accept on its own row, then the two other answers side by side at the same size (as on the website, 31 Dec). */}
           <ActionButton label={acceptLabel(plan)} done="Accepted" onAction={() => respond('accepted')} style={[c.btn, c.full]} />
-          {onSuggest && <Press onPress={() => onSuggest(plan)} accessibilityRole="button" style={c.half}><Text style={c.smallT}>Suggest another time</Text></Press>}
+          {onSuggest && <Press onPress={() => onSuggest(plan)} accessibilityRole="button" style={c.half}><Text style={c.halfT}>Suggest another time</Text></Press>}
           <ActionButton label="Can't make it" done="Sent" variant="ghost" onAction={() => respond('declined')} style={c.half} />
         </View>)}
       {plan.status === 'accepted' && !past && (
@@ -101,6 +101,7 @@ const c = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   btn: { flexGrow: 1 },
   full: { flexBasis: '100%' },
+  halfT: { fontSize: 17, fontWeight: '600', color: C.blueInk },   // same as the action button's label beside it
   half: { flexGrow: 1, flexBasis: 0, minWidth: 140, height: 48, borderRadius: 14, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   small: { height: 40, borderRadius: 12, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   solid: { backgroundColor: C.blue }, ghost: { backgroundColor: '#fff' },
