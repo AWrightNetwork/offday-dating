@@ -1,0 +1,438 @@
+✓ Private backend ready: Bea approved in Denver, Ari on the access list
+✓ Sign-in: email code requested from the app
+✓ Code accepted; onboarding steps 1 and 2 saved
+✓ Photo picked from the phone's gallery, resized and uploaded
+✓ Backend has Ari's profile, work and the photo exactly as entered on the phone
+✓ Onboarding resumed after closing the app; a date added by hand; finished; sent for review
+✓ Backend: Ari in review with the bio and the Denver date entered on the phone; approved
+✓ Crossroads shows Bea; like makes a match; message sent
+✓ Backend: match exists and Ari's message arrived for Bea; Bea replied and proposed a plan
+✓ Bea's reply arrived live in the open chat
+✓ Reply and plan reached the phone; plan accepted
+✓ Backend: Bea sees the plan accepted
+✓ Backend: Cal approved in Denver; Bea proposed a second plan
+✓ Second plan declined from the phone
+✓ Backend: Bea proposed coffee in the morning
+✓ Suggested another time (afternoon) from the phone
+✓ Backend: Bea sees her plan countered and Ari's new time waiting
+✓ Discover shows Cal; swipe left passes, with Undo
+✓ Backend: Bea sees the decline; the swipe is saved as a pass
+✓ Messages: swiping a conversation shows Mute, Unmatch and Report over the row; the name stays visible
+✓ Reported and blocked Bea from the chat menu
+✓ Backend: report saved for the team, block saved, chat ended for both
+✓ Edited the profile on the phone (role) and saved
+✓ Photo cache: after closing and reopening the app, your photo loaded from the phone (31ms from disk)
+✓ Backend: the new role is saved; verification and birth date untouched
+✓ Backend: Dee approved in Denver and has liked Ari
+✓ Liked Dee back (match), unmatched from the chat menu; Android Back stays in the app
+✓ Backend: match with Dee ended for both; nobody reported
+✓ Me → My travel schedule: added Austin as a work day, changed it to an off day
+✓ Backend: the Austin stop is saved with the change
+✓ Signed out; asked for a new code at sign-in
+✓ Signed back in with the new code; stays signed in after closing and reopening the app
+✓ Sign-out removed the photos kept on the phone: signed back in, your photo was downloaded again (524ms from none)
+✓ Account deleted from the phone; back at sign-in
+✓ Backend: account, profile, photos and files, dates, messages and plans removed
+ALL NATIVE JOURNEY STEPS PASSED
+
+## Timing marks (Android emulator, release build, private test backend)
+02-code-and-profile: request rest profiles 204 34ms
+02-code-and-profile: request rest photos 200 6ms
+02b-add-photo: request storage object/photos/322fdcd4-4d2b-4381-9f7d-6fb034f5ef06/b7e15c1b-a940-493e-b606-bad2f63df80c.jpg 200 34ms
+02b-add-photo: request rest photos 201 30ms
+02b-add-photo: request rest photos 200 21ms
+02b-add-photo: request storage object/sign/photos 200 16ms
+03-finish-onboarding: request rest rpc/has_app_access 200 98ms
+03-finish-onboarding: request rest rpc/crossroads 200 91ms
+03-finish-onboarding: request rest profiles 200 96ms
+03-finish-onboarding: request auth user 200 125ms
+03-finish-onboarding: screen crossroads ready 144ms after opening (first screen, 205ms after app start)
+03-finish-onboarding: request auth user 200 19ms
+03-finish-onboarding: request rest likes 200 17ms
+03-finish-onboarding: request rest profiles 200 12ms
+03-finish-onboarding: request rest profiles 200 19ms
+03-finish-onboarding: request rest profiles 200 11ms
+03-finish-onboarding: request rest role_categories 200 16ms
+03-finish-onboarding: request rest photos 200 44ms
+03-finish-onboarding: request storage object/sign/photos 200 44ms
+03-finish-onboarding: request rest profiles 200 27ms
+03-finish-onboarding: request rest stops 200 8ms
+03-finish-onboarding: request rest rpc/search_cities 200 21ms
+03-finish-onboarding: request rest cities 200 12ms
+03-finish-onboarding: request rest stops 201 22ms
+03-finish-onboarding: request rest stops 200 8ms
+03-finish-onboarding: request rest profiles 204 35ms
+03-finish-onboarding: request rest stops 200 17ms
+03-finish-onboarding: request rest profiles 200 13ms
+03-finish-onboarding: request rest rpc/my_route_count 200 17ms
+03-finish-onboarding: request rest profiles 204 44ms
+03-finish-onboarding: request rest rpc/submit_for_review 200 21ms
+03-finish-onboarding: request rest profiles 200 16ms
+03-finish-onboarding: request rest profiles 200 20ms
+03-finish-onboarding: request rest stops 200 13ms
+03-finish-onboarding: request auth user 200 24ms
+04-match-and-message: request rest rpc/has_app_access 200 109ms
+04-match-and-message: request rest rpc/crossroads 200 121ms
+04-match-and-message: request rest rpc/has_app_access 200 135ms
+04-match-and-message: request auth user 200 153ms
+04-match-and-message: request rest profiles 200 145ms
+04-match-and-message: request rest profiles 200 123ms
+04-match-and-message: request rest rpc/crossroads 200 124ms
+04-match-and-message: screen crossroads ready 198ms after opening (first screen, 259ms after app start)
+04-match-and-message: request rest profiles 200 53ms
+04-match-and-message: request auth user 200 48ms
+04-match-and-message: request auth user 200 44ms
+04-match-and-message: request rest likes 200 46ms
+04-match-and-message: request auth user 200 19ms
+04-match-and-message: request rest likes 200 39ms
+04-match-and-message: request rest notifications 200 48ms
+04-match-and-message: request rest notifications 200 65ms
+04-match-and-message: request rest rpc/yes_to_for 200 53ms
+04-match-and-message: request storage object/sign/photos 200 96ms
+04-match-and-message: request rest rpc/yes_to_for 200 41ms
+04-match-and-message: request rest rpc/like_member 200 21ms
+04-match-and-message: request auth user 200 33ms
+04-match-and-message: request rest photos 200 11ms
+04-match-and-message: request storage object/sign/photos 200 30ms
+04-match-and-message: request rest notifications 200 9ms
+04-match-and-message: request rest notifications 200 6ms
+04-match-and-message: request rest notifications 200 14ms
+04-match-and-message: request rest notifications 200 10ms
+04-match-and-message: request rest rpc/my_matches 200 32ms
+04-match-and-message: request rest notifications 200 19ms
+04-match-and-message: request rest rpc/ended_matches 200 10ms
+04-match-and-message: screen messages ready 105ms after opening
+04-match-and-message: request rest match_mutes 200 7ms
+04-match-and-message: request rest rpc/my_matches 200 22ms
+04-match-and-message: request rest plans 200 18ms
+04-match-and-message: request rest messages 200 20ms
+04-match-and-message: screen chat ready 52ms after opening
+04-match-and-message: request rest rpc/get_profile_card 200 12ms
+04-match-and-message: request auth user 200 24ms
+04-match-and-message: request rest rpc/yes_to_for 200 16ms
+04-match-and-message: request rest messages 201 41ms
+04-match-and-message: action send message 64ms
+05-reply-and-accept: request rest rpc/respond_plan 204 50ms
+05-reply-and-accept: request rest plans 200 10ms
+05-reply-and-accept: request rest meet_checkins 200 8ms
+05-reply-and-accept: request rest plans 200 17ms
+05-reply-and-accept: request rest meet_checkins 200 12ms
+05b-decline: request rest rpc/respond_plan 204 21ms
+05b-decline: request rest plans 200 10ms
+05b-decline: request rest meet_checkins 200 5ms
+05b-decline: request rest plans 200 11ms
+05b-decline: request rest meet_checkins 200 35ms
+05b2-suggest-time: request rest rpc/suggest_plan_time 200 20ms
+05b2-suggest-time: request rest plans 200 16ms
+05b2-suggest-time: request rest meet_checkins 200 18ms
+05b2-suggest-time: request rest plans 200 8ms
+05b2-suggest-time: request rest plans 200 7ms
+05b2-suggest-time: request rest meet_checkins 200 7ms
+05b2-suggest-time: request rest meet_checkins 200 36ms
+05c-discover-pass: request rest rpc/my_matches 200 58ms
+05c-discover-pass: request rest notifications 200 49ms
+05c-discover-pass: request rest match_mutes 200 23ms
+05c-discover-pass: request rest rpc/ended_matches 200 75ms
+05c-discover-pass: request rest notifications 200 15ms
+05c-discover-pass: request rest notifications 200 20ms
+05c-discover-pass: request rest rpc/discover_feed 200 22ms
+05c-discover-pass: screen discover ready 61ms after opening
+05c-discover-pass: request auth user 200 29ms
+05c-discover-pass: request auth user 200 8ms
+05c-discover-pass: request rest profiles 200 12ms
+05c-discover-pass: request storage object/sign/photos 200 21ms
+05c-discover-pass: request rest rpc/yes_to_for 200 11ms
+05c-discover-pass: image discover photo 0ms from none
+05c-discover-pass: request rest likes 200 15ms
+05c-discover-pass: request auth user 200 13ms
+05c-discover-pass: request rest rpc/get_profile_card 200 33ms
+05c-discover-pass: screen profile ready 67ms after opening
+05c-discover-pass: request rest rpc/yes_to_for 200 21ms
+05c-discover-pass: image profile hero 0ms from disk
+05c-discover-pass: request auth user 200 16ms
+05c-discover-pass: request rest rpc/discover_feed 200 19ms
+05c-discover-pass: request rest profiles 200 13ms
+05c-discover-pass: request auth user 200 7ms
+05c-discover-pass: request rest rpc/yes_to_for 200 7ms
+05c-discover-pass: request rest rpc/pass_member 204 8ms
+05c-discover-pass: request rest rpc/discover_feed 200 18ms
+05c-discover-pass: request auth user 200 8ms
+05c3-swipe-row: request rest notifications 200 48ms
+05c3-swipe-row: request rest notifications 200 28ms
+05c3-swipe-row: request rest rpc/my_matches 200 24ms
+05c3-swipe-row: request rest notifications 200 22ms
+05c3-swipe-row: request rest rpc/ended_matches 200 19ms
+05c3-swipe-row: request rest match_mutes 200 11ms
+05c3-swipe-row: screen messages ready 79ms after opening
+05d-report-block: request rest messages 200 17ms
+05d-report-block: request rest plans 200 28ms
+05d-report-block: screen chat ready 63ms after opening
+05d-report-block: request rest rpc/my_matches 200 37ms
+05d-report-block: request rest meet_checkins 200 94ms
+05d-report-block: request rest rpc/get_profile_card 200 8ms
+05d-report-block: request auth user 200 40ms
+05d-report-block: request rest rpc/yes_to_for 200 10ms
+05d-report-block: request rest stops 200 12ms
+05d-report-block: request rest match_mutes 200 8ms
+05d-report-block: request rest rpc/block_member 204 19ms
+05d-report-block: request rest notifications 200 36ms
+05d-report-block: request rest rpc/my_matches 200 29ms
+05d-report-block: request rest notifications 200 67ms
+05d-report-block: request rest notifications 200 30ms
+05d-report-block: request rest rpc/ended_matches 200 27ms
+05d-report-block: screen messages ready 125ms after opening
+05d-report-block: request rest match_mutes 200 519ms
+05e-edit-profile: request rest rpc/has_app_access 200 606ms
+05e-edit-profile: request rest rpc/crossroads 200 622ms
+05e-edit-profile: request rest rpc/has_app_access 200 639ms
+05e-edit-profile: request auth user 200 645ms
+05e-edit-profile: request rest profiles 200 630ms
+05e-edit-profile: screen crossroads ready 693ms after opening (first screen, 760ms after app start)
+05e-edit-profile: request rest rpc/crossroads 200 622ms
+05e-edit-profile: request rest profiles 200 634ms
+05e-edit-profile: request rest profiles 200 33ms
+05e-edit-profile: request rest likes 200 36ms
+05e-edit-profile: request auth user 200 89ms
+05e-edit-profile: request rest notifications 200 61ms
+05e-edit-profile: request rest notifications 200 59ms
+05e-edit-profile: request auth user 200 66ms
+05e-edit-profile: request auth user 200 45ms
+05e-edit-profile: request rest likes 200 42ms
+05e-edit-profile: request storage object/sign/photos 200 69ms
+05e-edit-profile: request rest rpc/yes_to_for 200 17ms
+05e-edit-profile: request rest rpc/yes_to_for 200 11ms
+05e-edit-profile: request rest profiles 200 58ms
+05e-edit-profile: request rest photos 200 56ms
+05e-edit-profile: request rest notifications 200 38ms
+05e-edit-profile: request rest stops 200 51ms
+05e-edit-profile: request rest notifications 200 42ms
+05e-edit-profile: request storage object/sign/photos 200 14ms
+05e-edit-profile: image me hero 40ms from disk
+05e-edit-profile: request rest profiles 200 22ms
+05e-edit-profile: request rest photos 200 22ms
+05e-edit-profile: request rest role_categories 200 12ms
+05e-edit-profile: request rest profiles 200 7ms
+05e-edit-profile: request rest profiles 204 19ms
+05e-edit-profile: request rest profiles 200 20ms
+05e-edit-profile: request rest photos 200 11ms
+05e-edit-profile: image profile hero 196ms from disk
+05e-edit-profile: request rest profiles 200 10ms
+05e-edit-profile: request rest photos 200 27ms
+05e-edit-profile: request rest role_categories 200 15ms
+05e-edit-profile: request rest profiles 200 29ms
+05e2-photo-cache: request rest rpc/crossroads 200 579ms
+05e2-photo-cache: request auth user 200 606ms
+05e2-photo-cache: request rest profiles 200 583ms
+05e2-photo-cache: request rest rpc/has_app_access 200 591ms
+05e2-photo-cache: screen crossroads ready 631ms after opening (first screen, 743ms after app start)
+05e2-photo-cache: request rest profiles 200 45ms
+05e2-photo-cache: request rest likes 200 45ms
+05e2-photo-cache: request auth user 200 49ms
+05e2-photo-cache: request auth user 200 29ms
+05e2-photo-cache: request rest notifications 200 21ms
+05e2-photo-cache: request rest notifications 200 24ms
+05e2-photo-cache: request storage object/sign/photos 200 32ms
+05e2-photo-cache: request rest rpc/yes_to_for 200 16ms
+05e2-photo-cache: request rest profiles 200 39ms
+05e2-photo-cache: request rest photos 200 38ms
+05e2-photo-cache: request rest stops 200 32ms
+05e2-photo-cache: request rest notifications 200 27ms
+05e2-photo-cache: request rest notifications 200 14ms
+05e2-photo-cache: request storage object/sign/photos 200 12ms
+05e2-photo-cache: image me hero 56ms from disk
+05e2-photo-cache: request auth user 200 147ms
+05e2-photo-cache: request rest rpc/has_app_access 200 135ms
+05e2-photo-cache: request rest rpc/crossroads 200 108ms
+05e2-photo-cache: request rest profiles 200 116ms
+05e2-photo-cache: screen crossroads ready 198ms after opening (first screen, 251ms after app start)
+05e2-photo-cache: request rest profiles 200 41ms
+05e2-photo-cache: request auth user 200 68ms
+05e2-photo-cache: request rest notifications 200 61ms
+05e2-photo-cache: request rest likes 200 80ms
+05e2-photo-cache: request auth user 200 72ms
+05e2-photo-cache: request storage object/sign/photos 200 53ms
+05e2-photo-cache: request rest rpc/yes_to_for 200 21ms
+05e2-photo-cache: request rest notifications 200 96ms
+05e2-photo-cache: request rest notifications 200 17ms
+05e2-photo-cache: request rest profiles 200 42ms
+05e2-photo-cache: request rest stops 200 28ms
+05e2-photo-cache: request rest notifications 200 14ms
+05e2-photo-cache: request rest photos 200 149ms
+05e2-photo-cache: request storage object/sign/photos 200 10ms
+05e2-photo-cache: image me hero 31ms from disk
+05g-unmatch: request rest rpc/has_app_access 200 118ms
+05g-unmatch: request rest rpc/has_app_access 200 95ms
+05g-unmatch: request rest profiles 200 115ms
+05g-unmatch: request rest rpc/crossroads 200 110ms
+05g-unmatch: screen crossroads ready 176ms after opening (first screen, 240ms after app start)
+05g-unmatch: request auth user 200 180ms
+05g-unmatch: request rest rpc/crossroads 200 133ms
+05g-unmatch: request rest profiles 200 143ms
+05g-unmatch: request auth user 200 45ms
+05g-unmatch: request rest likes 200 21ms
+05g-unmatch: request auth user 200 83ms
+05g-unmatch: request rest notifications 200 91ms
+05g-unmatch: request rest notifications 200 85ms
+05g-unmatch: request storage object/sign/photos 200 62ms
+05g-unmatch: request rest profiles 200 50ms
+05g-unmatch: request auth user 200 49ms
+05g-unmatch: request rest likes 200 47ms
+05g-unmatch: request rest rpc/yes_to_for 200 14ms
+05g-unmatch: request rest rpc/yes_to_for 200 14ms
+05g-unmatch: request rest rpc/like_member 200 39ms
+05g-unmatch: request auth user 200 18ms
+05g-unmatch: request rest photos 200 7ms
+05g-unmatch: request storage object/sign/photos 200 20ms
+05g-unmatch: request rest notifications 200 8ms
+05g-unmatch: request rest notifications 200 9ms
+05g-unmatch: request rest notifications 200 31ms
+05g-unmatch: request rest rpc/my_matches 200 23ms
+05g-unmatch: request rest notifications 200 39ms
+05g-unmatch: request rest notifications 200 18ms
+05g-unmatch: request rest rpc/ended_matches 200 14ms
+05g-unmatch: screen messages ready 79ms after opening
+05g-unmatch: request rest match_mutes 200 13ms
+05g-unmatch: request rest messages 200 19ms
+05g-unmatch: request rest plans 200 22ms
+05g-unmatch: request rest rpc/my_matches 200 27ms
+05g-unmatch: screen chat ready 42ms after opening
+05g-unmatch: request rest rpc/get_profile_card 200 10ms
+05g-unmatch: request auth user 200 27ms
+05g-unmatch: request rest rpc/yes_to_for 200 9ms
+05g-unmatch: request rest stops 200 18ms
+05g-unmatch: request rest match_mutes 200 21ms
+05g-unmatch: request rest rpc/unmatch 204 32ms
+05g-unmatch: request rest notifications 200 28ms
+05g-unmatch: request rest notifications 200 31ms
+05g-unmatch: request rest rpc/my_matches 200 37ms
+05g-unmatch: request rest rpc/ended_matches 200 24ms
+05g-unmatch: request rest match_mutes 200 19ms
+05g-unmatch: screen messages ready 86ms after opening
+05g-unmatch: request rest notifications 200 52ms
+05g-unmatch: request rest notifications 200 22ms
+05g-unmatch: request rest notifications 200 19ms
+05g-unmatch: request rest notifications 200 16ms
+05g-unmatch: request rest notifications 200 12ms
+05g-unmatch: request rest profiles 200 68ms
+05g-unmatch: request rest notifications 200 127ms
+05g-unmatch: request rest notifications 200 137ms
+05g-unmatch: request rest photos 200 164ms
+05g-unmatch: request rest stops 200 148ms
+05g-unmatch: image me hero 44ms from disk
+05g-unmatch: request rest profiles 200 22ms
+05g-unmatch: request rest stops 200 23ms
+05f-travel-schedule: request rest rpc/crossroads 200 537ms
+05f-travel-schedule: request rest profiles 200 558ms
+05f-travel-schedule: request rest rpc/has_app_access 200 564ms
+05f-travel-schedule: request auth user 200 579ms
+05f-travel-schedule: screen crossroads ready 604ms after opening (first screen, 655ms after app start)
+05f-travel-schedule: request auth user 200 52ms
+05f-travel-schedule: request rest likes 200 40ms
+05f-travel-schedule: request rest profiles 200 38ms
+05f-travel-schedule: request rest notifications 200 27ms
+05f-travel-schedule: request rest notifications 200 31ms
+05f-travel-schedule: request auth user 200 33ms
+05f-travel-schedule: request storage object/sign/photos 200 37ms
+05f-travel-schedule: request rest rpc/yes_to_for 200 23ms
+05f-travel-schedule: request rest profiles 200 23ms
+05f-travel-schedule: request rest photos 200 24ms
+05f-travel-schedule: request rest stops 200 20ms
+05f-travel-schedule: request rest notifications 200 14ms
+05f-travel-schedule: request rest notifications 200 19ms
+05f-travel-schedule: request storage object/sign/photos 200 11ms
+05f-travel-schedule: image me hero 32ms from disk
+05f-travel-schedule: request rest profiles 200 18ms
+05f-travel-schedule: request rest stops 200 16ms
+05f-travel-schedule: request rest rpc/search_cities 200 18ms
+05f-travel-schedule: request rest cities 200 8ms
+05f-travel-schedule: request rest stops 201 18ms
+05f-travel-schedule: request rest stops 200 17ms
+05f-travel-schedule: request rest stops 204 18ms
+05h-sign-out-in: request rest profiles 200 125ms
+05h-sign-out-in: request rest rpc/has_app_access 200 119ms
+05h-sign-out-in: request rest rpc/has_app_access 200 134ms
+05h-sign-out-in: request rest rpc/crossroads 200 126ms
+05h-sign-out-in: screen crossroads ready 188ms after opening (first screen, 243ms after app start)
+05h-sign-out-in: request rest rpc/crossroads 200 156ms
+05h-sign-out-in: request auth user 200 198ms
+05h-sign-out-in: request rest profiles 200 165ms
+05h-sign-out-in: request rest likes 200 22ms
+05h-sign-out-in: request auth user 200 36ms
+05h-sign-out-in: request rest profiles 200 69ms
+05h-sign-out-in: request auth user 200 53ms
+05h-sign-out-in: request rest likes 200 47ms
+05h-sign-out-in: request auth user 200 37ms
+05h-sign-out-in: request rest notifications 200 29ms
+05h-sign-out-in: request rest notifications 200 23ms
+05h-sign-out-in: request storage object/sign/photos 200 42ms
+05h-sign-out-in: request rest rpc/yes_to_for 200 27ms
+05h-sign-out-in: request rest rpc/yes_to_for 200 22ms
+05h-sign-out-in: request rest profiles 200 36ms
+05h-sign-out-in: request rest photos 200 33ms
+05h-sign-out-in: request rest notifications 200 26ms
+05h-sign-out-in: request rest stops 200 40ms
+05h-sign-out-in: request rest notifications 200 36ms
+05h-sign-out-in: request storage object/sign/photos 200 17ms
+05h-sign-out-in: image me hero 95ms from disk
+05h-sign-out-in: request auth logout 204 27ms
+05h-sign-out-in: request auth otp 200 45ms
+05i-code-back-in: request auth verify 200 47ms
+05i-code-back-in: request rest photos 200 107ms
+05i-code-back-in: request rest profiles 200 113ms
+05i-code-back-in: request rest notifications 200 100ms
+05i-code-back-in: request rest notifications 200 92ms
+05i-code-back-in: request rest stops 200 111ms
+05i-code-back-in: request rest rpc/has_app_access 200 86ms
+05i-code-back-in: request rest profiles 200 82ms
+05i-code-back-in: request auth user 200 96ms
+05i-code-back-in: request rest rpc/crossroads 200 90ms
+05i-code-back-in: screen crossroads ready 155ms after opening
+05i-code-back-in: request rest profiles 200 26ms
+05i-code-back-in: request auth user 200 37ms
+05i-code-back-in: request rest likes 200 52ms
+05i-code-back-in: request auth user 200 24ms
+05i-code-back-in: request rest notifications 200 17ms
+05i-code-back-in: request rest notifications 200 13ms
+05i-code-back-in: request storage object/sign/photos 200 27ms
+05i-code-back-in: request rest rpc/yes_to_for 200 15ms
+05i-code-back-in: request auth user 200 103ms
+05i-code-back-in: request rest rpc/crossroads 200 83ms
+05i-code-back-in: request rest profiles 200 98ms
+05i-code-back-in: request rest profiles 200 17ms
+05i-code-back-in: request rest rpc/has_app_access 200 118ms
+05i-code-back-in: screen crossroads ready 158ms after opening (first screen, 272ms after app start)
+05i-code-back-in: request auth user 200 27ms
+05i-code-back-in: request rest likes 200 40ms
+05i-code-back-in: request rest notifications 200 21ms
+05i-code-back-in: request auth user 200 40ms
+05i-code-back-in: request rest notifications 200 35ms
+05i-code-back-in: request rest rpc/yes_to_for 200 28ms
+05i-code-back-in: request storage object/sign/photos 200 33ms
+05i-code-back-in: request rest stops 200 24ms
+05i-code-back-in: request rest profiles 200 48ms
+05i-code-back-in: request rest photos 200 37ms
+05i-code-back-in: request rest notifications 200 33ms
+05i-code-back-in: request rest notifications 200 53ms
+05i-code-back-in: request storage object/sign/photos 200 12ms
+05i-code-back-in: image me hero 524ms from none
+06-delete-account: request auth user 200 587ms
+06-delete-account: request rest rpc/has_app_access 200 580ms
+06-delete-account: request rest rpc/crossroads 200 570ms
+06-delete-account: request rest profiles 200 575ms
+06-delete-account: screen crossroads ready 627ms after opening (first screen, 683ms after app start)
+06-delete-account: request auth user 200 13ms
+06-delete-account: request rest likes 200 38ms
+06-delete-account: request auth user 200 74ms
+06-delete-account: request rest profiles 200 88ms
+06-delete-account: request rest notifications 200 63ms
+06-delete-account: request rest notifications 200 61ms
+06-delete-account: request storage object/sign/photos 200 57ms
+06-delete-account: request rest rpc/yes_to_for 200 9ms
+06-delete-account: request rest profiles 200 46ms
+06-delete-account: request rest photos 200 39ms
+06-delete-account: request rest stops 200 33ms
+06-delete-account: request rest notifications 200 27ms
+06-delete-account: request rest notifications 200 19ms
+06-delete-account: request storage object/sign/photos 200 13ms
+06-delete-account: image me hero 66ms from disk
+06-delete-account: request auth logout 403 6ms
