@@ -67,7 +67,7 @@ export default function PlanCard({ plan, me, name, answer, onChange, onSuggest }
         </View>)}
       {plan.status === 'accepted' && !past && (
         <View style={c.actions}>
-          <Link t="Share My Date" solid onPress={() => sendToFriend(shareText(plan, name))} />
+          <Link t="Share with a friend" solid onPress={() => sendToFriend(shareText(plan, name))} />
           <Link t="Add to calendar" onPress={() => addToCalendar(plan, name)} />
           <Link t="Get a ride" onPress={() => Linking.openURL(uberLink(plan))} />
           <Link t="Directions" onPress={() => Linking.openURL(mapsLink(plan))} />
