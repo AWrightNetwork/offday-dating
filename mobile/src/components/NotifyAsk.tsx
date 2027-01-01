@@ -12,7 +12,9 @@ import { C } from '../lib/motionTokens';
 
 export const NOTIFY_ASK_KEY = 'offday.notifyAskDismissed';
 
-export default function NotifyAsk() {
+/** where: Crossroads (members) or the waiting screen (applicants: the one thing they're waiting for is the
+ *  "you're in" notification, so that's what it offers). */
+export default function NotifyAsk({ where = 'crossroads' }: { where?: 'crossroads' | 'pending' } = {}) {
   const [state, setState] = useState<PushState | 'hidden' | 'done' | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -34,8 +36,9 @@ export default function NotifyAsk() {
   async function notNow() { setState('hidden'); await AsyncStorage.setItem(NOTIFY_ASK_KEY, new Date().toISOString()).catch(() => {}); }
   return (
     <View style={s.card}>
-      <Text style={s.title} accessibilityRole="header">Know when someone lands on your dates</Text>
+      <Text style={s.title} accessibilityRole="header">{where === 'pending' ? 'Know the moment you’re in' : 'Know when someone lands on your dates'}</Text>
       <Text style={s.body}>{denied ? 'Notifications are turned off for Off Day in your phone’s settings. Turn them on there to hear about new crossroads, matches and messages.'
+        : where === 'pending' ? 'We’ll tell you when your profile is approved, then about new crossroads, matches and messages. Message text never shows on your lock screen.'
         : 'New crossroads, matches, messages and off-day plans. Message text never shows on your lock screen.'}</Text>
       <View style={s.row}>
         <Press onPress={denied ? () => Linking.openSettings() : turnOn} busy={busy} accessibilityRole="button" style={s.on}>

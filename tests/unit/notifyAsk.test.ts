@@ -9,4 +9,7 @@ assert.doesNotMatch(ask.replace(/async function turnOn[\s\S]*?\n  \}/, ''), /ena
 assert.match(ask, /AsyncStorage\.setItem\(NOTIFY_ASK_KEY/, '"Not now" is remembered on this phone');
 assert.match(ask, /p === 'on' \|\| p === 'unavailable'/, 'hidden when already on, or on a phone that cannot get notifications');
 assert.match(ask, /Message text never shows on your lock screen/, 'says what is and is not shown');
+const pending = readFileSync(new URL('../../mobile/src/app/pending.tsx', import.meta.url), 'utf8');
+assert.match(pending, /<NotifyAsk where="pending" \/>/, 'the waiting screen offers the notification it promises');
+assert.match(ask, /Know the moment you’re in/, 'in the applicant\'s terms');
 console.log('notifyAsk: all checks passed');
