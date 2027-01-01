@@ -23,6 +23,7 @@ select
   (select coalesce(string_agg(p.proname, ', ' order by p.proname), '') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public' and p.prorettype <> 'trigger'::regtype
        and has_function_privilege('authenticated', p.oid, 'execute')
-       and p.proname not in ('is_admin', 'has_app_access', 'can_send_in', 'can_view_photo_owner', 'search_cities', 'guess_cities')
+       and p.proname not in ('is_admin', 'has_app_access', 'can_send_in', 'can_view_photo_owner', 'search_cities', 'guess_cities',
+                             'forget_device_push')   -- W2 part 4: callable signed out by design
        and p.prosrc not like '%require_app_access%'
        and not (p.proname like 'admin\_%' and p.prosrc like '%is_admin()%'))                     as ungated_member_functions;

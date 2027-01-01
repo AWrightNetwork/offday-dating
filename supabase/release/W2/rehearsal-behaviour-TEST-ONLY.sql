@@ -6,6 +6,11 @@ set local offday.allow_any_status = 'on';
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-00000000c2a1', 'w2-ana@team.test'), ('00000000-0000-4000-8000-00000000c2b1', 'w2-ben@team.test'),
   ('00000000-0000-4000-8000-00000000c2c1', 'w2-wait@outside.test');
+insert into public.profiles (id, first_name, birth_date, mode, terms_version, status) values
+  ('00000000-0000-4000-8000-00000000c2a1', 'Ana', '1990-01-01', 'both', '2026-11-30', 'approved'),
+  ('00000000-0000-4000-8000-00000000c2b1', 'Ben', '1990-01-01', 'both', '2026-11-30', 'approved'),
+  ('00000000-0000-4000-8000-00000000c2c1', 'Wes', '1990-01-01', 'both', '2026-11-30', 'approved')
+  on conflict (id) do nothing;
 insert into public.app_access (email, note) values ('w2-ana@team.test', 'rehearsal'), ('w2-ben@team.test', 'rehearsal');
 create temp table r (k text, v text) on commit drop; grant all on r to authenticated, anon;
 -- Ana registers and keeps a forget code.
