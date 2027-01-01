@@ -6,9 +6,26 @@ export const OFF_DAY_MIN = 20;
 /** Examples shown under the box, to read, not to copy: a member's own words make better openers. Fictional. */
 export const OFF_DAY_EXAMPLES = [
   'Sleep till ten, find the diner the locals swear by, then a long walk somewhere I’ve never been.',
-  'Record shops, a late lunch and whatever show is on that night, as long as I’m not working it.',
-  'Hotel gym, a farmers market, then a nap I’ll pretend was an accident.',
+  'Up early for a trail run, the biggest breakfast in town, then an afternoon of doing absolutely nothing.',
+  'A museum nobody’s heard of, a secondhand bookshop and dinner somewhere I had to book weeks ahead.',
+  'Room service, a long bath and a video call with my kids before the next flight.',
+  'Find a pickup game or a climbing gym, then wings and whatever game is on.',
+  'Record shops, a late lunch and somebody else’s show, as long as I’m not working it.',
 ] as const;
+/** Three at a time, so the screen stays short; "More ideas" shows the next three. */
+export function offDayExamples(page: number): string[] {
+  const n = OFF_DAY_EXAMPLES.length, start = ((page % 2) + 2) % 2 * 3;
+  return [0, 1, 2].map((i) => OFF_DAY_EXAMPLES[(start + i) % n]);
+}
+
+/** The box's limit for new answers. Longer answers written before stay, shown smaller. */
+export const OFF_DAY_MAX = 300;
+
+/** Type size for the answer on a full profile, so a long one doesn't swamp the page (31 Dec). [size, lineHeight] */
+export function offDayQuoteSize(text: string | null | undefined): [number, number] {
+  const n = offDayLength(text);
+  return n <= 110 ? [27, 35] : n <= 200 ? [23, 31] : [20, 28];
+}
 
 export function offDayLength(text: string | null | undefined): number { return (text ?? '').trim().length; }
 export function offDayOk(text: string | null | undefined): boolean { return offDayLength(text) >= OFF_DAY_MIN; }

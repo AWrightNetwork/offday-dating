@@ -1,4 +1,5 @@
 'use client';
+import { offDayQuoteSize } from '@/lib/offDay';
 import { useState } from 'react';
 import Link from 'next/link';
 import type { Card } from '@/lib/format';
@@ -66,7 +67,7 @@ export default function ProfileView({ card, preview = false }: { card: Card; pre
       {card.bio && (
         <section className="pv-bio">
           <div className="pv-k">{name.toUpperCase()}’S PERFECT OFF DAY</div>
-          <p>“{card.bio}”</p>
+          <p style={{ fontSize: offDayQuoteSize(card.bio)[0], lineHeight: `${offDayQuoteSize(card.bio)[1]}px` }}>“{card.bio}”</p>
         </section>
       )}
 

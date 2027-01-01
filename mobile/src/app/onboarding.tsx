@@ -3,7 +3,7 @@
 // 2 Your work (industry, department, role, and who shouldn't see you); 3 Photos (at least one); 4 Where you'll be
 // (the travel schedule editor; can be skipped); 5 Your perfect off day, then the profile goes to the team for review
 // (submit_for_review). The step is remembered on the phone, so leaving and coming back resumes where you were.
-import { OFF_DAY_EXAMPLES, offDayHint, offDayOk } from '../../../lib/offDay';
+import { OFF_DAY_MAX, offDayExamples, offDayHint, offDayOk } from '../../../lib/offDay';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance, Image } from 'react-native';
 import { router } from 'expo-router';
@@ -50,6 +50,7 @@ export default function Onboarding() {
   const [hideTour, setHideTour] = useState(true); const [hideCompany, setHideCompany] = useState(false);
   const [photoCount, setPhotoCount] = useState(0);
   const [bio, setBio] = useState('');
+  const [ideas, setIdeas] = useState(0);   // which three examples show
   const [payoff, setPayoff] = useState<{ dates: number; cities: number; people: number | null; approved: boolean } | null>(null);
   const scroller = useRef<ScrollViewInstance>(null);
   const reveal = useMemo(() => revealAboveKeyboard(scroller), []);
@@ -206,12 +207,12 @@ export default function Onboarding() {
         {step === 4 && <>
           <Text style={s.h1} accessibilityRole="header">Your perfect off day</Text>
           <Text style={s.sub}>Beyond your photos and your route: how you like to spend a free day. It’s what people read first, and the easiest thing to message you about.</Text>
-          <Text style={s.label}>My perfect off day</Text>
-          <TextInput style={[s.input, s.area]} multiline maxLength={500} placeholder="Sleep in, find the best tacos in town, catch someone else's show…" placeholderTextColor="#9a9db0" value={bio} onChangeText={setBio} accessibilityLabel="My perfect off day" testID="bio" />
+          <TextInput style={[s.input, s.area]} multiline maxLength={OFF_DAY_MAX} placeholder="Sleep in, find the best tacos in town, catch someone else's show…" placeholderTextColor="#9a9db0" value={bio} onChangeText={setBio} accessibilityLabel="My perfect off day" testID="bio" />
           <Text style={[s.hint, offDayOk(bio) && { color: C.good }]} accessibilityLiveRegion="polite">{offDayHint(bio)}</Text>
           <View style={s.examples} accessibilityLabel="Examples">
             <Text style={s.k}>FOR EXAMPLE</Text>
-            {OFF_DAY_EXAMPLES.map((x) => <Text key={x} style={s.example}>“{x}”</Text>)}
+            {offDayExamples(ideas).map((x) => <Text key={x} style={s.example}>“{x}”</Text>)}
+            <Press onPress={() => setIdeas((n) => n + 1)} accessibilityRole="button" hitSlop={8}><Text style={s.moreIdeas}>More ideas</Text></Press>
           </View>
           <Nav back={() => setStep(3)}><ActionButton label="Finish" disabled={!offDayOk(bio)} style={{ flex: 1 }} onAction={toPayoff} /></Nav>
         </>}
@@ -252,6 +253,7 @@ function Nav({ back, children }: { back: () => void; children: React.ReactNode }
 const MORE_DATES_BELOW = 5;
 const s = StyleSheet.create({
   k: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, color: C.mute },
+  moreIdeas: { fontSize: 15, fontWeight: '800', color: C.blueInk, paddingTop: 4 },
   examples: { backgroundColor: C.soft, borderRadius: 14, padding: 14, gap: 8, marginTop: 4 },
   example: { fontSize: 15, lineHeight: 21, color: C.ink, fontStyle: 'italic' },
   more: { backgroundColor: C.tint, borderRadius: 18, padding: 16, gap: 6, marginTop: 12 },

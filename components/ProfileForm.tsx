@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { offDayHint, offDayOk, offDaySaveOk } from '@/lib/offDay';
+import { OFF_DAY_MAX, offDayHint, offDayOk, offDaySaveOk } from '@/lib/offDay';
 import Link from 'next/link';
 import { useReference } from './useReference';
 import CityPicker from './CityPicker';
@@ -57,7 +57,7 @@ export default function ProfileForm({ initial, isNew, onSave, saving }: {
       </div>
       <CityPicker label="Home base" value={v.home_city_id} onChange={(id) => set('home_city_id', id)} placeholder="Search any city" />
       <label className="field" htmlFor="bio"><span>My perfect off day</span>
-        <textarea id="bio" maxLength={500} placeholder="Sleep past call time, find the best tacos in town…" value={v.bio} onChange={(e) => set('bio', e.target.value)} aria-describedby="bio-hint" />
+        <textarea id="bio" maxLength={OFF_DAY_MAX} placeholder="Sleep past call time, find the best tacos in town…" value={v.bio} onChange={(e) => set('bio', e.target.value)} aria-describedby="bio-hint" />
         <small id="bio-hint" aria-live="polite" className={offDayOk(v.bio) ? 'ok' : undefined}>{offDayHint(v.bio)}</small>
       </label>
       {isNew && (

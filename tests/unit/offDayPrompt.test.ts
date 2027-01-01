@@ -28,7 +28,7 @@ for (const [name, p] of [['web setup', 'app/onboarding/page.tsx'], ['app setup',
   assert.ok(t.includes("'Your off day'] as const"), `${name}: the progress label names the step`);
   assert.ok(t.includes('disabled={!offDayOk(bio)}'), `${name}: Finish waits for 20 characters`);
   assert.ok(/toPayoff\([^)]*\) \{\n(?:[^\n]*\n)?[^\n]*offDayOk\(bio\)/.test(t), `${name}: and the save refuses a short one`);
-  assert.ok(t.includes('OFF_DAY_EXAMPLES.map'), `${name}: shows the examples`);
+  assert.ok(t.includes('offDayExamples(ideas).map') && t.includes('More ideas'), `${name}: shows the examples, three at a time`);
   assert.ok(t.includes('offDayHint(bio)'), `${name}: live hint`);
 }
 for (const [name, p] of [['web editor', 'components/ProfileForm.tsx'], ['app editor', 'mobile/src/components/ProfileForm.tsx']] as const) {
@@ -39,4 +39,11 @@ for (const [name, p] of [['web Me', 'components/MeHero.tsx'], ['app Me', 'mobile
   const t = read(p);
   assert.ok(t.includes('!offDayOk(card.bio)') && t.includes('Add your perfect off day') && t.includes('Write yours'), `${name}: the gentle nudge`);
 }
+import { offDayExamples, offDayQuoteSize, OFF_DAY_MAX } from '../../lib/offDay';
+assert.equal(new Set([...offDayExamples(0), ...offDayExamples(1)]).size, 6, 'two pages show all six');
+assert.deepEqual(offDayExamples(2), offDayExamples(0));
+for (const x of OFF_DAY_EXAMPLES) assert.ok(x.length <= OFF_DAY_MAX);
+assert.deepEqual(offDayQuoteSize('x'.repeat(80)), [27, 35]);
+assert.deepEqual(offDayQuoteSize('x'.repeat(180)), [23, 31]);
+assert.deepEqual(offDayQuoteSize('x'.repeat(400)), [20, 28], 'a long older answer is set smaller');
 console.log('offDayPrompt: all checks passed');

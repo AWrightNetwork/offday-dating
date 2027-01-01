@@ -1,6 +1,7 @@
 // Native twin of components/ProfileView.tsx (stage 4, approved 19 Dec): an immersive, photo-led profile. The first
 // photo fills the top of the screen with the name on it; then where you cross paths, their perfect off day set large,
 // further photos edge to edge, and work. Lifestyle details and prompts are a later, separately approved stage.
+import { offDayQuoteSize } from '../../../lib/offDay';
 import { useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import CachedPhoto from './Photo';
@@ -84,7 +85,7 @@ export default function ProfileView({ card, preview = false }: { card: Card; pre
       {card.bio ? (
         <View style={s.bio}>
           <Text style={s.k}>{name.toUpperCase()}’S PERFECT OFF DAY</Text>
-          <Text style={s.quote}>“{card.bio}”</Text>
+          <Text style={[s.quote, { fontSize: offDayQuoteSize(card.bio)[0], lineHeight: offDayQuoteSize(card.bio)[1] }]}>“{card.bio}”</Text>
         </View>
       ) : <View style={{ height: 24 }} />}
 
