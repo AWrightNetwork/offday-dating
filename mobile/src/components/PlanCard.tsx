@@ -60,9 +60,10 @@ export default function PlanCard({ plan, me, name, answer, onChange, onSuggest }
       <Text style={[c.status, plan.status === 'accepted' && { color: C.good }]}>{label}</Text>
       {plan.status === 'proposed' && !mine && (
         <View style={c.actions}>
-          <ActionButton label={acceptLabel(plan)} done="Accepted" onAction={() => respond('accepted')} style={c.btn} />
-          {onSuggest && <Link t="Suggest another time" onPress={() => onSuggest(plan)} />}
-          <ActionButton label="Can't make it" done="Sent" variant="ghost" onAction={() => respond('declined')} style={c.btn} />
+          {/* Accept on its own row, then the two other answers side by side at the same size (as on the website, 31 Dec). */}
+          <ActionButton label={acceptLabel(plan)} done="Accepted" onAction={() => respond('accepted')} style={[c.btn, c.full]} />
+          {onSuggest && <Press onPress={() => onSuggest(plan)} accessibilityRole="button" style={c.half}><Text style={c.smallT}>Suggest another time</Text></Press>}
+          <ActionButton label="Can't make it" done="Sent" variant="ghost" onAction={() => respond('declined')} style={c.half} />
         </View>)}
       {plan.status === 'accepted' && !past && (
         <View style={c.actions}>
@@ -99,6 +100,8 @@ const c = StyleSheet.create({
   status: { alignSelf: 'flex-start', marginTop: 10, backgroundColor: '#fff', borderRadius: 999, paddingVertical: 5, paddingHorizontal: 12, fontSize: 13, fontWeight: '800', color: C.blueInk, overflow: 'hidden' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   btn: { flexGrow: 1 },
+  full: { flexBasis: '100%' },
+  half: { flexGrow: 1, flexBasis: 0, minWidth: 140, height: 48, borderRadius: 14, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   small: { height: 40, borderRadius: 12, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   solid: { backgroundColor: C.blue }, ghost: { backgroundColor: '#fff' },
   smallT: { fontWeight: '700', fontSize: 14, color: C.blueInk },
