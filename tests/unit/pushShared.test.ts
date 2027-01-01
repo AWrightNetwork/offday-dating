@@ -1,0 +1,40 @@
+// Notifications never carry over between members on one phone (31 Dec). The rules, case by case.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { shouldFinishPush, shouldReleasePhone, askDismissedFor, askDismissValue } from '../../mobile/src/lib/pushDecision';
+const A = 'aaaa', B = 'bbbb';
+
+// A asked on this phone, declined the prompt, then allowed in Settings: finish for A.
+assert.equal(shouldFinishPush({ wanted: A, token: null, uid: A, granted: true }), true);
+// Still not allowed in Settings: nothing.
+assert.equal(shouldFinishPush({ wanted: A, token: null, uid: A, granted: false }), false);
+// Already on: nothing.
+assert.equal(shouldFinishPush({ wanted: A, token: 'tok', uid: A, granted: true }), false);
+// The phone allows notifications (A allowed them), A signed out, B signs in: B is never signed up.
+assert.equal(shouldFinishPush({ wanted: null, token: null, uid: B, granted: true }), false, 'sign-out forgot A\'s wish');
+// Even if A's wish were somehow left behind, B is not A.
+assert.equal(shouldFinishPush({ wanted: A, token: null, uid: B, granted: true }), false, 'never acts for another member');
+// Nobody signed in: nothing.
+assert.equal(shouldFinishPush({ wanted: A, token: null, uid: null, granted: true }), false);
+
+// On every sign-in the phone is released from anyone else, if it could show notifications at all.
+assert.equal(shouldReleasePhone({ uid: B, granted: true }), true);
+assert.equal(shouldReleasePhone({ uid: B, granted: false }), false, 'a phone that blocks notifications shows none anyway');
+assert.equal(shouldReleasePhone({ uid: null, granted: true }), false);
+
+// Wiring: sign-out forgets both the token and the wish; each sign-in releases the phone.
+const push = readFileSync(new URL('../../mobile/src/lib/push.ts', import.meta.url), 'utf8');
+const session = readFileSync(new URL('../../mobile/src/lib/session.tsx', import.meta.url), 'utf8');
+const disable = push.slice(push.indexOf('export async function disablePush'), push.indexOf('export async function finishPushIfAllowed'));
+assert.match(disable, /removeItem\(TOKEN_KEY\)/); assert.match(disable, /removeItem\(WANTED_KEY\)/);
+assert.match(push.slice(push.indexOf('export async function signOutHere')), /await disablePush\(\);\n  await clearShownNotifications\(\)/, 'sign-out forgets the phone, then clears shown notifications');
+assert.match(session, /if \(event === 'SIGNED_IN'\) releasePhoneFromOthers\(session\?\.user\.id \?\? null\)/);
+assert.match(push.slice(push.indexOf('export async function releasePhoneFromOthers')), /rpc\('release_device_push'/);
+assert.doesNotMatch(push.slice(push.indexOf('export async function releasePhoneFromOthers')), /register_device_push|requestPermissionsAsync/, 'release adds nothing and never prompts');
+// "Not now" to the notification ask belongs to the member who said it.
+const saidA = askDismissValue(A, new Date('2026-12-31T12:00:00Z'));
+assert.equal(askDismissedFor(saidA, A), true, 'A is not asked again');
+assert.equal(askDismissedFor(saidA, B), false, 'B on the same phone is still asked once');
+assert.equal(askDismissedFor('2026-12-31T12:00:00.000Z', A), false, 'an old bare date counts for nobody');
+assert.equal(askDismissedFor(saidA, null), false);
+console.log('pushShared: all checks passed');

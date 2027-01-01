@@ -60,9 +60,10 @@ export default function PlanCard({ plan, me, name, answer, onChange, onSuggest }
       <Text style={[c.status, plan.status === 'accepted' && { color: C.good }]}>{label}</Text>
       {plan.status === 'proposed' && !mine && (
         <View style={c.actions}>
-          <ActionButton label={acceptLabel(plan)} done="Accepted" onAction={() => respond('accepted')} style={c.btn} />
-          {onSuggest && <Link t="Suggest another time" onPress={() => onSuggest(plan)} />}
-          <ActionButton label="Can't make it" done="Sent" variant="ghost" onAction={() => respond('declined')} style={c.btn} />
+          {/* Accept on its own row, then the two other answers side by side at the same size (as on the website, 31 Dec). */}
+          <ActionButton label={acceptLabel(plan)} done="Accepted" onAction={() => respond('accepted')} style={[c.btn, c.full]} />
+          {onSuggest && <Press onPress={() => onSuggest(plan)} accessibilityRole="button" style={c.half}><Text style={c.halfT}>Suggest another time</Text></Press>}
+          <ActionButton label="Can't make it" done="Sent" variant="ghost" onAction={() => respond('declined')} style={c.half} />
         </View>)}
       {plan.status === 'accepted' && !past && (
         <View style={c.actions}>
@@ -84,7 +85,8 @@ export default function PlanCard({ plan, me, name, answer, onChange, onSuggest }
         <View style={c.doneRow}><Text style={c.small2}>{met ? 'Glad you met.' : 'Thanks for telling us.'}</Text>
           <Press onPress={() => setMet(undefined)} accessibilityRole="button" style={c.linkish}><Text style={c.linkishT}>Change</Text></Press></View>)}
       {(plan.status === 'accepted' || (plan.status === 'proposed' && mine)) && !due && (
-        <Press onPress={() => respond('cancelled')} accessibilityRole="button" style={c.cancel}><Text style={c.cancelT}>Cancel plan</Text></Press>)}
+        // Same busy button as the website's Cancel plan: answers at once, a spinner if slow, ignores a second tap.
+        <ActionButton label="Cancel plan" variant="link" onAction={() => respond('cancelled')} style={c.cancel} />)}
       {msg ? <Text style={c.small2} accessibilityLiveRegion="polite">{msg}</Text> : null}
     </View>
   );
@@ -99,6 +101,9 @@ const c = StyleSheet.create({
   status: { alignSelf: 'flex-start', marginTop: 10, backgroundColor: '#fff', borderRadius: 999, paddingVertical: 5, paddingHorizontal: 12, fontSize: 13, fontWeight: '800', color: C.blueInk, overflow: 'hidden' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   btn: { flexGrow: 1 },
+  full: { flexBasis: '100%' },
+  halfT: { fontSize: 17, fontWeight: '600', color: C.blueInk },   // same as the action button's label beside it
+  half: { flexGrow: 1, flexBasis: 0, minWidth: 140, height: 48, borderRadius: 14, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   small: { height: 40, borderRadius: 12, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   solid: { backgroundColor: C.blue }, ghost: { backgroundColor: '#fff' },
   smallT: { fontWeight: '700', fontSize: 14, color: C.blueInk },
@@ -107,5 +112,5 @@ const c = StyleSheet.create({
   small2: { fontSize: 13, color: C.mute },
   doneRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
   linkish: { minHeight: 32, justifyContent: 'center', paddingHorizontal: 4 }, linkishT: { fontWeight: '700', color: C.blueInk, textDecorationLine: 'underline' },
-  cancel: { marginTop: 4, alignSelf: 'flex-start', justifyContent: 'center' }, cancelT: { color: C.mute, fontSize: 13, fontWeight: '700', textDecorationLine: 'underline' },
+  cancel: { marginTop: 4 },
 });

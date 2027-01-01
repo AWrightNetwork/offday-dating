@@ -18,3 +18,7 @@
 .payoff-n { font-size: 44px; font-weight: 900; line-height: 1; }
 .payoff-card b { display: block; font-size: 17px; }
 .payoff-card small { display: block; opacity: .9; font-size: 14px; margin-top: 4px; }
+
+/* End of setup with few dates (31 Dec): invite the rest of the next few months. */
+.note.more-dates { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; color: var(--ink); font-weight: 500; margin-top: 12px; }
+.note.more-dates b { font-weight: 800; }

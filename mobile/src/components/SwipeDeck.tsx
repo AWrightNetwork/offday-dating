@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import CachedPhoto, { photoShape } from './Photo';
+import { usePhotoFailed } from '../lib/usePhotoFailed';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { follow, verdict, tilt } from '../../../lib/swipe';
@@ -51,14 +52,16 @@ function useShapes(urls: string[]) {
   return shapes;
 }
 
-function Photo({ uri, shape, top, width, tone, initial }: { uri?: string; shape?: number; top: number; width: number; tone: string; initial: string }) {
-  if (!uri) return <View style={[StyleSheet.absoluteFill, s.center, { backgroundColor: tone }]}><Text style={s.ini}>{initial}</Text></View>;
+function Photo({ uri, shape, top, width, tone, initial, shown, fail }: { uri?: string; shape?: number; top: number; width: number; tone: string; initial: string;
+  shown: (u?: string) => u is string; fail: (u: string) => void }) {
+  // A photo that fails to load shows the letter, as with no photo (31 Dec; web twin in components/SwipeDeck.tsx).
+  if (!shown(uri)) return <View style={[StyleSheet.absoluteFill, s.center, { backgroundColor: tone }]}><Text style={s.ini}>{initial}</Text></View>;
   const fit = shape ? photoFit(shape, 1) : 'fill';
-  if (fit === 'fill') return <CachedPhoto uri={uri} style={StyleSheet.absoluteFill} perfLabel="discover photo" />;
+  if (fit === 'fill') return <CachedPhoto uri={uri} style={StyleSheet.absoluteFill} perfLabel="discover photo" onError={() => fail(uri)} />;
   // Square and landscape photos: the 4:5 card on a dark ground, so nothing important is cropped away.
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: '#141a2e' }]}>
-      <CachedPhoto uri={uri} perfLabel="discover photo"
+      <CachedPhoto uri={uri} perfLabel="discover photo" onError={() => fail(uri)}
         style={{ position: 'absolute', left: 16, top, width: width - 32, aspectRatio: 4 / 5, borderRadius: 24 }} />
     </View>
   );
@@ -69,6 +72,7 @@ export default function SwipeDeck({ cards, photos, busy, onDecide, onOpen }: {
 }) {
   const { width: screenW, height: screenH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const { shown, fail } = usePhotoFailed();
   const L = deckLayout(screenH, insets.bottom);
   const top = cards[0], next = cards[1];
   const x = useRef(new Animated.Value(0)).current;
@@ -131,7 +135,7 @@ export default function SwipeDeck({ cards, photos, busy, onDecide, onOpen }: {
   return (
     <View style={StyleSheet.absoluteFill}>
       {next && <View style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Photo uri={nextUri} shape={nextUri ? shapes[nextUri] : undefined} top={cardTop} width={screenW} tone={TONES[next.first_name.length % TONES.length]} initial={next.first_name.charAt(0)} /></View>}
+        <Photo uri={nextUri} shape={nextUri ? shapes[nextUri] : undefined} top={cardTop} width={screenW} tone={TONES[next.first_name.length % TONES.length]} initial={next.first_name.charAt(0)} shown={shown} fail={fail} /></View>}
       <Animated.View key={top.id} {...pan.panHandlers}
         style={[StyleSheet.absoluteFill, { opacity: fade, transform: calm ? [{ translateX: x }] : [{ translateX: x }, { rotate }] }]}
         accessible accessibilityLabel={`${top.first_name}, ${top.age}. Photo ${i + 1} of ${Math.max(1, paths.length)}. Swipe right to like, left to pass.`}
@@ -141,7 +145,7 @@ export default function SwipeDeck({ cards, photos, busy, onDecide, onOpen }: {
           const a = e.nativeEvent.actionName;
           if (a === 'activate') onOpen?.(top); else if (a === 'increment') go(1); else if (a === 'decrement') go(-1); else commit(a === 'like');
         }}>
-        <Photo uri={urls[i]} shape={urls[i] ? shapes[urls[i]!] : undefined} top={cardTop} width={screenW} tone={TONES[top.first_name.length % TONES.length]} initial={top.first_name.charAt(0)} />
+        <Photo uri={urls[i]} shape={urls[i] ? shapes[urls[i]!] : undefined} top={cardTop} width={screenW} tone={TONES[top.first_name.length % TONES.length]} initial={top.first_name.charAt(0)} shown={shown} fail={fail} />
         <LinearGradient pointerEvents="none" colors={['rgba(8,12,26,0.6)', 'rgba(8,12,26,0)']} style={[s.fade, { top: 0, height: insets.top + 130 }]} />
         <LinearGradient pointerEvents="none" colors={['rgba(8,12,26,0)', 'rgba(8,12,26,0.78)', 'rgba(8,12,26,0.96)']} locations={[0, 0.42, 0.78]}
           style={[s.fade, { bottom: 0, height: L.small ? 420 : 560 }]} />

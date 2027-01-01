@@ -71,7 +71,7 @@ export default function Day() {
   if (stop === undefined) return <Skeleton kind="rows" />;
   if (stop === null) return (
     <div className="empty"><b>This date isn&apos;t on your route</b>Add it to your schedule to see who&apos;s there.
-      <div style={{ marginTop: 14 }}><Link className="btn small" href="/me#schedule">Edit my route</Link></div></div>
+      <div style={{ marginTop: 14 }}><Link className="btn small" href="/me/travel">Edit my route</Link></div></div>
   );
 
   const [y, m, d] = date.split('-').map(Number);
@@ -99,7 +99,7 @@ export default function Day() {
         <ul className="xr-people day-people">
           {people.map((x) => (
             <PersonRow key={x.id} person={x} photoUrl={x.photo ? urls[x.photo] : undefined}
-              subtitle={`${x.role_title || 'On Off Day'}${x.is_local ? ' · Lives here' : ''}`}
+              subtitle={`${x.role_title || 'Travels for work'}${x.is_local ? ' · Lives here' : ''}`}
               tag={overlapTag(stop.day_type, x.their_day)} liked={liked.has(x.id)} busy={busy === x.id} onLike={() => like(x.id, x.first_name)} />
           ))}
         </ul>

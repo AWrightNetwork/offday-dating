@@ -3,6 +3,7 @@
 // sender_id). Step 5 of the approved motion build (1 Dec 2026): your message shows at once as "Sending…", then
 // "Sent"; on failure it stays, marked "Not sent", with Retry and Delete. Replies arrive with a soft rise, after a
 // typing indicator. The typing signal is an empty broadcast: never stored.
+import { dangerLine } from '../../../../lib/emergency';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { screenTimer, timeAction } from '../../lib/perf';
 import { Animated, Easing, FlatList, Keyboard, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -249,7 +250,7 @@ export default function Chat() {
           ListFooterComponent={<Text style={s.sys}>{ended.first_name} ended this chat. It stays here for 30 days in case you need to report something.</Text>} />
         <View style={[s.endedBar, { paddingBottom: insets.bottom + 12 }]}>
           <Press onPress={() => setMenuOpen(true)} accessibilityRole="button" style={s.reportBtn}><Text style={s.reportBtnT}>Report {ended.first_name}</Text></Press>
-          <Text style={s.topS}>Reporting also blocks them. If you’re in danger, call your local emergency number (911 in the US).</Text>
+          <Text style={s.topS}>Reporting also blocks them. {dangerLine()}</Text>
         </View>
         <ActionMenu open={menuOpen} onClose={() => setMenuOpen(false)} name={ended.first_name} otherId={ended.other_id} startWith="report" />
       </View>);

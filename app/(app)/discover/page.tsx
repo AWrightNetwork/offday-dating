@@ -1,4 +1,5 @@
 'use client';
+import BreakCard, { useSnoozed } from '@/components/BreakCard';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Skeleton from '@/components/Skeleton';
 import Link from 'next/link';
@@ -11,6 +12,7 @@ import { fmtDate, type Card } from '@/lib/format';
 import { UNDO_FOR_MS } from '@/lib/swipe';
 
 export default function Discover() {
+  const [snoozed, setSnoozed] = useSnoozed();
   const [cards, setCards] = useState<Card[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -63,6 +65,7 @@ export default function Discover() {
 
   const lead = cards?.[0]?.shared[0];
   const full = !!cards?.length;
+  if (snoozed) return <BreakCard where="Discover" onEnded={() => setSnoozed(false)} />;
   return (
     <div className={full ? 'dz-wrap' : ''}>
       {full ? (
@@ -87,7 +90,7 @@ export default function Discover() {
           <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="6" cy="18" r="2.2" /><circle cx="18" cy="6" r="2.2" /><path d="M8 17c5 0 3-10 8-10" strokeDasharray="2.5 3" /></svg>
           <b>You&apos;ve seen everyone for now</b>
           <p>Add more dates to your route to meet people in more cities. New members show up here as soon as they&apos;re approved.</p>
-          <Link className="btn" href="/me#schedule">Add travel dates</Link>
+          <Link className="btn" href="/me/travel">Add travel dates</Link>
         </div>
       )}
       {undo && (

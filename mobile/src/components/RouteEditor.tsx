@@ -46,6 +46,9 @@ export default function RouteEditor({ embedded = false }: { embedded?: boolean }
   const [err, setErr] = useState('');
   const [d, setD] = useState(''); const [c, setC] = useState<number | null>(null); const [t, setT] = useState<DayType>('show');
   const [edit, setEdit] = useState<Stop | null>(null);
+  // An applicant can't open Crossroads yet: say what happens once they're in instead of a link that bounces (31 Dec).
+  const [member, setMember] = useState(false);
+  useEffect(() => { if (uid) supabase.from('profiles').select('status').eq('id', uid).maybeSingle().then(({ data }) => setMember(data?.status === 'approved')); }, [uid]);
   const load = useCallback(() => supabase.from('stops').select('id, stop_date, city_id, day_type, city:cities(name, region, country)').order('stop_date')
     .then(({ data, error }) => { if (error) setErr('Could not load your schedule. Try again.'); setStops((data ?? []) as unknown as Stop[]); }), []);
   useEffect(() => { load(); }, [load]);
@@ -93,7 +96,9 @@ export default function RouteEditor({ embedded = false }: { embedded?: boolean }
                 <Text style={s.chev}>›</Text>
               </Press>))}
           </View>))}
-        {shown.length > 0 && !embedded && <Press onPress={() => router.push('/')} accessibilityRole="link" style={s.linkRow}><Text style={s.link}>See who crosses your route →</Text></Press>}
+        {shown.length > 0 && !embedded && (member
+          ? <Press onPress={() => router.push('/')} accessibilityRole="link" style={s.linkRow}><Text style={s.link}>See who crosses your route →</Text></Press>
+          : <Text style={{ paddingVertical: 12, color: C.mute, fontSize: 14 }}>Once you’re in, Crossroads shows who crosses your route.</Text>)}
         {(stops?.length ?? 0) > shown.length && <Press onPress={() => setPast(true)} accessibilityRole="button" style={s.linkRow}><Text style={s.link}>Show past dates</Text></Press>}
 
         <Text style={[s.h2]}>Add a date</Text>

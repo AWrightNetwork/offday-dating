@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { Stack, router } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { pushTapHandler } from '../lib/pushRoute';
+import { finishPushIfAllowed } from '../lib/push';
+import { AppState } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SessionProvider } from '../lib/session';
 import { startMonitoring, wrap } from '../lib/monitoring';
@@ -15,6 +17,12 @@ startMonitoring();
 
 // Tapping a push opens the screen it is about (also when the tap started the app), once per tap.
 function usePushTaps() {
+  // Notifications allowed in the phone's settings after being declined in the app start working on return (31 Dec).
+  useEffect(() => {
+    finishPushIfAllowed();
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') finishPushIfAllowed(); });
+    return () => sub.remove();
+  }, []);
   useEffect(() => {
     const handle = pushTapHandler((to) => router.push(to as never));
     const open = (r: Notifications.NotificationResponse | null) => {

@@ -1,6 +1,7 @@
 // The waiting screen for everyone with access who is not (yet) an approved member: the native twin of
 // app/pending/page.tsx. Same states and wording (no time promises, no reasons): finish your profile and send it,
 // in review, or declined with the reapply rules.
+import NotifyAsk from '../components/NotifyAsk';
 import { useCallback, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, View, Image } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
@@ -74,6 +75,8 @@ export default function Pending() {
           <Step state="now" text="Review by the Off Day team" />
         </View>
         {!dates && <Press onPress={() => router.push('/route')} accessibilityRole="button" style={[s.ghost, { alignSelf: 'flex-start' }]}><Text style={s.ghostT}>Add your travel dates</Text></Press>}
+        {/* The screen promises a notification when they're in: offer it here, where they're waiting for it (31 Dec). */}
+        <NotifyAsk where="pending" />
       </>}
       <Text style={[s.meta, { marginTop: 24, lineHeight: 20 }]}>Questions? Email{' '}
         <Text style={s.link} onPress={() => Linking.openURL(`mailto:${CONTACT_EMAIL}`)} accessibilityRole="link">{CONTACT_EMAIL}</Text>.</Text>

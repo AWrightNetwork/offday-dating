@@ -1,5 +1,6 @@
 // Crossroads home: the same `crossroads` database function and the same city-run grouping (../../../lib/cityRuns.ts)
 // the website uses, so both show identical results.
+import BreakScreen, { useSnoozed } from '../components/BreakScreen';
 import React, { useCallback, useRef, useState } from 'react';
 import { screenTimer } from '../lib/perf';
 import { FlatList, Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
@@ -15,6 +16,7 @@ import { signOutHere } from '../lib/push';
 import { anyBothOff, filterRuns, FILTER_HINT, offOn, cityRuns, heroLine, runDates, type CityRun, type RunStop } from '../../../lib/cityRuns';
 import { overlapTag, dateline, DAY_IDEAS } from '../../../lib/overlap';
 import { DAY_LABEL } from '../../../lib/format';
+import { regionLine } from '../../../lib/cityLabel';
 import { limitMessage } from '../../../lib/errors';
 import Avatar from '../components/Avatar';
 import TabBar, { tabSpace } from '../components/TabBar';
@@ -24,6 +26,7 @@ import { usePhotoUrls } from '../lib/photos';
 import { play } from '../lib/feedback';
 import { C, F, TYPE } from '../lib/motionTokens';
 import StatusScrim from '../components/StatusScrim';
+import NotifyAsk from '../components/NotifyAsk';
 
 type Filter = 'all' | 'off' | 'matches';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -33,6 +36,7 @@ const FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 const fullDay = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return FULL[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]; };
 
 export default function Crossroads() {
+  const [snoozed, setSnoozed] = useSnoozed();
   const { session, loading } = useSession();
   const [runs, setRuns] = useState<CityRun[] | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -102,6 +106,7 @@ export default function Crossroads() {
     }
   }
 
+  if (snoozed) return <BreakScreen where="Crossroads" onEnded={() => { setSnoozed(false); load(); }} />;
   return (
     <View style={{ flex: 1, backgroundColor: C.page }}>
       <FlatList
@@ -119,6 +124,7 @@ export default function Crossroads() {
             <Press onPress={() => router.push('/route')} accessibilityRole="button" style={s.editRoute}><Text style={s.editRouteT}>Edit my route</Text></Press>
           </View>
           {error && <Text style={s.warn} accessibilityRole="alert">{error}</Text>}
+          <NotifyAsk />
           {runs && runs.length > 0 && <RouteStrip runs={runs} onJump={(key) => { const i = rows.findIndex((x) => x.r.key === key); if (i >= 0) list.current?.scrollToIndex({ index: i, animated: !reducedMotion(), viewOffset: 8 }); }} />}
           {runs && runs.length > 0 && (next ? (
             <View style={s.ed}>
@@ -169,7 +175,7 @@ export default function Crossroads() {
               <View style={s.stop}>
                 <View style={s.place}>
                   <Text style={s.city}>{r.city_name}</Text>
-                  <Text style={s.small}>{r.country === 'US' || r.country === 'CA' ? r.region ?? r.country : r.country} · {runDates(r)}</Text>
+                  <Text style={s.small}>{regionLine(r)} · {runDates(r)}</Text>
                 </View>
                 {/* Your day and the day links always sit on their own row, so one-day and two-day stops line up (iPhone QA, 19 Dec). */}
                 <View style={s.dayRow}>
@@ -190,7 +196,7 @@ export default function Crossroads() {
                           <Avatar name={x.first_name} url={x.photo ? urls[x.photo] : undefined} size={46} style={x.match_id ? s.ring : undefined} />
                           <View style={{ flex: 1, minWidth: 0 }}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Text style={s.name}>{x.first_name}</Text>{x.match_id && <Text style={s.matched}>Matched</Text>}</View>
-                            <Text style={s.small} numberOfLines={1}>{x.role_title || 'On Off Day'}</Text>
+                            <Text style={s.small} numberOfLines={1}>{x.role_title || 'Travels for work'}</Text>
                             {extra ? <Text style={s.extra}>{extra}</Text> : null}
                             <Text style={[s.tag, t.on && s.tagOn]}>{r.days.length > 1 ? `${dayName(x.date)}: ` : ''}{t.text}</Text>
                           </View>
@@ -213,7 +219,9 @@ export default function Crossroads() {
             </View>
           );
         }}
-        ListFooterComponent={empty > 0 && filter === 'all' && runs && runs.length > 0 ? <Text style={[s.meta, { marginTop: 18 }]}>{empty} more {empty === 1 ? 'stop has' : 'stops have'} nobody yet. They fill in as more people add their schedules.</Text> : undefined}
+        ListFooterComponent={empty > 0 && filter === 'all' && runs && runs.length > 0 ? <View style={{ marginTop: 18, alignItems: 'center' }}>
+          <Text style={[s.meta, { marginBottom: 4 }]}>{empty} more {empty === 1 ? 'stop has' : 'stops have'} nobody yet. They fill in as more people add their schedules.</Text>
+          <Press onPress={() => router.push('/route')} accessibilityRole="button"><Text style={s.more}>Edit my route</Text></Press></View> : undefined}
       />
       <StatusScrim />
       <TabBar />

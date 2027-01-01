@@ -1,4 +1,6 @@
 'use client';
+import { regionLine } from '@/lib/cityLabel';
+import BreakCard, { useSnoozed } from '@/components/BreakCard';
 import Link from 'next/link';
 import Skeleton from '@/components/Skeleton';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -20,14 +22,10 @@ const fullDay = (iso: string) => { const [y, m, d] = iso.split('-').map(Number);
 type Filter = 'all' | 'off' | 'matches';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const regionName = (() => {
-  let dn: Intl.DisplayNames | null = null;
-  try { dn = new Intl.DisplayNames(['en'], { type: 'region' }); } catch { /* older browsers */ }
-  return (r: { region: string | null; country: string }) => (r.country === 'US' || r.country === 'CA' ? r.region ?? r.country : dn?.of(r.country) ?? r.country);
-})();
 const dayName = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return WD[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]; };
 
 export default function Crossroads() {
+  const [snoozed, setSnoozed] = useSnoozed();
   const [stops, setStops] = useState<RunStop[] | null>(null);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -82,17 +80,18 @@ export default function Crossroads() {
   };
   let lastMonth = '';
 
+  if (snoozed) return <BreakCard where="Crossroads" onEnded={() => setSnoozed(false)} />;
   return (
     <>
       <div className="xr-head">
         <div><h1>Crossroads</h1><PrivacyLine /></div>
-        <Link className="btn small ghost" href="/me#schedule">Edit my route</Link>
+        <Link className="btn small ghost" href="/me/travel">Edit my route</Link>
       </div>
       {error && <div className="note warn" role="alert">{error}</div>}
 
       {stops === null ? <Skeleton kind="rows" /> : stops.length === 0 ? (
         <div className="empty"><b>Add your schedule</b>Upload a tour routing, call sheet or itinerary, and you&apos;ll see who lands in the same city on the same day.
-          <div style={{ marginTop: 14 }}><Link className="btn small" href="/me#schedule">Add your dates</Link></div></div>
+          <div style={{ marginTop: 14 }}><Link className="btn small" href="/me/travel">Add your dates</Link></div></div>
       ) : (
         <>
           <nav ref={routeRef} className="route" aria-label="Your route">
@@ -161,7 +160,7 @@ export default function Crossroads() {
                 <section className="xr-stop" id={`run-${r.key}`}>
                   <div className="xr-body">
                     <div className="xr-place">
-                      <b>{r.city_name}</b><small>{regionName(r)} · {runDates(r)}</small>
+                      <b>{r.city_name}</b><small>{regionLine(r)} · {runDates(r)}</small>
                       <span className={`daytag ${r.days.some((d) => d.my_day === 'off') ? 'off' : ''}`}>
                         You: {kinds.length > 1 ? kinds.join(', then ') : DAY_LABEL[r.days[0].my_day]}
                       </span>
@@ -173,7 +172,7 @@ export default function Crossroads() {
                     </div>
                     <ul className="xr-people">
                       {(many ? r.people.slice(0, 4) : r.people).map((x) => (
-                        <PersonRow key={x.id} person={x} photoUrl={x.photo ? urls[x.photo] : undefined} subtitle={x.role_title || 'On Off Day'}
+                        <PersonRow key={x.id} person={x} photoUrl={x.photo ? urls[x.photo] : undefined} subtitle={x.role_title || 'Travels for work'}
                           extra={x.crossings > 1 || x.is_local ? [x.crossings > 1 ? `You cross ${x.crossings} times` : null, x.is_local ? 'Lives here' : null].filter(Boolean).join(' · ') : null}
                           tag={{ ...overlapTag(x.my_day, x.their_day), text: `${r.days.length > 1 ? `${dayName(x.date)}: ` : ''}${overlapTag(x.my_day, x.their_day).text}` }}
                           liked={liked.has(x.id)} busy={busy === x.id} onLike={() => like(x.id, x.first_name, r.city_name, x.date, x.my_day, x.their_day, x.photo ? urls[x.photo] : undefined)} />
@@ -189,7 +188,7 @@ export default function Crossroads() {
           {empty > 0 && filter === 'all' && (
             <p className="meta xr-foot">
               {empty} more {empty === 1 ? 'stop has' : 'stops have'} nobody yet. They fill in as more people add their schedules.{' '}
-              <Link href="/me#schedule">Edit my route</Link>
+              <Link href="/me/travel">Edit my route</Link>
             </p>
           )}
         </>

@@ -30,9 +30,12 @@ async function ariId() {
   assert.ok(u, 'Ari has signed up in the app');
   return (state.ariId = u.id);
 }
-async function photo(c, id) {
+// Fictional full-size portraits (tests/native/fixtures/portraits, made by make.py: no real person), so screenshots
+// show screens with real photo tone and contrast instead of a 1x1 white pixel stretched over the card (31 Dec).
+const PORTRAIT = (who) => readFileSync(new URL(`./fixtures/portraits/${who}.jpg`, import.meta.url));
+async function photo(c, id, who) {
   const path = `${id}/${crypto.randomUUID()}.jpg`;
-  ok(await c.storage.from('photos').upload(path, JPEG, { contentType: 'image/jpeg' }), 'upload photo');
+  ok(await c.storage.from('photos').upload(path, who ? PORTRAIT(who) : JPEG, { contentType: 'image/jpeg' }), 'upload photo');
   ok(await c.from('photos').insert({ user_id: id, storage_path: path, position: 0 }), 'photo row');
 }
 
@@ -60,7 +63,7 @@ const steps = {
     ok(await admin.from('app_access').insert({ email: state.dee, note: 'native e2e' }), 'allowlist dee');
     const dee = await signIn(state.dee), boss = await signIn(state.boss);
     ok(await dee.from('profiles').insert({ id: state.deeId, first_name: 'Dee', birth_date: '1993-03-03', home_city_id: DEN, mode: 'date', terms_version: '2026-11-30' }), 'Dee profile');
-    await photo(dee, state.deeId);
+    await photo(dee, state.deeId, 'dee');
     ok(await dee.from('stops').insert([{ user_id: state.deeId, stop_date: day(0), city_id: DEN, day_type: 'off' }]), 'Dee stop');
     ok(await dee.rpc('submit_for_review'), 'submit Dee'); ok(await boss.rpc('admin_approve', { target: state.deeId, note: 'native e2e' }), 'approve Dee');
     ok(await dee.rpc('like_member', { target: await ariId() }), 'Dee likes Ari');
@@ -107,7 +110,7 @@ const steps = {
     const bea = await signIn(state.bea), boss = await signIn(state.boss);
     ok(await bea.from('profiles').insert({ id: state.beaId, first_name: 'Bea', birth_date: '1991-04-04', home_city_id: DEN, mode: 'date', terms_version: '2026-11-30', bio: 'Record shops and rooftop bars.' }), 'Bea profile');
     ok(await boss.from('profiles').insert({ id: state.bossId, first_name: 'Boss', birth_date: '1985-01-01', home_city_id: DEN, mode: 'date', terms_version: '2026-11-30' }), 'admin profile');
-    await photo(bea, state.beaId); await photo(boss, state.bossId);
+    await photo(bea, state.beaId, 'bea'); await photo(boss, state.bossId, 'boss');
     ok(await bea.from('stops').insert([{ user_id: state.beaId, stop_date: day(0), city_id: DEN, day_type: 'off' }]), 'Bea stops');
     for (const c of [bea, boss]) ok(await c.rpc('submit_for_review'), 'submit');
     ok(await boss.rpc('admin_approve', { target: state.beaId, note: 'native e2e' }), 'approve Bea');
@@ -187,7 +190,7 @@ const steps = {
     ok(await admin.from('app_access').insert({ email: state.cal, note: 'native e2e' }), 'allowlist cal');
     const cal = await signIn(state.cal), boss = await signIn(state.boss), bea = await signIn(state.bea);
     ok(await cal.from('profiles').insert({ id: state.calId, first_name: 'Cal', birth_date: '1990-02-02', home_city_id: DEN, mode: 'date', terms_version: '2026-11-30' }), 'Cal profile');
-    await photo(cal, state.calId);
+    await photo(cal, state.calId, 'cal');
     ok(await cal.from('stops').insert([{ user_id: state.calId, stop_date: day(0), city_id: DEN, day_type: 'off' }]), 'Cal stop');
     ok(await cal.rpc('submit_for_review'), 'submit Cal'); ok(await boss.rpc('admin_approve', { target: state.calId, note: 'native e2e' }), 'approve Cal');
     state.plan2 = ok(await bea.rpc('propose_plan', { target_match: state.matchId, on_date: day(0), at_slot: 'evening', at_time: '19:00', what: 'drinks', at_place: 'Rooftop bar', plan_note: null }), 'plan 2');

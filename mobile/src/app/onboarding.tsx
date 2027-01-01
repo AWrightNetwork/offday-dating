@@ -3,6 +3,7 @@
 // 2 Your work (industry, department, role, and who shouldn't see you); 3 Photos (at least one); 4 Where you'll be
 // (the travel schedule editor; can be skipped); 5 Your perfect off day, then the profile goes to the team for review
 // (submit_for_review). The step is remembered on the phone, so leaving and coming back resumes where you were.
+import { offDayExamples, offDayHint, offDayOk } from '../../../lib/offDay';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance, Image } from 'react-native';
 import { router } from 'expo-router';
@@ -25,7 +26,7 @@ import { latestAdultBirthDate } from '../../../lib/birthDate';
 import { C, F, TYPE } from '../lib/motionTokens';
 import { RevealContext, revealAboveKeyboard } from '../lib/reveal';
 
-const STEPS = ['You', 'Your work', 'Photos', 'Where you’ll be', 'Here for'] as const;   // labels as on the web
+const STEPS = ['You', 'Your work', 'Photos', 'Where you’ll be', 'Your off day'] as const;   // labels as on the web
 const DONE = STEPS.length;
 import { ONBOARDING_STEP_KEY as KEY, savedStep, stepValue } from '../../../lib/onboardingStep';
 import { FIRST_NAME_HINT, FIRST_NAME_PROMPT, looksLikeSeveralNames } from '../../../lib/firstName';
@@ -49,11 +50,12 @@ export default function Onboarding() {
   const [hideTour, setHideTour] = useState(true); const [hideCompany, setHideCompany] = useState(false);
   const [photoCount, setPhotoCount] = useState(0);
   const [bio, setBio] = useState('');
+  const [ideas, setIdeas] = useState(0);   // which three examples show
   const [payoff, setPayoff] = useState<{ dates: number; cities: number; people: number | null; approved: boolean } | null>(null);
   const scroller = useRef<ScrollViewInstance>(null);
   const reveal = useMemo(() => revealAboveKeyboard(scroller), []);
   // Each new step starts at its heading, as on the website (the scroll position used to carry over, hiding it).
-  const setStep = useCallback((n: number) => { setStepState(n); setErr(''); if (uid) AsyncStorage.setItem(KEY, stepValue(uid, n)).catch(() => {}); scroller.current?.scrollTo({ y: 0, animated: false }); }, [uid]);
+  const setStep = useCallback((n: number) => { setStepState(n); setErr(''); if (uid) (n === DONE ? AsyncStorage.removeItem(KEY) : AsyncStorage.setItem(KEY, stepValue(uid, n))).catch(() => {}); /* setup is done at the summary, so leaving from there never resumes setup */ scroller.current?.scrollTo({ y: 0, animated: false }); }, [uid]);
 
   useEffect(() => { supabase.from('role_categories').select('id, name, industry').order('sort').then(({ data }) => setRoles((data ?? []) as Role[])); }, []);
   useEffect(() => { if (roleCat && !industry) { const r = roles.find((x) => x.id === roleCat); if (r) setIndustry(r.industry); } }, [roles, roleCat, industry]);
@@ -86,6 +88,7 @@ export default function Onboarding() {
     setStep(next); return true;
   }
   async function toPayoff() {
+    if (!offDayOk(bio)) return;   // required (31 Dec); the button is disabled too
     setErr('');
     const { error } = await supabase.from('profiles').update({ mode: 'date', bio: bio.trim() || null }).eq('id', uid!);
     if (error) { setErr(limitMessage(error) ?? 'Could not save. Try again.'); return false; }
@@ -203,11 +206,15 @@ export default function Onboarding() {
 
         {step === 4 && <>
           <Text style={s.h1} accessibilityRole="header">Your perfect off day</Text>
-          <Text style={s.sub}>What people read first. You can change it any time.</Text>
-          <Text style={s.label}>My perfect off day</Text>
-          <TextInput style={[s.input, s.area]} multiline maxLength={500} placeholder="Sleep in, find the best tacos in town, catch someone else's show…" placeholderTextColor="#9a9db0" value={bio} onChangeText={setBio} accessibilityLabel="My perfect off day" testID="bio" />
-          <Text style={s.hint}>The part people read first.</Text>
-          <Nav back={() => setStep(3)}><ActionButton label="Finish" style={{ flex: 1 }} onAction={toPayoff} /></Nav>
+          <Text style={s.sub}>Beyond your photos and your route: how you like to spend a free day. It’s what people read first, and the easiest thing to message you about.</Text>
+          <TextInput style={[s.input, s.area]} multiline maxLength={300} placeholder="Sleep in, find the best tacos in town, catch someone else's show…" placeholderTextColor="#9a9db0" value={bio} onChangeText={setBio} accessibilityLabel="My perfect off day" testID="bio" />
+          <Text style={[s.hint, offDayOk(bio) && { color: C.good }]} accessibilityLiveRegion="polite">{offDayHint(bio)}</Text>
+          <View style={s.examples} accessibilityLabel="Examples">
+            <Text style={s.k}>FOR EXAMPLE</Text>
+            {offDayExamples(ideas).map((x) => <Text key={x} style={s.example}>“{x}”</Text>)}
+            <Press onPress={() => setIdeas((n) => n + 1)} accessibilityRole="button" hitSlop={8}><Text style={s.moreIdeas}>More ideas</Text></Press>
+          </View>
+          <Nav back={() => setStep(3)}><ActionButton label="Finish" disabled={!offDayOk(bio)} style={{ flex: 1 }} onAction={toPayoff} /></Nav>
         </>}
 
         {step === DONE && payoff && <>
@@ -220,7 +227,13 @@ export default function Onboarding() {
                   : payoff.approved ? 'Crossroads fills in as more people add their schedules. We’ll tell you when someone lands on your route.'
                   : 'Once your profile is approved, Crossroads shows who’s there on the same days.'}</Text></View>
             </View>)}
-          <Text style={[s.meta, { marginVertical: 12 }]}>You can change who sees you, reveal your city only on the day, or snooze your profile any time in Me → Privacy.</Text>
+          {MORE_DATES_BELOW > payoff.dates && (
+            <View style={s.more}>
+              <Text style={s.privB}>{payoff.dates === 0 ? 'Add your next few months' : 'Add the rest of your next few months'}</Text>
+              <Text style={s.hint}>Every date is another chance to cross paths. Paste a whole tour schedule or add them one by one.</Text>
+              <Press onPress={() => router.push('/route')} accessibilityRole="button" style={s.moreBtn}><Text style={s.moreT}>Add more dates</Text></Press>
+            </View>)}
+          <Text style={[s.meta, { marginVertical: 12 }]}>You can change who sees you, reveal your city only on the day, or take a break any time in Me → Privacy.</Text>
           <ActionButton label={payoff.approved ? 'See your Crossroads' : 'Continue'} onAction={finish} />
         </>}
       </ScrollView>
@@ -236,7 +249,16 @@ function Nav({ back, children }: { back: () => void; children: React.ReactNode }
       {children}
     </View>);
 }
+// Fewer dates than this at the end of setup: invite the rest (31 Dec). Overlap grows with every date added.
+const MORE_DATES_BELOW = 5;
 const s = StyleSheet.create({
+  k: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, color: C.mute },
+  moreIdeas: { fontSize: 15, fontWeight: '800', color: C.blueInk, paddingTop: 4 },
+  examples: { backgroundColor: C.soft, borderRadius: 14, padding: 14, gap: 8, marginTop: 4 },
+  example: { fontSize: 15, lineHeight: 21, color: C.ink, fontStyle: 'italic' },
+  more: { backgroundColor: C.tint, borderRadius: 18, padding: 16, gap: 6, marginTop: 12 },
+  moreBtn: { alignSelf: 'flex-start', marginTop: 6, borderRadius: 999, paddingHorizontal: 18, height: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
+  moreT: { color: C.blueInk, fontWeight: '800', fontSize: 15 },
   page: { flex: 1, backgroundColor: C.page },
   logo: { width: 154, height: 28, marginBottom: 16 }, // the approved logo, same size as the website (audit D6)
   steps: { flexDirection: 'row', gap: 6, marginBottom: 6 },

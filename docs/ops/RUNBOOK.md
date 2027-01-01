@@ -221,8 +221,46 @@ needs to carry on without re-learning: where things are, how to build and test, 
   Expected fingerprints (whitespace-normalised): core 757b4c60… before, d51ca133… after; wrapper d3d84868… throughout.
   The old-site check now also covers W10's intended change (91 calls).
 - Round avatars (30 Dec): web and app Avatar fall back to the letter (lib/avatar avatarInitial) when the photo fails
-  to load; mobile Photo passes onError on. avatar.test checks both. Bigger photos (Discover cards, profile, Me hero)
-  don't have this fallback yet.
+  to load; mobile Photo passes onError on. avatar.test checks both. Bigger photos got the same
+  fallback on 31 Dec (see Larger photos below).
 - Privacy policy gaps for the apps (on-phone photos, push, crash reports): draft in docs/ops/PRIVACY-POLICY-APP-DRAFT.md,
   waiting on Aubrey with W4. Never edit app/privacy/page.tsx without her approval of the wording.
 - CI on mobile-app has the same hashFiles bug; it is fixed when native-journey is merged into it at release.
+- W1 (31 Dec): 20261211000100 now builds suggest_plan_time as a gated wrapper plus suggest_plan_time__core (locked).
+  The emergency pause wraps only functions that exist when it runs, so W1 reaching production after the pause would
+  have been unpaused; the file now writes the pause's own wrapper form when require_not_paused() exists, the gate's
+  form otherwise (fingerprints: core 5766b3ff…, wrapper 801387ef… gate form, 526cbb78… pause form). Rollback drops both
+  parts. Scripts in supabase/release/W1; rehearsal: push to w1-rehearsal (two cases, pause not live and pause live
+  first, the pause file taken from the emergency-pause branch). Any NEW member function written after the gate must
+  follow the same pattern (wrapper + core, pause guard when installed) until the pause is merged into native-journey.
+- W20 (31 Dec): scripts in supabase/release/W20 (before/after-rollback 2dd773c6…, after af0c07a0…); rehearsal on
+  w20-rehearsal includes a behaviour check (rehearsal-behaviour-TEST-ONLY.sql, never for production).
+- Rehearsal workflows (w1/w10/w20-rehearsal.yml) run only on their own branches; push native-journey's head there
+  (`git push -f origin HEAD:refs/heads/w1-rehearsal`). The w1 and w20 ones fail the run unless every *_ok is true and
+  both safety steps were refused. A push under supabase/** to native-journey cancels a running native-e2e: push the
+  rehearsal branch first and native-journey after the emulator run finishes.
+- W3 has no database part: it is the deletion endpoint, released with the website. Packages for W1, W3 and W20 are
+  Claude Docs (links on the execution board, 31 Dec).
+- Backups (31 Dec): production is on Supabase's Free plan, which keeps **no backups**; Pro keeps 7 daily ones (and 7 days
+  of logs). Photo files are in no backup. get_project on production is refused to sessions too. Procedure and
+  recommendation: docs/ops/BACKUP-RESTORE.md (proposed; the plan change and its cost are Aubrey's). Read-only
+  after-restore check and the repair for a do-it-yourself export: supabase/release/restore. Drill: push native-journey's
+  head to restore-drill (two throwaway stacks in one job, ports 5442x for the second; about 6 minutes). Traps the drill
+  found in Supabase's documented CLI export: roles.sql has a GRANT on log_min_messages that a project's postgres user
+  can't run (apply roles on their own, the error is harmless); data.sql has COPY blocks for Supabase-managed tables
+  (storage.buckets_vectors) that postgres can't write, which rolls back the whole restore
+  (scripts/restore/strip_unwritable.py leaves them out and fails if any held rows); the export leaves out our storage
+  policies (including the access gate on photos) and the auth.users new-account trigger (the repair script restores them).
+  If a migration ever adds a storage policy, an auth trigger or a realtime table, add it to both restore scripts.
+- Larger photos (31 Dec): Discover cards, profile, Me and Matches rings drop a photo that fails to load (usePhotoFailed,
+  web components/ and app mobile/src/lib/, rule photoShown in lib/avatar). Every member <img> / CachedPhoto on those
+  screens must report its failure; nativeParity checks.
+- Sheets on Android (31 Dec evening): mobile Sheet sits in the KeyboardAvoidingView's column (justifyContent flex-end,
+  position relative on Android). Absolutely placed at bottom 0, the keyboard's padding only made it shorter and it stayed
+  under the keyboard, hiding the field being typed in and Send (seen in the like-with-note journey, 12d1b). nativeParity
+  checks it. iPhone keeps its own keyboard tracking (bottom: kb). Send may still need one scroll inside the sheet.
+- Maestro taps under the floating bar (31 Dec evening): on the profile, scrollUntilVisible stops as soon as a target
+  peeks out under the floating Pass / Like bar, and the tap lands on Pass. Use `centerElement: true` for anything near
+  the bottom of a screen with a floating bar (the tab bar too), as 04, 05c, 05f and 06 do.
+- native-e2e can be dispatched on any side branch (`gh api -X POST …/workflows/native-e2e.yml/dispatches -f ref=<branch>`):
+  its concurrency group is per ref, so it doesn't cancel a journey on ux-audit or native-journey.

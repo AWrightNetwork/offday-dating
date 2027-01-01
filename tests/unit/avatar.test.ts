@@ -24,3 +24,18 @@ assert.match(web, /naturalWidth === 0/, 'web: a photo that failed before the pag
 const photo = readFileSync(new URL('../../mobile/src/components/Photo.tsx', import.meta.url), 'utf8');
 assert.match(photo, /onError=\{onError \?/, 'app: Photo passes load errors on');
 console.log('avatar: all checks passed');
+
+// Larger photos (31 Dec): a failed link is left out; a new link for the same file is tried again.
+import { photoShown, withFailed } from '../../lib/avatar';
+{
+  const none: ReadonlySet<string> = new Set();
+  assert.equal(photoShown('https://x/a?t=1', none), true);
+  assert.equal(photoShown(undefined, none), false, 'no link, no photo');
+  assert.equal(photoShown('', none), false);
+  const one = withFailed(none, 'https://x/a?t=1');
+  assert.equal(photoShown('https://x/a?t=1', one), false, 'a failed link shows the letter');
+  assert.equal(photoShown('https://x/a?t=2', one), true, 'a new signed link is tried again');
+  assert.equal(withFailed(one, 'https://x/a?t=1'), one, 'a repeated failure changes nothing (no extra render)');
+  assert.equal(none.size, 0, 'the earlier set is not changed');
+  console.log('avatar (larger photos): all checks passed');
+}

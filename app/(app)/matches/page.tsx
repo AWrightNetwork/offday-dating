@@ -9,6 +9,7 @@ import SwipeRow from '@/components/SwipeRow';
 import ActionMenu from '@/components/ActionMenu';
 import PushToggle from '@/components/PushToggle';
 import { usePhotoUrls } from '@/components/usePhotoUrls';
+import { usePhotoFailed } from '@/components/usePhotoFailed';
 import { fmtDate, localDateOf } from '@/lib/format';
 import { unreadChats, type UnreadRow } from '@/lib/unread';
 
@@ -18,6 +19,7 @@ type Ended = { match_id: string; other_id: string; first_name: string; ended_at:
 
 export default function Matches() {
   const [rows, setRows] = useState<M[] | null>(null);
+  const [loadErr, setLoadErr] = useState<string | null>(null);
   const [ended, setEnded] = useState<Ended[]>([]);
   const [muted, setMuted] = useState<Set<string>>(new Set());
   const [menu, setMenu] = useState<{ row: M; start: 'menu' | 'report' | 'confirm-unmatch' } | null>(null);
@@ -27,7 +29,10 @@ export default function Matches() {
     Promise.all([
       sb.rpc('my_matches'),
       sb.from('notifications').select('match_id, kind').is('read_at', null).not('match_id', 'is', null),
-    ]).then(([{ data }, { data: notes }]) => {
+    ]).then(([{ data, error }, { data: notes }]) => {
+      // A failed load is said plainly, as in the app, never shown as "No matches yet" (31 Dec review).
+      if (error) { setLoadErr('Could not load your matches. Try again shortly.'); setRows((r) => r ?? []); return; }
+      setLoadErr(null);
       const fresh = unreadChats(notes as UnreadRow[] | null);
       setRows(((data ?? []) as M[]).map((r) => ({ ...r, unread: r.unread && fresh.has(r.match_id) })));
     });
@@ -36,6 +41,7 @@ export default function Matches() {
   }, []);
   useEffect(load, [load]);
   const urls = usePhotoUrls((rows ?? []).map((r) => r.photo_path));
+  const { shown, watch } = usePhotoFailed();   // a photo that fails shows the letter
 
   async function toggleMute(r: M) {
     const sb = createClient();
@@ -54,8 +60,14 @@ export default function Matches() {
     <>
       <h1 className="screen-title">Messages</h1>
       <PushToggle compact />
-      {rows === null ? <Skeleton kind="rows" /> : rows.length === 0 && ended.length === 0 ? (
-        <div className="empty"><b>No matches yet</b>When you and someone both like each other, they show up here.</div>
+      {loadErr && <div className="note warn" role="alert">{loadErr} <button className="btn small ghost" onClick={load}>Try again</button></div>}
+      {rows === null ? <Skeleton kind="rows" /> : loadErr && rows.length === 0 ? null : rows.length === 0 && ended.length === 0 ? (
+        <div className="empty"><b>No matches yet</b>When you and someone both like each other, they show up here.
+          {/* An empty screen with a next step (31 Dec): people on your route are where matches come from. */}
+          <div style={{ marginTop: 14, display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+            <Link className="btn small" href="/discover">Go to Discover</Link>
+            <Link className="btn small ghost" href="/crossroads">See your Crossroads</Link>
+          </div></div>
       ) : (
         <>
           {fresh.length > 0 && (
@@ -64,7 +76,7 @@ export default function Matches() {
               <div className="newmatches">
                 {fresh.map((r) => (
                   <Link key={r.match_id} href={`/matches/${r.match_id}`}>
-                    <span className="ring">{r.photo_path && urls[r.photo_path] ? <img src={urls[r.photo_path]} alt="" /> : r.first_name.charAt(0)}</span>
+                    <span className="ring">{r.photo_path && shown(urls[r.photo_path]) ? <img src={urls[r.photo_path]} alt="" {...watch(urls[r.photo_path])} /> : r.first_name.charAt(0)}</span>
                     <b>{r.first_name}</b><small>{r.next_shared ? fmtDate(r.next_shared) : 'Say hi'}</small>
                   </Link>
                 ))}

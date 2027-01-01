@@ -29,7 +29,7 @@ export default function DiscretionForm({ uid, initial, onSaved, submitLabel = 'S
       <Toggle k="hide_from_own_tour" title="Hide me from my own tour, production or team" sub="People who enter the same name never see you" />
       <Toggle k="hide_from_company" title="Hide me from my company" sub="People who enter the same company never see you" />
       <Toggle k="reveal_city_on_day" title="Reveal my city on the day" sub="You appear in a city only from the day before you're there" />
-      <Toggle k="snoozed" title="Snooze while I'm home" sub="Pause Discover and Crossroads; your matches stay" />
+      <Toggle k="snoozed" title="Take a break" sub="Snooze: you’re hidden and Discover and Crossroads pause. Your matches and chats stay. Turn it off any time." />
       <button className="btn" style={{ marginTop: 12 }}>{submitLabel}</button>
       {msg && <p className="meta" role="status">{msg}</p>}
     </form>

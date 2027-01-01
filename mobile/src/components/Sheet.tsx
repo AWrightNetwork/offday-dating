@@ -89,11 +89,14 @@ export default function Sheet({ open, onClose, title, children, titleHidden = fa
   if (!shown) return null;
   return (
     <Modal transparent visible animationType="none" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" enabled={!ios}>
+      {/* Android (31 Dec, like-with-note journey 12d1b): the sheet sits at the end of the column, not absolutely at the
+          bottom, so the keyboard's padding lifts it. Absolutely placed, it only got shorter and stayed under the keyboard,
+          hiding the field being typed in and the Send button. iPhone keeps its own keyboard tracking (bottom: kb). */}
+      <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'flex-end' }} behavior="padding" enabled={!ios}>
         <Animated.View style={[StyleSheet.absoluteFill, s.scrim, { opacity: fade }]}>
           <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" />
         </Animated.View>
-        <Animated.View style={[s.sheet, ios && { bottom: kb, maxHeight: maxH }, { opacity: fade, transform: [{ translateY: y }] }]} onLayout={(e) => { h.current = e.nativeEvent.layout.height; }}
+        <Animated.View style={[s.sheet, !ios && s.inFlow, ios && { bottom: kb, maxHeight: maxH }, { opacity: fade, transform: [{ translateY: y }] }]} onLayout={(e) => { h.current = e.nativeEvent.layout.height; }}
           accessibilityViewIsModal accessibilityLabel={titleHidden ? title : undefined}>
           <View {...pan.panHandlers} style={s.grab}><View style={s.handle} />{!titleHidden && <Text style={s.title} accessibilityRole="header">{title}</Text>}</View>
           <RevealContext.Provider value={reveal}><View style={{ flexShrink: 1 }} {...bodyPan.panHandlers}><ScrollView ref={scroller} style={{ flexShrink: 1 }} contentContainerStyle={[s.body, kb > 0 && { paddingBottom: 16 }]}
@@ -113,4 +116,5 @@ const s = StyleSheet.create({
   handle: { width: 40, height: 5, borderRadius: 3, backgroundColor: C.line, marginBottom: 10 },
   title: { fontSize: 15, fontWeight: '700', color: C.mute },
   body: { padding: 18, paddingBottom: 40, gap: 10 },
+  inFlow: { position: 'relative' },
 });

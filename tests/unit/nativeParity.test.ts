@@ -137,7 +137,7 @@ console.log('nativeParity (profiles and safety): all checks passed');
   const pairs: [string, string, string[]][] = [
     ['app/(app)/day/[date]/page.tsx', 'app/day/[date].tsx', ['Who', 'No plans for this day yet. Plans you make in a chat show up here.', 'Only you can see this note.', 'Call {sos}', 'emergencyNumber(stop?.city?.country)', "from('stops').update({ note"]],
     ['components/RoutingEditor.tsx', 'components/RouteEditor.tsx', ['You already have a stop on that date. Change it below.', 'Your travel schedule is private. Others only ever see the days you share a city with them.', 'See who crosses your route']],
-    ['components/DiscretionForm.tsx', 'app/me/privacy.tsx', ['Hide me from my own tour, production or team', 'Hide me from my company', 'Reveal my city on the day', "Snooze while I'm home", 'Save privacy settings']],
+    ['components/DiscretionForm.tsx', 'app/me/privacy.tsx', ['Hide me from my own tour, production or team', 'Hide me from my company', 'Reveal my city on the day', 'Take a break', 'Snooze: you’re hidden and Discover and Crossroads pause. Your matches and chats stay. Turn it off any time.', 'Save privacy settings']],
     ['components/BlockedList.tsx', 'app/me/blocked.tsx', ["rpc('my_blocks')", "rpc('unblock_member'", 'will be able to see you again in Discover and Crossroads']],
     ['app/(app)/matches/page.tsx', 'app/matches.tsx', ['NEW MATCHES', 'CONVERSATIONS', 'Swipe a conversation left for options, right to mark it read.', "rpc('ended_matches')", "from('match_mutes')", 'You can still report']],
     ['components/SwipeRow.tsx', 'components/SwipeRow.tsx', ['const OPEN = -192', 'READ = 96', 'Mark read', 'Unmatch', 'Report']],
@@ -187,6 +187,9 @@ console.log('nativeParity (day, route, me, plans): all checks passed');
   assert.match(sheetSrc, /onPanResponderTerminate: settle/, 'an interrupted drag springs back');
   assert.match(sheetSrc, /bounces=\{false\}/, 'no bounce at the top, so a downward drag reaches the sheet on iPhone');
   assert.match(sheetSrc, /LayoutAnimation\.configureNext/, 'the sheet moves with the keyboard instead of jumping');
+  // Android: the keyboard's padding must lift the sheet, so it sits in the column (31 Dec: absolute, it stayed under the keyboard).
+  assert.match(sheetSrc, /<KeyboardAvoidingView style=\{\{ flex: 1, justifyContent: 'flex-end' \}\} behavior="padding" enabled=\{!ios\}>/, 'Android sheets sit at the end of the keyboard-avoiding column');
+  assert.match(sheetSrc, /!ios && s\.inFlow/, 'Android sheets are not absolutely placed');
   // Crossroads filters share one rule and one explanation on app and web.
   assert.match(src('app/index.tsx'), /filterRuns\(all, filter\)/); assert.match(src('app/index.tsx'), /FILTER_HINT\[filter\]/);
   assert.match(src('../../app/(app)/crossroads/page.tsx'), /filterRuns\(runs, filter\)/); assert.match(src('../../app/(app)/crossroads/page.tsx'), /FILTER_HINT\[filter\]/);
@@ -399,3 +402,69 @@ console.log('nativeParity (calendar times in the plan city): all checks passed')
   }
 }
 console.log('nativeParity (pasted schedules read as one route): all checks passed');
+// Larger photos (31 Dec): on web and app, a Discover card, a profile, the Me photo and a Matches ring that fail to
+// load show the letter (or the next photo) they show with no photo, through the one rule in lib/avatar.
+{
+  const web = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
+  const pairs: [string, string, string][] = [
+    ['Discover card', 'components/SwipeDeck.tsx', 'components/SwipeDeck.tsx'],
+    ['profile', 'components/ProfileView.tsx', 'components/ProfileView.tsx'],
+    ['Me photo', 'components/MeHero.tsx', 'app/settings.tsx'],
+    ['Matches ring', 'app/(app)/matches/page.tsx', 'app/matches.tsx'],
+  ];
+  for (const [what, w, a] of pairs) {
+    const tw = web(w), ta = src(a);
+    assert.match(tw, /usePhotoFailed\(\)/, `web ${what} keeps failed photos`);
+    assert.match(ta, /usePhotoFailed\(\)/, `app ${what} keeps failed photos`);
+    const tags = (t: string, open: string) => t.split(open).slice(1).map((x) => x.slice(0, x.indexOf(' />')));
+    const webImgs = tags(tw, '<img src={');
+    assert.ok(webImgs.length > 0 && webImgs.every((i) => /\{\.\.\.watch\(/.test(i)), `web ${what}: every member photo reports a failure`);
+    const appImgs = tags(ta, '<CachedPhoto uri={');
+    assert.ok(appImgs.length > 0 && appImgs.every((i) => /onError=\{\(\) => fail\(/.test(i)), `app ${what}: every member photo reports a failure`);
+  }
+  assert.match(web('components/usePhotoFailed.ts'), /from '@\/lib\/avatar'/, 'web uses the shared rule');
+  assert.match(src('lib/usePhotoFailed.ts'), /from '\.\.\/\.\.\/\.\.\/lib\/avatar'/, 'app uses the shared rule');
+}
+console.log('nativeParity (larger photos fall back when they fail to load): all checks passed');
+
+// 31 Dec evening review: web and app say the same thing in the same situations.
+{
+  const web = (rel: string) => readFileSync(new URL('../../' + rel, import.meta.url), 'utf8');
+  // A suspended or removed member is sent to account review from the waiting screen, on both.
+  for (const [what, t] of [['web', web('app/pending/page.tsx')], ['app', src('app/pending.tsx')]] as const) {
+    assert.match(t, /status === 'suspended' \|\| p\.status === 'removed'\) return router\.replace\('\/account-review'\)/, `${what} waiting screen sends suspended/removed members to account review`);
+  }
+  // The waiting screen can be left: sign out on both, and the contact address from lib/legal on the web.
+  assert.match(web('app/pending/page.tsx'), /<SignOutButton \/>/, 'web waiting screen has Sign out');
+  assert.match(src('app/pending.tsx'), /signOutHere\(\)/, 'app waiting screen has Sign out');
+  assert.doesNotMatch(web('app/pending/page.tsx'), /hello@offdaydating\.com/, 'web waiting screen uses CONTACT_EMAIL');
+  // A failed Messages load is an error on both, never "No matches yet".
+  assert.match(web('app/(app)/matches/page.tsx'), /\{ data, error \}, \{ data: notes \}\][\s\S]{0,200}if \(error\) \{ setLoadErr\(/, 'web Messages shows a load error');
+  assert.match(src('app/matches.tsx'), /if \(e\) \{ setError\('Could not load your matches/, 'app Messages shows a load error');
+  // A refused like or pass explains the daily limit in Discover, as Crossroads does.
+  for (const [what, t] of [['web', web('app/(app)/discover/page.tsx')], ['app', src('app/discover.tsx')]] as const) {
+    assert.match(t, /setError\(limitMessage\(res\.error\) \?\?/, `${what} Discover explains the limit`);
+  }
+  // The ended chat's safety line comes from lib/emergency on both, never written by hand.
+  for (const [what, t] of [['web', web('app/(app)/matches/[id]/page.tsx')], ['app', src('app/chat/[id].tsx')]] as const) {
+    assert.match(t, /Reporting also blocks them\. \{dangerLine\(\)\}/, `${what} ended chat uses dangerLine`);
+    assert.doesNotMatch(t, /\(911 in the US\)/, `${what} ended chat has no hand-written emergency line`);
+  }
+  // Crossroads' line under a city: one shared helper (the app showed "GB" where the web said "United Kingdom").
+  assert.match(web('app/(app)/crossroads/page.tsx'), /\{regionLine\(r\)\}/, 'web Crossroads uses regionLine');
+  assert.match(src('app/index.tsx'), /\{regionLine\(r\)\}/, 'app Crossroads uses regionLine');
+  assert.doesNotMatch(src('app/index.tsx'), /r\.region \?\? r\.country : r\.country/, 'no bare country code in the app');
+  // The "more stops have nobody yet" footer offers Edit my route on both.
+  assert.match(src('app/index.tsx'), /nobody yet\. They fill in as more people add their schedules\.<\/Text>\s*<Press onPress=\{\(\) => router\.push\('\/route'\)\}/, 'app Crossroads footer links to the route');
+}
+console.log('nativeParity (31 Dec review: waiting screen, Messages error, Discover limit, ended chat, Crossroads): all checks passed');
+
+// 1 Jan: Cancel plan is a busy button on both (it was a plain button in the app: no progress, could be sent twice).
+{
+  const web = (rel: string) => readFileSync(new URL('../../' + rel, import.meta.url), 'utf8');
+  assert.match(web('components/PlanCard.tsx'), /<ActionButton className="plan-cancel" onAction=\{\(\) => respond\('cancelled'\)\}>Cancel plan<\/ActionButton>/, 'web Cancel plan uses ActionButton');
+  assert.match(src('components/PlanCard.tsx'), /<ActionButton label="Cancel plan" variant="link" onAction=\{\(\) => respond\('cancelled'\)\}/, 'app Cancel plan uses ActionButton');
+  assert.doesNotMatch(src('components/PlanCard.tsx'), /<Press onPress=\{\(\) => respond\(/, 'app: no plan answer on a plain Press');
+  assert.match(src('components/ActionButton.tsx'), /if \(isBusy\(ph\.current\)\) return;/, 'app button ignores taps while saving');
+}
+console.log('nativeParity (Cancel plan is a busy button on web and app): all checks passed');

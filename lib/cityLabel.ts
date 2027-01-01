@@ -5,6 +5,10 @@ function countryName(code: string) {
   catch { return code; }
 }
 type City = { name: string; region: string | null; country: string };
+/** The state or province for the US and Canada, otherwise the country's name ("TX", "ON", "United Kingdom"): Crossroads'
+ *  line under each city, the same on web and app (31 Dec: the app showed a bare "GB"). */
+export const regionLine = (r: { region: string | null; country: string }) =>
+  r.country === 'US' || r.country === 'CA' ? r.region ?? r.country : countryName(r.country);
 export const cityLabel = (c: City) =>
   `${c.name}, ${c.region && ['US', 'CA', 'AU'].includes(c.country) ? c.region : countryName(c.country)}`;
 

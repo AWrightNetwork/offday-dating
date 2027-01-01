@@ -23,13 +23,14 @@ type Why = 'names its member' | 'cleared at sign-out' | 'the sign-in session its
 const ALLOWED: Record<string, Record<string, Why>> = {
   'app/onboarding/page.tsx': { KEY: 'names its member' },                       // "<user id>:<step>" (lib/onboardingStep)
   'mobile/src/app/onboarding.tsx': { KEY: 'names its member' },
-  'mobile/src/lib/push.ts': { TOKEN_KEY: 'cleared at sign-out' },                 // disablePush, first step of signOutHere
+  'mobile/src/lib/push.ts': { TOKEN_KEY: 'cleared at sign-out', WANTED_KEY: 'names its member' },   // wanted: "<user id>", also removed by disablePush                 // disablePush, first step of signOutHere
   'mobile/src/lib/secureSession.ts': { 'keyName(name': 'the sign-in session itself', name: 'the sign-in session itself' },
   'mobile/src/lib/motion.ts': { MOTION_KEY: 'device setting' },
   'mobile/src/lib/feedback.ts': { SOUND_KEY: 'device setting', HAPTICS_KEY: 'device setting' },
   'lib/motion.ts': { MOTION_KEY: 'device setting' },
   'lib/feedback.ts': { k: 'device setting' },                                     // write(SOUND_KEY | HAPTICS_KEY, …)
   'components/Splash.tsx': { "'od-splash'": 'not about a member' },               // splash shown once per browser tab
+  'mobile/src/components/NotifyAsk.tsx': { NOTIFY_ASK_KEY: 'names its member' },   // "Not now" to the notification ask: "<user id>:<date>"
 };
 
 const WRITE = /\b(localStorage|sessionStorage|AsyncStorage|SecureStore|encrypted)\s*\.\s*(setItem|setItemAsync)\s*\(\s*([^,)]+)/g;

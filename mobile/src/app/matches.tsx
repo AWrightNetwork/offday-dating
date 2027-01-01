@@ -17,6 +17,7 @@ import Press from '../components/Press';
 import SwipeRow from '../components/SwipeRow';
 import ActionMenu from '../components/ActionMenu';
 import { usePhotoUrls } from '../lib/photos';
+import { usePhotoFailed } from '../lib/usePhotoFailed';
 import { fmtDate, localDateOf } from '../../../lib/format';
 import { unreadChats, type UnreadRow } from '../../../lib/unread';
 import StatusScrim from '../components/StatusScrim';
@@ -32,6 +33,7 @@ export default function Matches() {
   const [menu, setMenu] = useState<{ row: M; start: 'menu' | 'report' | 'confirm-unmatch' } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const urls = usePhotoUrls((rows ?? []).map((r) => r.photo_path).filter(Boolean) as string[]);
+  const { shown, fail } = usePhotoFailed();   // a photo that fails shows the letter
   const load = useCallback(() => {
     // my_matches also counts an unanswered "Did you meet?" as unread; the dot follows lib/unread instead, like the tab badge.
     Promise.all([
@@ -65,14 +67,19 @@ export default function Matches() {
         <Text style={s.h1} accessibilityRole="header">Messages</Text>
         {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
         {rows === null ? <Skeleton kind="rows" /> : rows.length === 0 && ended.length === 0 ? (
-          <View style={s.empty}><Text style={s.emptyB}>No matches yet</Text><Text style={s.meta}>When you and someone both like each other, they show up here.</Text></View>
+          <View style={s.empty}><Text style={s.emptyB}>No matches yet</Text><Text style={s.meta}>When you and someone both like each other, they show up here.</Text>
+            {/* An empty screen with a next step (31 Dec): people on your route are where matches come from. */}
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14, flexWrap: 'wrap', justifyContent: 'center' }}>
+              <Press onPress={() => router.push('/discover')} accessibilityRole="button" style={s.emptyGo}><Text style={s.emptyGoT}>Go to Discover</Text></Press>
+              <Press onPress={() => router.push('/')} accessibilityRole="button" style={s.emptyAlt}><Text style={s.emptyAltT}>See your Crossroads</Text></Press>
+            </View></View>
         ) : <>
           {fresh.length > 0 && <>
             <Text style={s.label}>NEW MATCHES</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 14, paddingBottom: 16 }}>
               {fresh.map((r) => (
                 <Press key={r.match_id} onPress={() => open(r)} accessibilityRole="link" accessibilityLabel={`${r.first_name}, new match`} style={s.fresh}>
-                  <View style={s.ring}>{r.photo_path && urls[r.photo_path] ? <CachedPhoto uri={urls[r.photo_path]} style={{ width: '100%', height: '100%' }} /> : <Text style={s.ringT}>{r.first_name.charAt(0)}</Text>}</View>
+                  <View style={s.ring}>{r.photo_path && shown(urls[r.photo_path]) ? <CachedPhoto uri={urls[r.photo_path]} style={{ width: '100%', height: '100%' }} onError={() => fail(urls[r.photo_path!])} /> : <Text style={s.ringT}>{r.first_name.charAt(0)}</Text>}</View>
                   <Text style={s.freshB} numberOfLines={1}>{r.first_name}</Text>
                   <Text style={s.freshS}>{r.next_shared ? fmtDate(r.next_shared) : 'Say hi'}</Text>
                 </Press>))}
@@ -117,6 +124,10 @@ function UnreadDot() {
   return <Animated.View style={[s.dot, { transform: [{ scale: v }] }]} accessibilityElementsHidden />;
 }
 const s = StyleSheet.create({
+  emptyGo: { backgroundColor: C.blue, borderRadius: 999, paddingHorizontal: 18, height: 44, alignItems: 'center', justifyContent: 'center' },
+  emptyGoT: { color: '#fff', fontWeight: '800', fontSize: 15 },
+  emptyAlt: { backgroundColor: C.tint, borderRadius: 999, paddingHorizontal: 18, height: 44, alignItems: 'center', justifyContent: 'center' },
+  emptyAltT: { color: C.blueInk, fontWeight: '800', fontSize: 15 },
   // Fraunces, like the Crossroads, Discover and Me titles (approved type system: screen titles, cities, names).
   h1: { fontFamily: F.display, fontSize: TYPE.title, letterSpacing: -0.6, color: C.ink, paddingHorizontal: 16, marginBottom: 8 },
   label: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, color: C.mute, paddingHorizontal: 16, marginBottom: 8 },

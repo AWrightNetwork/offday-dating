@@ -2,6 +2,7 @@
 // off day". Used to edit a profile (Me → Edit profile) and, with isNew, in onboarding: there it also asks for date
 // of birth, the 18+ confirmation, the no-background-checks disclosure and the Terms agreement, exactly as the web.
 import { useEffect, useState } from 'react';
+import { offDayHint, offDayOk, offDaySaveOk } from '../../../lib/offDay';
 import { Linking, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import Press from './Press';
 import Sheet from './Sheet';
@@ -30,7 +31,7 @@ export default function ProfileForm({ initial, isNew, onSave, saveLabel }: { ini
   const maxBirth = latestAdultBirthDate();
   const role = roles.find((r) => r.id === v.role_category_id);
   const industries = [...new Set(roles.map((r) => r.industry))];
-  const ok = v.first_name.trim().length > 0 && (!isNew || (adult && terms && !!v.birth_date && v.birth_date <= maxBirth));
+  const ok = v.first_name.trim().length > 0 && (!isNew || (adult && terms && !!v.birth_date && v.birth_date <= maxBirth)) && (isNew || offDaySaveOk(initial.bio, v.bio));
   return (
     <View>
       <Field label="First name" hint={FIRST_NAME_HINT}><TextInput style={s.input} maxLength={40} value={v.first_name} onChangeText={(t) => set('first_name', t)} accessibilityLabel="First name" accessibilityHint={FIRST_NAME_HINT} autoComplete="given-name" textContentType="givenName" /></Field>
@@ -47,7 +48,8 @@ export default function ProfileForm({ initial, isNew, onSave, saveLabel }: { ini
       </Field>
       <Field label="Your role"><TextInput style={s.input} maxLength={60} placeholder="Monitor engineer, 1st AD, stage manager" placeholderTextColor="#9a9db0" value={v.role_title} onChangeText={(t) => set('role_title', t)} accessibilityLabel="Your role" testID="role-title" /></Field>
       <CityPicker label="Home base" value={v.home_city_id} onChange={(id) => set('home_city_id', id)} />
-      <Field label="My perfect off day"><TextInput style={[s.input, s.area]} multiline maxLength={500} placeholder="Sleep past call time, find the best tacos in town…" placeholderTextColor="#9a9db0" value={v.bio} onChangeText={(t) => set('bio', t)} accessibilityLabel="My perfect off day" /></Field>
+      <Field label="My perfect off day"><TextInput style={[s.input, s.area]} multiline maxLength={300} placeholder="Sleep past call time, find the best tacos in town…" placeholderTextColor="#9a9db0" value={v.bio} onChangeText={(t) => set('bio', t)} accessibilityLabel="My perfect off day" />
+        <Text style={[s.bioHint, offDayOk(v.bio) && { color: C.good }]} accessibilityLiveRegion="polite">{offDayHint(v.bio)}</Text></Field>
       {isNew && <>
         <Text style={s.disclosure}>{NO_BACKGROUND_CHECKS}</Text>
         <Toggle title="I agree to the Terms and Privacy Policy" sub="Read the Terms, Privacy Policy and Safety tips first." value={terms} onChange={setTerms} />
@@ -84,6 +86,7 @@ export function Toggle({ title, sub, value, onChange, testID }: { title: string;
     </View>);
 }
 const s = StyleSheet.create({
+  bioHint: { fontSize: 13, color: C.mute, marginTop: 6, lineHeight: 18 },
   field: { marginBottom: 12, gap: 6 },
   label: { fontSize: 14, fontWeight: '700', color: C.ink },
   hint: { fontSize: 12, color: C.mute },

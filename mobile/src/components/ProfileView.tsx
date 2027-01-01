@@ -1,6 +1,7 @@
 // Native twin of components/ProfileView.tsx (stage 4, approved 19 Dec): an immersive, photo-led profile. The first
 // photo fills the top of the screen with the name on it; then where you cross paths, their perfect off day set large,
 // further photos edge to edge, and work. Lifestyle details and prompts are a later, separately approved stage.
+import { offDayQuoteSize } from '../../../lib/offDay';
 import { useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import CachedPhoto from './Photo';
@@ -11,6 +12,7 @@ import { overlapTag, roleLine } from '../../../lib/overlap';
 import { dayParts, fmtDate, type Card } from '../../../lib/format';
 import Press from './Press';
 import { usePhotoUrls } from '../lib/photos';
+import { usePhotoFailed } from '../lib/usePhotoFailed';
 import { C, F } from '../lib/motionTokens';
 
 const TONES = ['#46557c', '#6b5a4e', '#4f6458', '#5a6488', '#7a5a6e'];
@@ -22,7 +24,9 @@ export function heroHeight(width: number, height: number): number { return Math.
 export default function ProfileView({ card, preview = false }: { card: Card; preview?: boolean }) {
   const { width, height } = useWindowDimensions();
   const urls = usePhotoUrls(card.photo_paths ?? []);
-  const photos = (card.photo_paths ?? []).map((p) => urls[p]).filter(Boolean) as string[];
+  const { shown, fail } = usePhotoFailed();
+  // A photo that fails to load drops out: the next one moves up, or the letter shows (as with no photos).
+  const photos = (card.photo_paths ?? []).map((p) => urls[p]).filter(shown);
   const tone = TONES[card.first_name.length % TONES.length];
   const [allDates, setAllDates] = useState(false);
   const role = roleLine(card.role_title, card.role_category);
@@ -35,7 +39,7 @@ export default function ProfileView({ card, preview = false }: { card: Card; pre
   return (
     <View>
       <View style={[s.hero, { height: hero, backgroundColor: tone }]}>
-        {photos[0] ? <CachedPhoto uri={photos[0]} style={StyleSheet.absoluteFill} accessibilityLabel={`Photo 1 of ${name}`} perfLabel="profile hero" />
+        {photos[0] ? <CachedPhoto uri={photos[0]} style={StyleSheet.absoluteFill} accessibilityLabel={`Photo 1 of ${name}`} perfLabel="profile hero" onError={() => fail(photos[0])} />
           : <Text style={s.ini}>{name.charAt(0)}</Text>}
         <LinearGradient pointerEvents="none" colors={['rgba(8,12,26,0.55)', 'rgba(8,12,26,0)']} style={[s.fade, { top: 0, height: 150 }]} />
         <LinearGradient pointerEvents="none" colors={['rgba(8,12,26,0)', 'rgba(8,12,26,0.85)']} locations={[0, 0.7]} style={[s.fade, { bottom: 0, height: 300 }]} />
@@ -81,13 +85,13 @@ export default function ProfileView({ card, preview = false }: { card: Card; pre
       {card.bio ? (
         <View style={s.bio}>
           <Text style={s.k}>{name.toUpperCase()}’S PERFECT OFF DAY</Text>
-          <Text style={s.quote}>“{card.bio}”</Text>
+          <Text style={[s.quote, { fontSize: offDayQuoteSize(card.bio)[0], lineHeight: offDayQuoteSize(card.bio)[1] }]}>“{card.bio}”</Text>
         </View>
       ) : <View style={{ height: 24 }} />}
 
       {photos.slice(1).map((uri, k) => (
         <View key={k} style={[s.photo, { backgroundColor: LIGHT[k % LIGHT.length] }]}>
-          <CachedPhoto uri={uri} style={StyleSheet.absoluteFill} accessibilityLabel={`Photo ${k + 2} of ${name}`} />
+          <CachedPhoto uri={uri} style={StyleSheet.absoluteFill} accessibilityLabel={`Photo ${k + 2} of ${name}`} onError={() => fail(uri)} />
         </View>
       ))}
 
