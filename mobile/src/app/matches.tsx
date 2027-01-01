@@ -67,7 +67,12 @@ export default function Matches() {
         <Text style={s.h1} accessibilityRole="header">Messages</Text>
         {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
         {rows === null ? <Skeleton kind="rows" /> : rows.length === 0 && ended.length === 0 ? (
-          <View style={s.empty}><Text style={s.emptyB}>No matches yet</Text><Text style={s.meta}>When you and someone both like each other, they show up here.</Text></View>
+          <View style={s.empty}><Text style={s.emptyB}>No matches yet</Text><Text style={s.meta}>When you and someone both like each other, they show up here.</Text>
+            {/* An empty screen with a next step (31 Dec): people on your route are where matches come from. */}
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14, flexWrap: 'wrap', justifyContent: 'center' }}>
+              <Press onPress={() => router.push('/discover')} accessibilityRole="button" style={s.emptyGo}><Text style={s.emptyGoT}>Go to Discover</Text></Press>
+              <Press onPress={() => router.push('/')} accessibilityRole="button" style={s.emptyAlt}><Text style={s.emptyAltT}>See your Crossroads</Text></Press>
+            </View></View>
         ) : <>
           {fresh.length > 0 && <>
             <Text style={s.label}>NEW MATCHES</Text>
@@ -119,6 +124,10 @@ function UnreadDot() {
   return <Animated.View style={[s.dot, { transform: [{ scale: v }] }]} accessibilityElementsHidden />;
 }
 const s = StyleSheet.create({
+  emptyGo: { backgroundColor: C.blue, borderRadius: 999, paddingHorizontal: 18, height: 44, alignItems: 'center', justifyContent: 'center' },
+  emptyGoT: { color: '#fff', fontWeight: '800', fontSize: 15 },
+  emptyAlt: { backgroundColor: C.tint, borderRadius: 999, paddingHorizontal: 18, height: 44, alignItems: 'center', justifyContent: 'center' },
+  emptyAltT: { color: C.blueInk, fontWeight: '800', fontSize: 15 },
   // Fraunces, like the Crossroads, Discover and Me titles (approved type system: screen titles, cities, names).
   h1: { fontFamily: F.display, fontSize: TYPE.title, letterSpacing: -0.6, color: C.ink, paddingHorizontal: 16, marginBottom: 8 },
   label: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, color: C.mute, paddingHorizontal: 16, marginBottom: 8 },

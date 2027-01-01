@@ -57,7 +57,12 @@ export default function Matches() {
       <h1 className="screen-title">Messages</h1>
       <PushToggle compact />
       {rows === null ? <Skeleton kind="rows" /> : rows.length === 0 && ended.length === 0 ? (
-        <div className="empty"><b>No matches yet</b>When you and someone both like each other, they show up here.</div>
+        <div className="empty"><b>No matches yet</b>When you and someone both like each other, they show up here.
+          {/* An empty screen with a next step (31 Dec): people on your route are where matches come from. */}
+          <div style={{ marginTop: 14, display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+            <Link className="btn small" href="/discover">Go to Discover</Link>
+            <Link className="btn small ghost" href="/crossroads">See your Crossroads</Link>
+          </div></div>
       ) : (
         <>
           {fresh.length > 0 && (
