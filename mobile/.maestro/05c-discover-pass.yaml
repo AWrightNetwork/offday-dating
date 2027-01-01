@@ -19,11 +19,13 @@ appId: com.offdaydating.app
 - scrollUntilVisible:
     element: "CAL REPLIED TO YOUR PERFECT OFF DAY"
     timeout: 20000
+    centerElement: true   # not behind the floating Pass / Like bar
 - takeScreenshot: 12d1a-profile-note
 - scrollUntilVisible:
     element:
       id: "reply-off-day"
     timeout: 20000
+    centerElement: true   # not behind the floating Pass / Like bar (31 Dec: the tap landed on Pass)
 - tapOn:
     id: "reply-off-day"
 - extendedWaitUntil:
@@ -33,6 +35,11 @@ appId: com.offdaydating.app
 - takeScreenshot: 12d1b-note-sheet
 - hideKeyboard
 - back
+# Closing the sheet must leave Ari on Cal's profile, with nothing sent.
+- extendedWaitUntil:
+    visible: "Pass on Cal"
+    timeout: 10000
+- assertNotVisible: "Reply to Cal"
 - scrollUntilVisible:
     element: "Report or block Cal"
     timeout: 20000
