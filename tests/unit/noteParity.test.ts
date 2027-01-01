@@ -23,4 +23,9 @@ for (const p of ['app/(app)/people/[id]/page.tsx', 'mobile/src/app/people/[id].t
 }
 for (const p of ['components/SwipeDeck.tsx', 'mobile/src/components/SwipeDeck.tsx', 'app/(app)/discover/page.tsx', 'mobile/src/app/discover.tsx'])
   assert.ok(!r(p).includes('NoteSheet') && !r(p).includes('like_with_note'), `${p}: no note step when swiping`);
+// When a note started the match, the action opens the chat (approved 1 Jan); "based in" steps aside when a note leads the card.
+for (const p of ['mobile/src/components/MatchScreen.tsx', 'components/MatchScreen.tsx'])
+  assert.ok(r(p).includes("'Open your chat'") && r(p).includes('replied to your perfect off day'), `${p}: Open your chat after a note`);
+for (const p of ['mobile/src/components/SwipeDeck.tsx', 'components/SwipeDeck.tsx'])
+  assert.ok(r(p).includes('top.home_city && !notes[top.id]'), `${p}: no "based in" when the note leads`);
 console.log('noteParity: all checks passed');

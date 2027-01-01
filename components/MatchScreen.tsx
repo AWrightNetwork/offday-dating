@@ -13,7 +13,9 @@ import { prefersReducedMotion } from '@/lib/motion';
  * The match moment: "Your paths cross". Two route lines draw in and meet at the shared city and date,
  * a dot lands where they meet, then both faces arrive. Under a second; a still picture under reduced motion.
  */
-export default function MatchScreen({ name, city, date, matchId, myDay, theirDay, photo, photoPath, onClose }: {
+// `note` (prototype, 1 Jan): a note already started this chat, so the action opens it rather than asking for a hello.
+export default function MatchScreen({ name, city, date, matchId, myDay, theirDay, photo, photoPath, onClose, note }: {
+  note?: 'sent' | 'received' | null;
   name: string; city?: string; date?: string; matchId: string; myDay?: string; theirDay?: string; photo?: string; photoPath?: string | null; onClose: () => void;
 }) {
   // Your own first photo, for the two faces that meet.
@@ -70,7 +72,8 @@ export default function MatchScreen({ name, city, date, matchId, myDay, theirDay
         <div className="mx-k">It&apos;s a match</div>
         <h2>Your paths cross</h2>
         <p>{matchLine(myDay, theirDay, city, date)}</p>
-        <Link ref={plan} className="btn" href={`/matches/${matchId}`}>Say hello to {name}</Link>
+        {note && <p className="mx-note">{note === 'received' ? `${name} replied to your perfect off day` : `You replied to ${name}’s perfect off day`}</p>}
+        <Link ref={plan} className="btn" href={`/matches/${matchId}`}>{note ? 'Open your chat' : `Say hello to ${name}`}</Link>
         <button className="btn ghost" onClick={onClose}>Keep looking</button>
       </div>
     </div>

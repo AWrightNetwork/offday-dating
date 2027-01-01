@@ -144,3 +144,4 @@
 .note-count { position: absolute; right: 12px; bottom: 8px; color: var(--mute, #5f6170); font-weight: 700; }
 .note-count.warn, .note-sheet .warn { color: var(--warn, #b42318); }
 .dz-quote.one + * { margin-top: 0; }
+.mx-note { font-weight: 700; opacity: .92; margin-top: -4px; }

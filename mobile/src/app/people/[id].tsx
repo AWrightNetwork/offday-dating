@@ -97,7 +97,7 @@ export default function Person() {
         shared={(card.shared ?? []).map((d) => ({ date: d.date, city: d.city }))}
         onSent={(m) => { play('like'); setNoteOpen(false); setLiked(true); setSentNote(true); setLikeErr(''); if (m) setMatch(m); }} /> : null}
       <ActionMenu open={menu} onClose={() => setMenu(false)} name={card.first_name} otherId={card.id} matchId={card.match_id ?? undefined} />
-      {match && <MatchScreen name={card.first_name} city={card.shared?.[0]?.city} date={card.shared?.[0]?.date} myDay={card.shared?.[0]?.my_day} theirDay={card.shared?.[0]?.their_day} photoPath={card.photo_paths?.[0]}
+      {match && <MatchScreen name={card.first_name} note={sentNote ? 'sent' : incoming ? 'received' : null} city={card.shared?.[0]?.city} date={card.shared?.[0]?.date} myDay={card.shared?.[0]?.my_day} theirDay={card.shared?.[0]?.their_day} photoPath={card.photo_paths?.[0]}
         onPlan={() => { const m = match; setMatch(null); router.replace({ pathname: '/chat/[id]', params: { id: m, name: card.first_name } }); }} onClose={() => setMatch(null)} />}
     </View>
   );

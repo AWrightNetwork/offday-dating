@@ -77,7 +77,7 @@ export default function Person({ params }: { params: Promise<{ id: string }> }) 
             </div>}
       </div>
       <ActionMenu open={menu} onClose={() => setMenu(false)} name={card.first_name} otherId={card.id} matchId={card.match_id ?? undefined} />
-      {match && <MatchScreen name={card.first_name} city={card.shared[0]?.city} date={card.shared[0]?.date} myDay={card.shared[0]?.my_day} theirDay={card.shared[0]?.their_day} photoPath={card.photo_paths?.[0]} matchId={match} onClose={() => setMatch(null)} />}
+      {match && <MatchScreen name={card.first_name} note={sentNote ? 'sent' : incoming ? 'received' : null} city={card.shared[0]?.city} date={card.shared[0]?.date} myDay={card.shared[0]?.my_day} theirDay={card.shared[0]?.their_day} photoPath={card.photo_paths?.[0]} matchId={match} onClose={() => setMatch(null)} />}
     </>
   );
 }

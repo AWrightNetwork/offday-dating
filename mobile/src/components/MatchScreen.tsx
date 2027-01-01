@@ -45,7 +45,9 @@ function useMyPhotoPath() {
   return path;
 }
 
-export default function MatchScreen({ name, city, date, myDay, theirDay, photo, photoPath, onPlan, onClose }: {
+// `note` (prototype, 1 Jan): a note already started this chat, so the action opens it rather than asking for a hello.
+export default function MatchScreen({ name, city, date, myDay, theirDay, photo, photoPath, onPlan, onClose, note }: {
+  note?: 'sent' | 'received' | null;
   name: string; city?: string; date?: string; myDay?: string; theirDay?: string; photo?: string; photoPath?: string | null; onPlan: () => void; onClose: () => void;
 }) {
   const mine = useMyPhotoPath();
@@ -100,8 +102,9 @@ export default function MatchScreen({ name, city, date, myDay, theirDay, photo, 
           <Text style={s.k}>It’s a match</Text>
           <Text style={s.h2} accessibilityRole="header">Your paths cross</Text>
           <Text style={s.p}>{matchLine(myDay, theirDay, city, date)}</Text>
+          {note ? <Text style={s.noteLine}>{note === 'received' ? `${name} replied to your perfect off day` : `You replied to ${name}’s perfect off day`}</Text> : null}
           <View style={s.btns}>
-            <Press onPress={onPlan} accessibilityRole="button" style={s.btn}><Text style={s.btnT}>Say hello to {name}</Text></Press>
+            <Press onPress={onPlan} accessibilityRole="button" style={s.btn}><Text style={s.btnT}>{note ? 'Open your chat' : `Say hello to ${name}`}</Text></Press>
             <Press onPress={onClose} accessibilityRole="button" style={s.ghost}><Text style={s.ghostT}>Keep looking</Text></Press>
           </View>
         </Animated.View>
@@ -111,6 +114,7 @@ export default function MatchScreen({ name, city, date, myDay, theirDay, photo, 
 }
 
 const s = StyleSheet.create({
+  noteLine: { color: '#fff', fontSize: 15, fontWeight: '700', textAlign: 'center', marginTop: 8, opacity: 0.92 },
   match: { flex: 1, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 16 },
   art: { width: 260, height: 150, marginBottom: 4 },
   dot: { position: 'absolute', left: 119, top: 59, width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff' },

@@ -39,7 +39,8 @@ appId: com.offdaydating.app
     visible: "Your paths cross"
     timeout: 20000
 - takeScreenshot: 12f2-note-match
-- tapOn: "Say hello to Eli"
+- assertVisible: "You replied to Eli.s perfect off day"
+- tapOn: "Open your chat"
 - extendedWaitUntil:
     visible: "Which shop on Broadway\\? I collect vinyl on every tour\\."
     timeout: 20000

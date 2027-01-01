@@ -167,7 +167,7 @@ export default function SwipeDeck({ cards, notes = {}, photos, busy, onDecide, o
               {top.verified && <Text style={s.chipGreen}>Work checked</Text>}
             </View>
             <Text style={[s.name, L.small && s.nameSmall]} accessible accessibilityLabel={`${top.first_name}, ${top.age}`}>{top.first_name} <Text style={s.age}>{top.age}</Text></Text>
-            {(role || top.home_city) ? <Text style={s.role} numberOfLines={1}>{[role, top.home_city ? `based in ${top.home_city}` : ''].filter(Boolean).join(' · ')}</Text> : null}
+            {(role || (top.home_city && !notes[top.id])) ? <Text style={s.role} numberOfLines={1}>{[role, top.home_city && !notes[top.id] ? `based in ${top.home_city}` : ''].filter(Boolean).join(' · ')}</Text> : null}
             {top.bio ? <>
               <Text style={s.k}>{top.first_name.toUpperCase()}’S PERFECT OFF DAY</Text>
               <Text style={s.quote} numberOfLines={L.small || notes[top.id] ? 1 : 2}>“{top.bio}”</Text>
