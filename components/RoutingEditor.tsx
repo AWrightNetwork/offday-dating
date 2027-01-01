@@ -10,7 +10,9 @@ import PasteSchedule from './PasteSchedule';
 
 type Stop = { id: string; stop_date: string; city_id: number; day_type: 'show' | 'off' | 'travel'; city?: { name: string; region: string | null; country: string } | null };
 
-export default function RoutingEditor({ uid }: { uid: string }) {
+/** member: an approved member, who can open Crossroads. Applicants (setup, in review) get a line about what happens
+ *  once they're in instead of a link that would send them back to the waiting page (31 Dec). */
+export default function RoutingEditor({ uid, member = false }: { uid: string; member?: boolean }) {
   const [stops, setStops] = useState<Stop[]>([]);
   const [d, setD] = useState(''); const [c, setC] = useState<number | null>(null); const [t, setT] = useState<Stop['day_type']>('show');
   const [err, setErr] = useState('');
@@ -68,7 +70,9 @@ export default function RoutingEditor({ uid }: { uid: string }) {
           ))}
         </div>
       ))}
-      {shown.length > 0 && <p className="meta" style={{ margin: '4px 0 10px' }}><Link href="/crossroads">See who crosses your route →</Link></p>}
+      {shown.length > 0 && (member
+        ? <p className="meta" style={{ margin: '4px 0 10px' }}><Link href="/crossroads">See who crosses your route →</Link></p>
+        : <p className="meta" style={{ margin: '4px 0 10px' }}>Once you&apos;re in, Crossroads shows who crosses your route.</p>)}
       {stops.length > shown.length && <button className="btn small ghost" onClick={() => setPast(true)}>Show past dates</button>}
       <form onSubmit={add} style={{ marginTop: 12 }}>
         <div className="row">

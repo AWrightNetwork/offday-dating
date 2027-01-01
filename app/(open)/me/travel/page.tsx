@@ -6,5 +6,5 @@ import RoutingEditor from '@/components/RoutingEditor';
 export default async function MeTravel() {
   const { user, profile } = await requireMember({ allowPending: true });
   const back = profile.status === 'approved' ? '/me' : '/pending';
-  return (<><MeSubHead title="My travel schedule" back={back} backLabel={back === '/me' ? 'Back to Me' : 'Back'} /><RoutingEditor uid={user.id} /></>);
+  return (<><MeSubHead title="My travel schedule" back={back} backLabel={back === '/me' ? 'Back to Me' : 'Back'} /><RoutingEditor uid={user.id} member={profile.status === 'approved'} /></>);
 }

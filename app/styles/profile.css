@@ -105,3 +105,8 @@
 .break-card h1 { font-family: var(--display); font-weight: 600; font-size: 28px; margin: 0 0 8px; }
 .break-card p { margin: 0 0 18px; line-height: 1.5; }
 .break-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* Waiting page (31 Dec): the notification it promises, offered in the same words as the app. */
+.notify-ask { background: var(--tint, #eef1fd); border-radius: 20px; padding: 16px; }
+.notify-ask h2 { font-size: 16px; font-weight: 800; margin: 0 0 6px; }
+.notify-ask p { margin: 0 0 10px; font-size: 14px; line-height: 1.45; }
