@@ -46,7 +46,7 @@ export default function Onboarding() {
 
   // Resuming: open the industry that holds the saved department
   useEffect(() => { if (roleCat && !industry) { const r = roles.find((x) => x.id === roleCat); if (r) setIndustry(r.industry); } }, [roles, roleCat, industry]);
-  const setStep = useCallback((n: number) => { setStepState(n); setErr(''); try { if (n === DONE) localStorage.removeItem(KEY); else if (uidRef.current) localStorage.setItem(KEY, stepValue(uidRef.current, n)); } catch {}   // done at the summary: leaving from there never resumes setup window.scrollTo(0, 0); }, []);
+  const setStep = useCallback((n: number) => { setStepState(n); setErr(''); try { if (n === DONE) localStorage.removeItem(KEY); else if (uidRef.current) localStorage.setItem(KEY, stepValue(uidRef.current, n)); } catch {} /* done at the summary: leaving from there never resumes setup */ window.scrollTo(0, 0); }, []);
 
   // Resume where the member left off.
   useEffect(() => {
@@ -236,7 +236,7 @@ export default function Onboarding() {
                   : 'Once your profile is approved, Crossroads shows who’s there on the same days.'}</small></div>
             </div>
           )}
-          {payoff.dates < MORE_DATES_BELOW && (
+          {MORE_DATES_BELOW > payoff.dates && (
             <div className="note more-dates">
               <b>{payoff.dates === 0 ? 'Add your next few months' : 'Add the rest of your next few months'}</b>
               <span>Every date is another chance to cross paths. Paste a whole tour schedule or add them one by one.</span>

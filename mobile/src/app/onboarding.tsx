@@ -53,7 +53,7 @@ export default function Onboarding() {
   const scroller = useRef<ScrollViewInstance>(null);
   const reveal = useMemo(() => revealAboveKeyboard(scroller), []);
   // Each new step starts at its heading, as on the website (the scroll position used to carry over, hiding it).
-  const setStep = useCallback((n: number) => { setStepState(n); setErr(''); if (uid) (n === DONE ? AsyncStorage.removeItem(KEY) : AsyncStorage.setItem(KEY, stepValue(uid, n))).catch(() => {});   // setup is done at the summary, so leaving from there never resumes setup scroller.current?.scrollTo({ y: 0, animated: false }); }, [uid]);
+  const setStep = useCallback((n: number) => { setStepState(n); setErr(''); if (uid) (n === DONE ? AsyncStorage.removeItem(KEY) : AsyncStorage.setItem(KEY, stepValue(uid, n))).catch(() => {}); /* setup is done at the summary, so leaving from there never resumes setup */ scroller.current?.scrollTo({ y: 0, animated: false }); }, [uid]);
 
   useEffect(() => { supabase.from('role_categories').select('id, name, industry').order('sort').then(({ data }) => setRoles((data ?? []) as Role[])); }, []);
   useEffect(() => { if (roleCat && !industry) { const r = roles.find((x) => x.id === roleCat); if (r) setIndustry(r.industry); } }, [roles, roleCat, industry]);
@@ -220,7 +220,7 @@ export default function Onboarding() {
                   : payoff.approved ? 'Crossroads fills in as more people add their schedules. We’ll tell you when someone lands on your route.'
                   : 'Once your profile is approved, Crossroads shows who’s there on the same days.'}</Text></View>
             </View>)}
-          {payoff.dates < MORE_DATES_BELOW && (
+          {MORE_DATES_BELOW > payoff.dates && (
             <View style={s.more}>
               <Text style={s.privB}>{payoff.dates === 0 ? 'Add your next few months' : 'Add the rest of your next few months'}</Text>
               <Text style={s.hint}>Every date is another chance to cross paths. Paste a whole tour schedule or add them one by one.</Text>
