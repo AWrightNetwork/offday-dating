@@ -35,7 +35,9 @@ export default function NotifyAsk({ where = 'crossroads' }: { where?: 'crossroad
   if (state === null || state === 'hidden') return null;
   // They said yes and the phone allows it, but Off Day couldn't register the phone yet (retried on launch and return).
   // Say so once, honestly, and don't ask again (1 Jan 2027: the card came back on every visit on build 19).
-  if (state === 'said_yes') return <View style={s.card} accessibilityLiveRegion="polite"><Text style={s.title}>Thanks, you’re set</Text><Text style={s.body}>Your phone allows notifications. We’re finishing setup on our side, and they’ll start arriving without you doing anything else.</Text></View>;
+  // Never imply they're working until registration succeeds (Aubrey, 1 Jan): permission on the phone is one step,
+  // setup on our side is another, and the member should see which one is done.
+  if (state === 'said_yes') return <View style={s.card} accessibilityLiveRegion="polite"><Text style={s.title}>Almost there</Text><Text style={s.body}>Your phone allows notifications from Off Day. We haven’t finished setting them up on our side yet, so they aren’t arriving yet. They’ll start on their own once that’s done, with nothing more for you to do.</Text></View>;
   if (state === 'done') return <View style={s.card} accessibilityLiveRegion="polite"><Text style={s.title}>Notifications are on</Text><Text style={s.body}>Change them any time in Me.</Text></View>;
   const denied = state === 'denied';
   async function turnOn() {

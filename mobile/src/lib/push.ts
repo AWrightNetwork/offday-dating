@@ -20,6 +20,7 @@ const TOKEN_KEY = 'offday.pushToken';
 // "<user id>": this member asked for notifications on this phone (Turn on, or the switch in Me). Lets the app finish
 // turning them on when the member allows them later in the phone's settings (31 Dec). Removed when they turn
 // notifications off or sign out, so the next person on a shared phone is never signed up for notifications.
+export const RELEASE_KEY = 'offday.pushReleasePending';   // the member whose sign-in release hasn't gone through yet
 const WANTED_KEY = 'offday.pushWanted';
 // 'waiting' (1 Jan 2027, found on build 19): the phone allows notifications and the member said yes, but Off Day
 // couldn't register this phone yet (the server side isn't live, or the network failed). The member has done their part:
@@ -63,6 +64,7 @@ export async function disablePush(): Promise<void> {
     if (token) await supabase.from('device_push_tokens').delete().eq('token', token);
     await AsyncStorage.removeItem(TOKEN_KEY);
     await AsyncStorage.removeItem(WANTED_KEY);
+    await AsyncStorage.removeItem(RELEASE_KEY);
   } catch { /* best effort */ }
 }
 
@@ -107,6 +109,21 @@ export async function releasePhoneFromOthers(uid: string | null): Promise<void> 
     if (!shouldReleasePhone({ uid, granted: perm.granted })) return;
     const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
     const { data: token } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
-    await supabase.rpc('release_device_push', { push_token: token });
+    const { error } = await supabase.rpc('release_device_push', { push_token: token });
+    // Not done (offline, or not live yet): remember it for this member and try again on launch and return, so another
+    // member's notifications never keep arriving on this phone just because one call failed (1 Jan privacy review).
+    if (error) await AsyncStorage.setItem(RELEASE_KEY, uid!).catch(() => {});
+    else await AsyncStorage.removeItem(RELEASE_KEY).catch(() => {});
+  } catch { if (uid) await AsyncStorage.setItem(RELEASE_KEY, uid).catch(() => {}); }
+}
+
+/** Retries an unfinished release for the member signed in now (launch and return to the app). */
+export async function retryPhoneRelease(): Promise<void> {
+  try {
+    const pending = await AsyncStorage.getItem(RELEASE_KEY);
+    if (!pending) return;
+    const { data: who } = await supabase.auth.getUser();
+    if (who.user?.id !== pending) { await AsyncStorage.removeItem(RELEASE_KEY); return; }   // someone else now: their own sign-in releases
+    await releasePhoneFromOthers(pending);
   } catch { /* best effort */ }
 }

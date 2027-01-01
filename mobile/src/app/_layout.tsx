@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Stack, router } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { pushTapHandler } from '../lib/pushRoute';
-import { finishPushIfAllowed } from '../lib/push';
+import { finishPushIfAllowed, retryPhoneRelease } from '../lib/push';
 import { AppState } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SessionProvider } from '../lib/session';
@@ -19,8 +19,8 @@ startMonitoring();
 function usePushTaps() {
   // Notifications allowed in the phone's settings after being declined in the app start working on return (31 Dec).
   useEffect(() => {
-    finishPushIfAllowed();
-    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') finishPushIfAllowed(); });
+    finishPushIfAllowed(); retryPhoneRelease();
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') { finishPushIfAllowed(); retryPhoneRelease(); } });
     return () => sub.remove();
   }, []);
   useEffect(() => {

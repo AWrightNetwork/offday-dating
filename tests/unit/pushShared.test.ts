@@ -42,4 +42,14 @@ assert.equal(pushWaiting({ granted: true, token: null, wanted: A, uid: A }), tru
 assert.equal(pushWaiting({ granted: true, token: null, wanted: A, uid: B }), false, 'B on the same phone is still asked');
 assert.equal(pushWaiting({ granted: true, token: 'T', wanted: A, uid: A }), false, 'registered is on, not waiting');
 assert.equal(pushWaiting({ granted: false, token: null, wanted: A, uid: A }), false, 'phone not allowing it is not waiting');
+// 1 Jan privacy review: a release that didn't go through is retried on launch and return, only for the member it
+// was for, and cleared at sign-out; the waiting wording never says notifications are arriving.
+const pushSrc = readFileSync(new URL('../../mobile/src/lib/push.ts', import.meta.url), 'utf8');
+const layout = readFileSync(new URL('../../mobile/src/app/_layout.tsx', import.meta.url), 'utf8');
+assert.ok(/if \(error\) await AsyncStorage\.setItem\(RELEASE_KEY/.test(pushSrc), 'a failed release is remembered');
+assert.ok(/who\.user\?\.id !== pending/.test(pushSrc), 'only retried for the member it was for');
+assert.ok(/removeItem\(RELEASE_KEY\);\n  \} catch/.test(pushSrc), 'cleared at sign-out');
+assert.ok((layout.match(/retryPhoneRelease\(\)/g) ?? []).length >= 2, 'retried on launch and on return');
+const ask = readFileSync(new URL('../../mobile/src/components/NotifyAsk.tsx', import.meta.url), 'utf8');
+assert.ok(ask.includes('aren’t arriving yet') && !ask.includes('you’re set'), 'the waiting card never implies they work');
 console.log('pushShared: all checks passed');

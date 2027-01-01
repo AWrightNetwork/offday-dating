@@ -10,5 +10,5 @@ assert.match(fin, /if \(!wanted \|\| token\) return;/, 'nothing to do if never a
 assert.match(fin, /\) await enablePush\(\)/, 'never prompts: only when the phone already allows it');
 assert.match(push.slice(push.indexOf('export async function disablePush'), push.indexOf('export async function finishPushIfAllowed')), /removeItem\(WANTED_KEY\)/, 'turning off or signing out forgets the wish');
 assert.match(push.slice(push.indexOf('export async function signOutHere')), /await disablePush\(\)/, 'sign-out goes through disablePush');
-assert.match(layout, /AppState\.addEventListener\('change', \(st\) => \{ if \(st === 'active'\) finishPushIfAllowed\(\); \}\)/, 'checked on each return to the app');
+assert.match(layout, /AppState\.addEventListener\('change', \(st\) => \{ if \(st === 'active'\) \{ finishPushIfAllowed\(\);/, 'checked on each return to the app');
 console.log('pushReturn: all checks passed');
