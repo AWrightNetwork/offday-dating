@@ -278,3 +278,23 @@ needs to carry on without re-learning: where things are, how to build and test, 
   Ari sends a real note from the profile, match screen, chat opens with the note; checkNoteChat checks the backend.
 - App ActionButton has a `link` variant (quiet underlined text, the web's .plan-cancel): use it for any text-style
   action that saves, so it gets the busy state and the double-tap guard. Never put a save on a plain Press.
+- W2 package (1 Jan pm): paste-ready scripts in supabase/release/W2 cover all four files (tokens, gate, shared-phone
+  release, device forget code) in one transaction; the rollback undoes part 4, part 3, then 1-2 (the tokens rollback's
+  own begin/commit only warns inside it and ends the whole rollback). Rehearsal: push native-journey's head to
+  w2-rehearsal (production's state at W2's turn: W2 and everything after it held out, W13a kept); it checks the
+  scripts against the files byte for byte and runs a rolled-back behaviour check. First pass: run 53206757155 on
+  5aada9a. After editing any W2 file, re-embed it in 2-apply or 4-rollback (markers name each file) and rerun.
+- e2e.yml (backend, admin, push journeys) runs on native-journey, not on ux-audit. A side branch that changes
+  app/api, lib or supabase and is proven only by native-e2e/web-audit on ux-audit can still break e2e after the merge
+  (1 Jan: the lock-screen wording left push.test.mjs expecting "Bea accepted your plan"). Before merging such a branch,
+  dispatch e2e on it: `gh api -X POST …/workflows/e2e.yml/dispatches -f ref=<branch>`.
+- appOnProduction (1 Jan): a private branch's new database calls (like-note: like_with_note, my_notes; say-yes:
+  yes_to_for) are listed in HANDLED with what members would see, and its migration in HELD. It checks functions and
+  tables, not columns: say-yes's profiles.yes_to is missing in production too (saving picks would say "Could not save";
+  Skip still works). Neither branch may reach a production-backed build until its migration is live.
+- Small-iPhone check (1 Jan pm): branch ios-se-sheet (like-note + a test-only preview screen, mobile/src/app/e2e-preview.tsx,
+  shown only when EXPO_PUBLIC_E2E_PREVIEW=1). ios-sheet-se.yml runs on that branch or by hand: iPhone SE simulator with
+  the software keyboard (ConnectHardwareKeyboard off; with a hardware keyboard no keyboard appears and the check
+  says so), flow ios-flows/90-note-sheet-se, then scripts/ios-keyboard-check.mjs reads the layout and fails if
+  "Send like with note" isn't fully above the top key row. Screenshots: audit-shots-ios-se branch. It uses a
+  macos-26 machine, so it can starve ios-sim of one (ios-sim then shows the 15-minute no-machine cancel): rerun ios-sim after.
