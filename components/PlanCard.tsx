@@ -13,7 +13,7 @@ import { checkinDue, localToday } from '@/lib/checkin';
 const isApple = () => typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
 const calendarHref = (p: Plan, name: string) => (isApple() ? `/api/plans/${p.id}/calendar` : googleCalLink(p, name));
 
-/** A plan inside the chat: accept / decline, then Share My Date, add to calendar, a ride and directions. */
+/** A plan inside the chat: accept / decline, then Share with a friend, add to calendar, a ride and directions. */
 export default function PlanCard({ plan, me, name, answer, onChange, onSuggest }: { plan: Plan; me: string | null; name: string; answer?: boolean; onChange: () => void; onSuggest?: (p: Plan) => void }) {
   const [msg, setMsg] = useState('');
   const [met, setMet] = useState<boolean | undefined>(answer);
@@ -58,7 +58,7 @@ export default function PlanCard({ plan, me, name, answer, onChange, onSuggest }
       )}
       {plan.status === 'accepted' && !past && (
         <div className="plan-actions">
-          <button className="btn small" onClick={share}>Share My Date</button>
+          <button className="btn small" onClick={share}>Share with a friend</button>
           <a className="btn small ghost" href={calendarHref(plan, name)} target="_blank" rel="noopener noreferrer">Add to calendar</a>
           <a className="btn small ghost" href={uberLink(plan)} target="_blank" rel="noopener noreferrer">Get a ride</a>
           <a className="btn small ghost" href={mapsLink(plan)} target="_blank" rel="noopener noreferrer">Directions</a>
