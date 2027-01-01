@@ -26,6 +26,8 @@ appId: com.offdaydating.app
 - extendedWaitUntil:
     visible: "Reply to Eli"
     timeout: 10000
+- tapOn:
+    id: "note-input"
 - inputText: "Which shop on Broadway? I collect vinyl on every tour."
 - assertVisible: "Send like with note"   # Send stays above the keyboard, next to the box
 - takeScreenshot: 12f1-note-typed

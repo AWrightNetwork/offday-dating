@@ -31,6 +31,8 @@ appId: com.offdaydating.app
 - extendedWaitUntil:
     visible: "Reply to Cal"
     timeout: 10000
+- tapOn:
+    id: "note-input"
 - inputText: "Which record shop? I collect vinyl on every tour."
 - takeScreenshot: 12d1b-note-sheet
 - hideKeyboard

@@ -3,7 +3,7 @@
 // makes an Off Day note different: it points at a real day you could meet. Sends like_with_note; ordinary Like is
 // unchanged. The database applies the real rules (filters, contact details, one per person, 10 a day).
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import Sheet from './Sheet';
 import ActionButton from './ActionButton';
 import Press from './Press';
@@ -20,6 +20,14 @@ export default function NoteSheet({ open, onClose, targetId, name, bio, shared, 
   const [day, setDay] = useState<string | null>(null);
   const [err, setErr] = useState('');
   useEffect(() => { if (open) { setErr(''); } }, [open]);
+  // While typing, the sheet keeps only what's needed to write and send (their answer on one line, the box, Send), so
+  // all of it stays above the keyboard on small phones (1 Jan: at 320x640 Send was under the keyboard).
+  const [kb, setKb] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKb(true));
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKb(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
   const next = shared[0];
   const left = NOTE_MAX - text.trim().length;
   const contact = looksLikeContact(text);
@@ -32,11 +40,11 @@ export default function NoteSheet({ open, onClose, targetId, name, bio, shared, 
 
   return (
     <Sheet open={open} onClose={onClose} title={`Reply to ${name}`} titleHidden>
-      <View style={{ gap: 12 }}>
-        <Text style={f.h} accessibilityRole="header">Reply to {name}</Text>
+      <View style={{ gap: kb ? 8 : 12 }}>
+        {!kb && <Text style={f.h} accessibilityRole="header">Reply to {name}</Text>}
         <View style={f.quoteBox} accessible accessibilityLabel={`${name}'s perfect off day: ${bio}`}>
-          <Text style={f.k}>{name.toUpperCase()}’S PERFECT OFF DAY</Text>
-          <Text style={f.quote} numberOfLines={2}>“{bio}”</Text>
+          {!kb && <Text style={f.k}>{name.toUpperCase()}’S PERFECT OFF DAY</Text>}
+          <Text style={f.quote} numberOfLines={kb ? 1 : 2}>“{bio}”</Text>
         </View>
         {next ? (
           <Press onPress={() => setDay((d) => (d ? null : next.date))} accessibilityRole="checkbox" accessibilityState={{ checked: !!day }}
@@ -46,7 +54,7 @@ export default function NoteSheet({ open, onClose, targetId, name, bio, shared, 
         ) : null}
         {/* The box, its count and Send sit together, so all three stay above the keyboard on small phones. */}
         <View>
-          <TextInput style={f.input} multiline maxLength={NOTE_MAX} autoFocus value={text} onChangeText={setText}
+          <TextInput style={f.input} multiline maxLength={NOTE_MAX} value={text} onChangeText={setText}
             placeholder="What caught your eye? Say something only you would say." placeholderTextColor="#9a9db0"
             accessibilityLabel={`Your note to ${name}`} accessibilityHint={`Up to ${NOTE_MAX} characters`} testID="note-input" />
           <Text style={[f.count, left < 20 && { color: C.warn }]} accessibilityLabel={`${left} characters left`}>{left}</Text>
@@ -54,7 +62,7 @@ export default function NoteSheet({ open, onClose, targetId, name, bio, shared, 
         {contact ? <Text style={[f.hint, { color: C.warn }]} accessibilityLiveRegion="polite">Keep numbers and other apps for the chat, once you match.</Text> : null}
         {err ? <Text style={f.err} accessibilityRole="alert">{err}</Text> : null}
         <ActionButton label="Send like with note" disabled={!noteReady(text) || contact} onAction={send} />
-        <Text style={f.hint}>{name} sees it with your profile. If they like you back, it starts your chat.</Text>
+        {!kb && <Text style={f.hint}>{name} sees it with your profile. If they like you back, it starts your chat.</Text>}
       </View>
     </Sheet>
   );
