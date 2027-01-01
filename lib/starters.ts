@@ -21,8 +21,14 @@ export function starters(next: StarterDay | undefined, bio: string | null): stri
   if (b) {
     const first = b.split(/(?<=[.!?])\s+|\n/)[0].replace(/[.!?]+$/, '').trim();
     if (first.length >= 4 && first.length <= 70) out.push(`"${first}" — tell me more.`);
+    else {
+      // A longer answer (the usual now it's required, 31 Dec): quote its opening phrase, or ask about it.
+      const lead = first.split(/,|\s[—–-]\s|;/)[0].trim();
+      out.push(lead.length >= 8 && lead.length <= 50 ? `"${lead}" — tell me more.` : 'Your perfect off day sounds good. What’s the first stop?');
+    }
   }
-  if (out.length < 3) out.push("What does a perfect off day look like for you?");
+  // Don't ask someone what their perfect off day is when they've written it (31 Dec).
+  if (out.length < 3) out.push(b ? "What's your favorite city to have a day off in?" : "What does a perfect off day look like for you?");
   if (out.length < 3) out.push("Where's the best place you've ended up for work?");
   return out.slice(0, 3);
 }
