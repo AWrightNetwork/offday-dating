@@ -1933,6 +1933,109 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
   });
 }
 
+// ---------------------------------------------------------------- like with a note (1 Jan 2027, PRIVATE PROTOTYPE)
+{
+  const N = { nia: '00000000-0000-4000-8000-0000000006a1', nate: '00000000-0000-4000-8000-0000000006b1', noor: '00000000-0000-4000-8000-0000000006c1', ned: '00000000-0000-4000-8000-0000000006d1' };
+  for (const id of Object.values(N)) await db.query('insert into auth.users (id) values ($1)', [id]);
+  for (const [k, id] of Object.entries(N)) {
+    await mk(id, k[0].toUpperCase() + k.slice(1));
+    await db.query("update public.profiles set status = 'approved' where id = $1", [id]);
+  }
+  const TULSA = await city('Tulsa');
+  for (const id of Object.values(N)) await as(id, 'insert into public.stops (user_id, stop_date, city_id, day_type) values ($1, $2, $3, $4)', [id, day(6), TULSA, 'off']);
+  const notesFor = (u) => as(u, 'select * from public.my_notes()');
+  const mig = '../../supabase/migrations/20270101000100_like_with_note.sql';
+  await test('Like with a note: not there before the prototype migration', () => fails(as(N.nia, "select public.like_with_note($1, 'Tacos?')", [N.nate]), /like_with_note|does not exist/));
+  await db.exec(readFileSync(new URL(mig, import.meta.url), 'utf8'));
+
+  await test('Like with a note: the note reaches the recipient, with the shared day and their city', async () => {
+    await as(N.nia, 'select public.like_with_note($1, $2, $3)', [N.nate, 'I know the perfect taco spot in Tulsa. Let me take you.', day(6)]);
+    const n = await notesFor(N.nate);
+    assert.equal(n.length, 1); assert.equal(n[0].liker_id, N.nia); assert.equal(n[0].note_city, 'Tulsa');
+    assert.equal(String(n[0].note_day).slice(0, 10) === day(6) || new Date(n[0].note_day).toISOString().slice(0, 10) === day(6), true);
+    assert.equal((await as(N.nate, "select * from public.notifications where kind = 'note'")).length, 1, 'one quiet notification');
+  });
+  await test('Like with a note: the recipient cannot read the likes table (ordinary likes stay blind)', async () => {
+    assert.equal((await as(N.nate, 'select * from public.likes')).length, 0);
+    assert.equal((await notesFor(N.nia)).length, 0, 'the sender sees no notes from the recipient');
+  });
+  await test('Like with a note: one note per person, no editing after sending', () =>
+    fails(as(N.nia, "select public.like_with_note($1, 'Changed my mind, coffee instead?')", [N.nate]), /note_already/));
+  await test('Like with a note: a day they do not share is dropped, so it reveals nothing', async () => {
+    await as(N.noor, 'select public.like_with_note($1, $2, $3)', [N.nate, 'Your off day sounds like mine.', day(30)]);
+    const n = (await notesFor(N.nate)).find((r) => r.liker_id === N.noor);
+    assert.equal(n.note_day, null); assert.equal(n.note_city, null);
+    assert.equal((await as(N.nate, "select * from public.notifications where kind = 'note' and read_at is null")).length, 1, 'still only one unread note notification');
+  });
+  await test('Like with a note: empty, too long, contact details and slurs are refused', async () => {
+    await fails(as(N.ned, "select public.like_with_note($1, ' ')", [N.nate]), /note_invalid/);
+    await fails(as(N.ned, 'select public.like_with_note($1, $2)', [N.nate, 'x'.repeat(141)]), /note_invalid/);
+    await fails(as(N.ned, "select public.like_with_note($1, 'Text me 555 123 4567')", [N.nate]), /content_blocked/);
+    await fails(as(N.ned, "select public.like_with_note($1, 'add me on snapchat')", [N.nate]), /content_blocked/);
+    await fails(as(N.ned, "select public.like_with_note($1, 'kys')", [N.nate]), /content_blocked/);
+  });
+  await test('Like with a note: no direct writes to the note columns', async () => {
+    await fails(as(N.ned, "insert into public.likes (liker_id, likee_id, note) values ($1, $2, 'hi there')", [N.ned, N.nate]), /permission denied/);
+    await fails(as(N.nia, "update public.likes set note = 'edited' where liker_id = $1", [N.nia]), /permission denied/);
+  });
+  await test('Like with a note: passing on the sender hides their note', async () => {
+    await as(N.nate, 'select public.pass_member($1)', [N.noor]);
+    assert.ok(!(await notesFor(N.nate)).some((r) => r.liker_id === N.noor));
+  });
+  await test('Like with a note: a block hides it, and blocked people cannot send one', async () => {
+    await as(N.ned, 'select public.block_member($1, null, null)', [N.nia]);
+    await fails(as(N.nia, "select public.like_with_note($1, 'Hello again')", [N.ned]), /not available/);
+  });
+  await test('Like with a note: a snoozed member can neither send nor show a note', async () => {
+    await as(N.noor, 'update public.profiles set snoozed = true where id = $1', [N.noor]);
+    await fails(as(N.noor, "select public.like_with_note($1, 'Quick hello')", [N.ned]), /not available/);
+    await as(N.noor, 'update public.profiles set snoozed = false where id = $1', [N.noor]);
+  });
+  await test('Like with a note: on a match, the note opens the chat from its sender, with no extra message alert', async () => {
+    const mid = (await as(N.nate, 'select public.like_member($1) m', [N.nia]))[0].m;
+    assert.ok(mid);
+    const msgs = await as(N.nate, 'select sender_id, body from public.messages where match_id = $1 order by id', [mid]);
+    assert.equal(msgs.length, 1); assert.equal(msgs[0].sender_id, N.nia);
+    assert.equal(msgs[0].body, 'I know the perfect taco spot in Tulsa. Let me take you.');
+    assert.equal((await as(N.nate, "select * from public.notifications where kind = 'message' and match_id = $1", [mid])).length, 0);
+    assert.equal((await as(N.nate, "select * from public.notifications where kind = 'match' and match_id = $1", [mid])).length, 1);
+    assert.ok(!(await notesFor(N.nate)).some((r) => r.liker_id === N.nia), 'a matched note leaves the waiting list');
+  });
+  await test('Like with a note: a note to someone who already liked you matches at once and opens the chat', async () => {
+    await as(N.ned, 'select public.like_member($1)', [N.nate]);
+    const mid = (await as(N.nate, "select public.like_with_note($1, 'Climbing gym then wings?') m", [N.ned]))[0].m;
+    assert.ok(mid);
+    const msgs = await as(N.ned, 'select sender_id, body from public.messages where match_id = $1', [mid]);
+    assert.equal(msgs.length, 1); assert.equal(msgs[0].sender_id, N.nate);
+    assert.equal((await as(N.ned, "select * from public.notifications where kind = 'note'")).length, 0, 'a match, not a note alert');
+  });
+  await test('Like with a note: ten notes a day at most', async () => {
+    const more = [];
+    for (let i = 0; i < 10; i++) {
+      const id = `00000000-0000-4000-8000-0000000007${String(i).padStart(2, '0')}`;
+      await db.query('insert into auth.users (id) values ($1)', [id]); await mk(id, 'Q' + i);
+      await db.query("update public.profiles set status = 'approved' where id = $1", [id]);
+      await as(id, 'insert into public.stops (user_id, stop_date, city_id, day_type) values ($1, $2, $3, $4)', [id, day(6), TULSA, 'off']);
+      more.push(id);
+    }
+    const sent = (await db.query('select count(*)::int n from public.likes where liker_id = $1 and note is not null', [N.noor])).rows[0].n;
+    for (let i = 0; i < 10 - sent; i++) await as(N.noor, "select public.like_with_note($1, 'Hello from Tulsa')", [more[i]]);
+    await fails(as(N.noor, "select public.like_with_note($1, 'One more hello')", [more[9]]), /rate_limited/);
+  });
+  await test('Like with a note: every new function is behind the access gate', async () => {
+    const rows = (await db.query("select proname, prosrc from pg_proc where proname in ('like_with_note', 'my_notes')")).rows;
+    assert.equal(rows.length, 2); for (const r of rows) assert.ok(r.prosrc.includes('require_app_access'), r.proname);
+  });
+  await test('Like with a note: the rollback removes it and leaves matched chats intact', async () => {
+    const before = (await db.query('select count(*)::int n from public.messages')).rows[0].n;
+    await db.exec(readFileSync(new URL('../../supabase/rollback/20270101_like_with_note_rollback.sql', import.meta.url), 'utf8'));
+    assert.equal((await db.query("select count(*)::int n from pg_proc where proname in ('like_with_note','my_notes','on_match_notes')")).rows[0].n, 0);
+    assert.equal((await db.query("select count(*)::int n from information_schema.columns where table_name = 'likes' and column_name like 'note%'")).rows[0].n, 0);
+    assert.equal((await db.query('select count(*)::int n from public.messages')).rows[0].n, before);
+    await db.exec(readFileSync(new URL(mig, import.meta.url), 'utf8'));   // back on for any later tests
+  });
+}
+
 // ---------------------------------------------------------------- report
 const pass = results.filter((r) => r.ok).length;
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : '\n      ' + r.err}`);
