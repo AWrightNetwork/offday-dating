@@ -21,3 +21,10 @@ export function askDismissedFor(saved: string | null, uid: string | null): boole
   const i = saved.indexOf(':');
   return i > 0 && saved.slice(0, i) === uid;
 }
+
+/** The member said yes on this phone and the phone allows notifications, but registration hasn't gone through yet
+ *  (1 Jan 2027: build 19 against a backend without the phone-registration function). Only for the member who asked,
+ *  so on a shared phone the next person is still asked normally. */
+export function pushWaiting({ granted, token, wanted, uid }: { granted: boolean; token: string | null; wanted: string | null; uid: string | null }): boolean {
+  return granted && !token && !!uid && wanted === uid;
+}

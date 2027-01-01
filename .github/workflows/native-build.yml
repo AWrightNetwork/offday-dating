@@ -28,6 +28,9 @@ jobs:
           fi
       - name: Android internal build (installable file, not on Play)
         id: android
+        # Only on mobile-app: a held iPhone build (mobile-app-hold) doesn't also spend an Android build (1 Jan 2027,
+        # Build 8 rebuild approved for iPhone only).
+        if: github.ref_name == 'mobile-app'
         continue-on-error: true
         run: eas build --platform android --profile preview --non-interactive --no-wait 2>&1 | tee android.log; exit ${PIPESTATUS[0]}
       - name: iOS build for TestFlight (internal)

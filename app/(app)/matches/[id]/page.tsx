@@ -250,10 +250,10 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
         <div ref={bottom} style={{ scrollMarginBottom: 190 }} />
       </div>
       <div className="composer-wrap">
-        <div className="chatbar">
-          {shared.length > 0 && <button type="button" onClick={() => { setCounter(null); setPlanOpen(true); }}>Plan our off day</button>}
-          <button type="button" onClick={shareDate}>Share My Date</button>
-        </div>
+        {/* 1 Jan (approved): Plan our off day is the one shortcut; Share My Date is on the accepted plan and in the ⋯ menu. */}
+        {shared.length > 0 && <div className="chatbar">
+          <button type="button" onClick={() => { setCounter(null); setPlanOpen(true); }}>Plan our off day</button>
+        </div>}
       {nudge && (
         <div className="nudge" role="alert">
           <b>Are you sure?</b> This might come across as hurtful. Messages like this get reported.

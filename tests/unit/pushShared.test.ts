@@ -1,7 +1,7 @@
 // Notifications never carry over between members on one phone (31 Dec). The rules, case by case.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { shouldFinishPush, shouldReleasePhone, askDismissedFor, askDismissValue } from '../../mobile/src/lib/pushDecision';
+import { shouldFinishPush, shouldReleasePhone, askDismissedFor, askDismissValue, pushWaiting } from '../../mobile/src/lib/pushDecision';
 const A = 'aaaa', B = 'bbbb';
 
 // A asked on this phone, declined the prompt, then allowed in Settings: finish for A.
@@ -37,4 +37,24 @@ assert.equal(askDismissedFor(saidA, A), true, 'A is not asked again');
 assert.equal(askDismissedFor(saidA, B), false, 'B on the same phone is still asked once');
 assert.equal(askDismissedFor('2026-12-31T12:00:00.000Z', A), false, 'an old bare date counts for nobody');
 assert.equal(askDismissedFor(saidA, null), false);
+// Said yes, phone allows it, registration not through yet (build 19 on 1 Jan): 'waiting', only for that member.
+assert.equal(pushWaiting({ granted: true, token: null, wanted: A, uid: A }), true, 'A said yes: stop asking A');
+assert.equal(pushWaiting({ granted: true, token: null, wanted: A, uid: B }), false, 'B on the same phone is still asked');
+assert.equal(pushWaiting({ granted: true, token: 'T', wanted: A, uid: A }), false, 'registered is on, not waiting');
+assert.equal(pushWaiting({ granted: false, token: null, wanted: A, uid: A }), false, 'phone not allowing it is not waiting');
+// 1 Jan privacy review: a release that didn't go through is retried on launch and return, only for the member it
+// was for, and cleared at sign-out; the waiting wording never says notifications are arriving.
+const pushSrc = readFileSync(new URL('../../mobile/src/lib/push.ts', import.meta.url), 'utf8');
+const layout = readFileSync(new URL('../../mobile/src/app/_layout.tsx', import.meta.url), 'utf8');
+assert.ok(/if \(error\) await AsyncStorage\.setItem\(RELEASE_KEY/.test(pushSrc), 'a failed release is remembered');
+assert.ok(/who\.user\?\.id !== pending/.test(pushSrc), 'only retried for the member it was for');
+assert.ok(/removeItem\(RELEASE_KEY\);\n  \} catch/.test(pushSrc), 'cleared at sign-out');
+assert.ok((layout.match(/retryPhoneRelease\(\)/g) ?? []).length >= 2, 'retried on launch and on return');
+const ask = readFileSync(new URL('../../mobile/src/components/NotifyAsk.tsx', import.meta.url), 'utf8');
+assert.ok(ask.includes('aren’t arriving yet') && !ask.includes('you’re set'), 'the waiting card never implies they work');
+// W2 part 4 (1 Jan): the device code. Offline sign-out keeps it; the phone forgets itself once online, signed in or not.
+assert.ok(/if \(!error\) await AsyncStorage\.removeItem\(FORGET_KEY\)/.test(pushSrc), 'an online sign-out clears it; an offline one keeps it');
+assert.ok(/if \(saved === token\) return;/.test(pushSrc), 'never forgets a registration that is still in use');
+assert.ok(/rpc\('forget_device_push'/.test(pushSrc) && /getRandomBytes\(32\)/.test(pushSrc), '32 random bytes, sent only to forget');
+assert.ok(/setInterval\(forgetPhoneIfPending/.test(layout) && (layout.match(/forgetPhoneIfPending\(\)/g) ?? []).length >= 2, 'tried on launch, return and while open');
 console.log('pushShared: all checks passed');

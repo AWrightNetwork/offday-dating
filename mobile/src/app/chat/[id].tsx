@@ -321,9 +321,10 @@ export default function Chat() {
       <View style={[s.composerWrap, { paddingBottom: kbOpen ? 8 : Math.max(insets.bottom, 10) }]}>
         {/* U6 (approved 23 Dec): while typing, the two shortcuts step aside so a new plan card or message isn't hidden on
             small phones; they come back when the keyboard closes. Share My Date stays in the ⋯ menu the whole time. */}
-        {!kbOpen && <View style={s.chatbar} testID="chat-shortcuts">
-          {shared.length > 0 && <Press onPress={() => { setCounter(null); setPlanOpen(true); }} accessibilityRole="button" style={s.chip}><Text style={s.chipT}>Plan our off day</Text></Press>}
-          <Press onPress={shareDate} accessibilityRole="button" style={s.chip}><Text style={s.chipT}>Share My Date</Text></Press>
+        {/* 1 Jan (approved): Plan our off day is the one shortcut. Share My Date moved onto the accepted plan card ("Share
+            with a friend") and stays in the ⋯ menu the whole time. */}
+        {!kbOpen && shared.length > 0 && <View style={s.chatbar} testID="chat-shortcuts">
+          <Press onPress={() => { setCounter(null); setPlanOpen(true); }} accessibilityRole="button" style={s.chip}><Text style={s.chipT}>Plan our off day</Text></Press>
         </View>}
         {nudge && (
           <View style={s.nudge} accessibilityRole="alert">

@@ -130,7 +130,7 @@ const opensChat = async (m) => ok(await admin.from('notifications').update({ rea
       const r = await dispatch(await latest(m.id, 'match'));
       assert.equal(r.body.sent, 1, JSON.stringify(r.body));
       const p = pushesTo(token).slice(before)[0];
-      assert.equal(p.title, 'It’s a match'); assert.match(p.body, new RegExp(`You and ${other} liked each other`));
+      assert.equal(p.title, 'Off Day'); assert.equal(p.body, 'You have a new match'); assert.ok(!p.body.includes(other), 'no name on the lock screen');
       assert.equal(p.data.url, `/matches/${mid}`); assert.equal(String(p.collapseId), String(mid));
     }
   });
@@ -140,7 +140,7 @@ const opensChat = async (m) => ok(await admin.from('notifications').update({ rea
     const r = await dispatch(await latest(bea.id, 'message'));
     assert.equal(r.body.sent, 1, JSON.stringify(r.body));
     const p = pushesTo(BEA).slice(b0)[0];
-    assert.equal(p.title, 'Ari'); assert.equal(p.body, 'Sent you a message');
+    assert.equal(p.title, 'Off Day'); assert.equal(p.body, 'New message');   // no name on the lock screen (1 Jan)
     assert.ok(!JSON.stringify(p).includes('Coffee'), 'message text on the lock screen');
     assert.equal(p.sound, 'default'); assert.ok(p.badge >= 1, 'badge counts unread');
     assert.equal(pushesTo(ARI).length, a0, 'the sender’s own phone got nothing');
@@ -166,25 +166,26 @@ const opensChat = async (m) => ok(await admin.from('notifications').update({ rea
     assert.equal((await dispatch(id)).body.skipped, true);
     assert.equal(pushesTo(BEA).length, b0);
   });
-  await t('A plan names the sender and opens the chat; accepting tells the sender', async () => {
+  await t('A plan opens the chat with no name or place on the lock screen; accepting tells the sender, still with no name', async () => {
     const plan = ok(await ari.c.rpc('propose_plan', { target_match: mid, on_date: day(10), at_slot: 'afternoon', at_time: '14:00', what: 'coffee', at_place: 'Union Station café', plan_note: null }), 'propose');
     let b0 = pushesTo(BEA).length;
     await dispatch(await latest(bea.id, 'plan'));
     let p = pushesTo(BEA).slice(b0)[0];
-    assert.equal(p?.title, 'Off-day plan'); assert.equal(p.body, 'Ari suggested an off-day plan'); assert.equal(p.data.url, `/matches/${mid}`);
+    assert.equal(p?.title, 'Off Day'); assert.equal(p.body, 'You have a new off-day plan'); assert.equal(p.data.url, `/matches/${mid}`);
     assert.ok(!JSON.stringify(p).includes('Union Station'), 'no place on the lock screen');
     ok(await bea.c.rpc('respond_plan', { target_plan: plan, new_status: 'accepted' }), 'accept');
     b0 = pushesTo(ARI).length;
     await dispatch(await latest(ari.id, 'plan'));
     p = pushesTo(ARI).slice(b0)[0];
-    assert.equal(p?.body, 'Bea accepted your plan');
+    assert.equal(p?.title, 'Off Day'); assert.equal(p.body, 'An off-day plan was updated');   // no name on the lock screen (1 Jan)
+    assert.ok(!/Bea|Ari/.test(JSON.stringify(p)), 'a name on the lock screen');
   });
   await t('Crossroads: only your own city and date on the lock screen, no names', async () => {
     ok(await admin.from('notifications').insert({ user_id: bea.id, kind: 'crossroad', about_date: day(10), about_city: DEN }), 'crossroad');
     const b0 = pushesTo(BEA).length;
     await dispatch(await latest(bea.id, 'crossroad'));
     const p = pushesTo(BEA).slice(b0)[0];
-    assert.equal(p?.title, 'New crossroads'); assert.match(p.body, /Denver/); assert.match(p.body, /your off day/);
+    assert.equal(p?.title, 'Off Day'); assert.equal(p.body, 'New crossroads on your route'); assert.ok(!/Denver|Jan|Feb/.test(p.body), 'no city or date on the lock screen');
     assert.ok(!/Ari|Bea/.test(JSON.stringify(p)), 'a name on the lock screen');
     assert.equal(p.data.url, '/crossroads');
   });
