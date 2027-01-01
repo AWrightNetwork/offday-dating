@@ -1,0 +1,136 @@
+cast ready: match d2a15827-90d3-469c-80ea-33fe58305177
+## width 390
+  ✓ 00-home / → /login
+  ✓ 01-login /login → /login
+  ✓ 01b-waitlist /waitlist → /waitlist
+  ✓ 01c-safety /safety → /safety
+  ✓ 01d-privacy /privacy → /privacy
+  ✓ 01e-terms /terms → /terms
+  ✓ 01f-crossroads-signed-out /crossroads → /login
+  ✗ 01g-login-code-sent (click): locator.click: Timeout 5000ms exceeded.
+  ✓ 10-onboarding-start /onboarding → /onboarding
+  ✓ 10b-onboarding-name
+  ✗ 10c-onboarding-next (click): locator.click: Timeout 5000ms exceeded.
+  ✓ 11-waitlisted-signed-in /crossroads → /waitlist
+  ✓ 12-pending-review /crossroads → /pending
+  ✓ 12b-pending-edit-profile /me/profile → /me/profile
+  ✓ 12c-pending-travel /me/travel → /me/travel
+  ✓ 13-empty-crossroads /crossroads → /crossroads
+  ✓ 13b-empty-discover /discover → /discover
+  ✓ 13c-empty-matches /matches → /matches
+  ✓ 13d-empty-me /me → /me
+  ✓ 20-crossroads /crossroads → /crossroads
+  ✓ 21-day-today /day/2027-01-01 → /day/2027-01-01
+  ✓ 21b-day-austin /day/2027-01-05 → /day/2027-01-05
+  ✓ 22-discover /discover → /discover
+  ✓ 23-profile-bea /people/a13dd00a-ea9c-4657-9ef0-2e8c2c1e833a → /people/a13dd00a-ea9c-4657-9ef0-2e8c2c1e833a
+  ✓ 23b-profile-eli-one-photo-no-bio /people/cda09790-6ca7-4fc1-8574-c9c04526bdf8 → /people/cda09790-6ca7-4fc1-8574-c9c04526bdf8
+  ✓ 23c-profile-options
+  ✓ 24-matches /matches → /matches
+  ✓ 25-chat-with-plan /matches/d2a15827-90d3-469c-80ea-33fe58305177 → /matches/d2a15827-90d3-469c-80ea-33fe58305177
+  ✓ 25b-plan-sheet
+  ✓ 26-me /me → /me
+  ✓ 26b-me-edit-profile /me/profile → /me/profile
+  ✓ 26c-me-travel /me/travel → /me/travel
+  ✓ 26d-me-privacy /me/privacy → /me/privacy
+  ✓ 26e-me-blocked /me/blocked → /me/blocked
+  ✓ 26f-me-account /me/account → /me/account
+  ✓ 27-match-moment
+  ✓ 27b-match-moment-settled
+  ✓ 30-admin /admin → /pending
+## width 1280
+  ✓ 00-home / → /login
+  ✓ 01-login /login → /login
+  ✓ 01b-waitlist /waitlist → /waitlist
+  ✓ 01c-safety /safety → /safety
+  ✓ 01d-privacy /privacy → /privacy
+  ✓ 01e-terms /terms → /terms
+  ✓ 01f-crossroads-signed-out /crossroads → /login
+  ✗ 01g-login-code-sent (click): locator.click: Timeout 5000ms exceeded.
+  ✓ 10-onboarding-start /onboarding → /onboarding
+  ✓ 10b-onboarding-name
+  ✗ 10c-onboarding-next (click): locator.click: Timeout 5000ms exceeded.
+  ✓ 11-waitlisted-signed-in /crossroads → /waitlist
+  ✓ 12-pending-review /crossroads → /pending
+  ✓ 12b-pending-edit-profile /me/profile → /me/profile
+  ✓ 12c-pending-travel /me/travel → /me/travel
+  ✓ 13-empty-crossroads /crossroads → /crossroads
+  ✓ 13b-empty-discover /discover → /discover
+  ✓ 13c-empty-matches /matches → /matches
+  ✓ 13d-empty-me /me → /me
+  ✓ 20-crossroads /crossroads → /crossroads
+  ✓ 21-day-today /day/2027-01-01 → /day/2027-01-01
+  ✓ 21b-day-austin /day/2027-01-05 → /day/2027-01-05
+  ✓ 22-discover /discover → /discover
+  ✓ 23-profile-bea /people/a13dd00a-ea9c-4657-9ef0-2e8c2c1e833a → /people/a13dd00a-ea9c-4657-9ef0-2e8c2c1e833a
+  ✓ 23b-profile-eli-one-photo-no-bio /people/cda09790-6ca7-4fc1-8574-c9c04526bdf8 → /people/cda09790-6ca7-4fc1-8574-c9c04526bdf8
+  ✓ 23c-profile-options
+  ✓ 24-matches /matches → /matches
+  ✓ 25-chat-with-plan /matches/d2a15827-90d3-469c-80ea-33fe58305177 → /matches/d2a15827-90d3-469c-80ea-33fe58305177
+  ✓ 25b-plan-sheet
+  ✓ 26-me /me → /me
+  ✓ 26b-me-edit-profile /me/profile → /me/profile
+  ✓ 26c-me-travel /me/travel → /me/travel
+  ✓ 26d-me-privacy /me/privacy → /me/privacy
+  ✓ 26e-me-blocked /me/blocked → /me/blocked
+  ✓ 26f-me-account /me/account → /me/account
+  ✓ 30-admin /admin → /pending
+perf normal cold crossroads: {"ready":266,"lcp":204,"api":10,"apiMs":25,"imgs":5,"imgMs":27,"kb":276,"dup":["user×3","profiles?select,id×2"],"slow":[],"total":44}
+perf normal cold discover: {"ready":154,"lcp":148,"api":9,"apiMs":23,"imgs":3,"imgMs":11,"kb":9,"dup":["user×3","profiles?select,id×2"],"slow":[],"total":34}
+perf normal cold messages: {"ready":146,"lcp":136,"api":6,"apiMs":18,"imgs":3,"imgMs":11,"kb":11,"dup":["notifications?select,read_at,match_id×2"],"slow":[],"total":32}
+perf normal cold chat: {"ready":173,"lcp":128,"api":9,"apiMs":32,"imgs":2,"imgMs":11,"kb":15,"dup":["user×2"],"slow":[],"total":34}
+perf normal cold profile: {"ready":189,"lcp":188,"api":6,"apiMs":16,"imgs":3,"imgMs":15,"kb":10,"dup":[],"slow":[],"total":38}
+perf normal cold me: {"ready":158,"lcp":132,"api":2,"apiMs":10,"imgs":2,"imgMs":10,"kb":10,"dup":[],"slow":[],"total":28}
+perf normal cold day: {"ready":193,"lcp":128,"api":9,"apiMs":29,"imgs":4,"imgMs":20,"kb":11,"dup":[],"slow":[],"total":41}
+perf normal warm crossroads: {"ready":221,"lcp":148,"api":10,"apiMs":24,"imgs":5,"imgMs":26,"kb":5,"dup":["user×3","profiles?select,id×2"],"slow":[],"total":45}
+perf normal warm discover: {"ready":139,"lcp":136,"api":9,"apiMs":30,"imgs":3,"imgMs":12,"kb":2,"dup":["user×3","profiles?select,id×2"],"slow":[],"total":35}
+perf normal warm messages: {"ready":138,"lcp":124,"api":6,"apiMs":16,"imgs":3,"imgMs":14,"kb":2,"dup":["notifications?select,read_at,match_id×2"],"slow":[],"total":33}
+perf normal warm chat: {"ready":159,"lcp":116,"api":9,"apiMs":17,"imgs":2,"imgMs":9,"kb":2,"dup":["user×2"],"slow":[],"total":35}
+perf normal warm profile: {"ready":174,"lcp":152,"api":6,"apiMs":13,"imgs":3,"imgMs":20,"kb":3,"dup":[],"slow":[],"total":38}
+perf normal warm me: {"ready":152,"lcp":132,"api":2,"apiMs":14,"imgs":2,"imgMs":17,"kb":3,"dup":[],"slow":[],"total":28}
+perf normal warm day: {"ready":184,"lcp":136,"api":9,"apiMs":23,"imgs":4,"imgMs":22,"kb":4,"dup":[],"slow":[],"total":41}
+perf normal tab crossroads→discover: -457ms
+perf normal tab discover→messages: -465ms
+perf normal tab messages→me: -463ms
+perf normal send: shown 11ms, saved -489ms
+offline send, visible text: ["Not sent.","Retry","Delete","Plan our off day","Share My Date","Message Bea"]
+back online: offline message saved on server = false
+back online: crossroads loads again
+perf 4g cold crossroads: {"ready":815,"lcp":652,"api":10,"apiMs":134,"imgs":5,"imgMs":88,"kb":276,"dup":["user×3","profiles?select,id×2"],"slow":[],"total":44}
+perf 4g cold discover: {"ready":409,"lcp":248,"api":9,"apiMs":127,"imgs":3,"imgMs":74,"kb":9,"dup":["user×3","profiles?select,id×2"],"slow":[],"total":34}
+perf 4g cold messages: {"ready":379,"lcp":252,"api":6,"apiMs":80,"imgs":3,"imgMs":75,"kb":11,"dup":["notifications?select,read_at,match_id×2"],"slow":[],"total":32}
+perf 4g cold chat: {"ready":383,"lcp":252,"api":9,"apiMs":71,"imgs":2,"imgMs":68,"kb":15,"dup":["user×2"],"slow":[],"total":34}
+perf 4g cold profile: {"ready":365,"lcp":380,"api":6,"apiMs":66,"imgs":3,"imgMs":76,"kb":10,"dup":[],"slow":[],"total":38}
+perf 4g cold me: {"ready":310,"lcp":324,"api":2,"apiMs":64,"imgs":2,"imgMs":69,"kb":10,"dup":[],"slow":[],"total":28}
+perf 4g cold day: {"ready":435,"lcp":252,"api":9,"apiMs":79,"imgs":4,"imgMs":82,"kb":11,"dup":[],"slow":[],"total":41}
+perf 4g warm crossroads: {"ready":369,"lcp":216,"api":10,"apiMs":128,"imgs":5,"imgMs":90,"kb":5,"dup":["user×3","profiles?select,id×2"],"slow":[],"total":45}
+perf 4g warm discover: {"ready":369,"lcp":196,"api":9,"apiMs":128,"imgs":3,"imgMs":75,"kb":2,"dup":["user×3","profiles?select,id×2"],"slow":[],"total":35}
+perf 4g warm messages: {"ready":374,"lcp":248,"api":6,"apiMs":116,"imgs":3,"imgMs":75,"kb":2,"dup":["notifications?select,read_at,match_id×2"],"slow":[],"total":33}
+perf 4g warm chat: {"ready":335,"lcp":204,"api":9,"apiMs":72,"imgs":2,"imgMs":68,"kb":2,"dup":["user×2"],"slow":[],"total":35}
+perf 4g warm profile: {"ready":341,"lcp":352,"api":6,"apiMs":70,"imgs":3,"imgMs":75,"kb":3,"dup":[],"slow":[],"total":38}
+perf 4g warm me: {"ready":256,"lcp":264,"api":2,"apiMs":73,"imgs":2,"imgMs":72,"kb":3,"dup":[],"slow":[],"total":28}
+perf 4g warm day: {"ready":383,"lcp":200,"api":9,"apiMs":115,"imgs":4,"imgMs":81,"kb":4,"dup":[],"slow":[],"total":41}
+perf 4g tab crossroads→discover: -452ms
+perf 4g tab discover→messages: -460ms
+perf 4g tab messages→me: -436ms
+perf 4g send: shown 10ms, saved -489ms
+perf slow-4g cold crossroads: {"ready":2936,"lcp":2432,"api":10,"apiMs":363,"imgs":5,"imgMs":304,"kb":276,"dup":["user×3","profiles?select,id×2"],"slow":["user 363ms"],"total":44}
+perf slow-4g cold discover: {"ready":1061,"lcp":616,"api":9,"apiMs":319,"imgs":3,"imgMs":222,"kb":9,"dup":["user×3","profiles?select,id×2"],"slow":["user 319ms"],"total":34}
+perf slow-4g cold messages: {"ready":996,"lcp":628,"api":6,"apiMs":183,"imgs":3,"imgMs":223,"kb":11,"dup":["notifications?select,read_at,match_id×2"],"slow":[],"total":32}
+perf slow-4g cold chat: {"ready":1037,"lcp":660,"api":9,"apiMs":187,"imgs":2,"imgMs":198,"kb":15,"dup":["user×2"],"slow":[],"total":34}
+perf slow-4g cold profile: {"ready":1048,"lcp":1020,"api":6,"apiMs":209,"imgs":3,"imgMs":275,"kb":10,"dup":[],"slow":[],"total":38}
+perf slow-4g cold me: {"ready":853,"lcp":860,"api":2,"apiMs":166,"imgs":2,"imgMs":186,"kb":10,"dup":[],"slow":[],"total":28}
+perf slow-4g cold day: {"ready":1035,"lcp":556,"api":9,"apiMs":204,"imgs":4,"imgMs":260,"kb":11,"dup":[],"slow":[],"total":41}
+perf slow-4g warm crossroads: {"ready":981,"lcp":492,"api":10,"apiMs":349,"imgs":5,"imgMs":305,"kb":5,"dup":["user×3","profiles?select,id×2"],"slow":["user 349ms"],"total":45}
+perf slow-4g warm discover: {"ready":870,"lcp":444,"api":9,"apiMs":330,"imgs":3,"imgMs":223,"kb":2,"dup":["user×3","profiles?select,id×2"],"slow":["user 330ms"],"total":35}
+perf slow-4g warm messages: {"ready":913,"lcp":544,"api":6,"apiMs":309,"imgs":3,"imgMs":223,"kb":2,"dup":["notifications?select,read_at,match_id×2"],"slow":["notifications?select,read_at,match_id 309ms"],"total":33}
+perf slow-4g warm chat: {"ready":795,"lcp":436,"api":9,"apiMs":204,"imgs":2,"imgMs":190,"kb":2,"dup":["user×2"],"slow":[],"total":35}
+perf slow-4g warm profile: {"ready":825,"lcp":828,"api":6,"apiMs":219,"imgs":3,"imgMs":230,"kb":3,"dup":[],"slow":[],"total":38}
+perf slow-4g warm me: {"ready":854,"lcp":856,"api":2,"apiMs":168,"imgs":2,"imgMs":186,"kb":3,"dup":[],"slow":[],"total":28}
+perf slow-4g warm day: {"ready":929,"lcp":424,"api":9,"apiMs":311,"imgs":4,"imgMs":268,"kb":4,"dup":[],"slow":["plans?select,plan_date,status 311ms"],"total":41}
+perf slow-4g tab crossroads→discover: -443ms
+perf slow-4g tab discover→messages: -464ms
+perf slow-4g tab messages→me: -462ms
+perf slow-4g send: shown 13ms, saved -486ms
+Ari unread notifications: [{"kind":"approved","match_id":null},{"kind":"match","match_id":"d2a15827-90d3-469c-80ea-33fe58305177"},{"kind":"message","match_id":"d2a15827-90d3-469c-80ea-33fe58305177"},{"kind":"plan","match_id":"d2a15827-90d3-469c-80ea-33fe58305177"},{"kind":"match","match_id":"2fcec900-11ce-4084-a270-61c474b09040"}]
+done

@@ -1,0 +1,776 @@
+[
+ {
+  "net": "normal",
+  "pass": "cold",
+  "name": "crossroads",
+  "ready": 266,
+  "lcp": 204,
+  "api": 10,
+  "apiMs": 25,
+  "imgs": 5,
+  "imgMs": 27,
+  "kb": 276,
+  "dup": [
+   "user×3",
+   "profiles?select,id×2"
+  ],
+  "slow": [],
+  "total": 44
+ },
+ {
+  "net": "normal",
+  "pass": "cold",
+  "name": "discover",
+  "ready": 154,
+  "lcp": 148,
+  "api": 9,
+  "apiMs": 23,
+  "imgs": 3,
+  "imgMs": 11,
+  "kb": 9,
+  "dup": [
+   "user×3",
+   "profiles?select,id×2"
+  ],
+  "slow": [],
+  "total": 34
+ },
+ {
+  "net": "normal",
+  "pass": "cold",
+  "name": "messages",
+  "ready": 146,
+  "lcp": 136,
+  "api": 6,
+  "apiMs": 18,
+  "imgs": 3,
+  "imgMs": 11,
+  "kb": 11,
+  "dup": [
+   "notifications?select,read_at,match_id×2"
+  ],
+  "slow": [],
+  "total": 32
+ },
+ {
+  "net": "normal",
+  "pass": "cold",
+  "name": "chat",
+  "ready": 173,
+  "lcp": 128,
+  "api": 9,
+  "apiMs": 32,
+  "imgs": 2,
+  "imgMs": 11,
+  "kb": 15,
+  "dup": [
+   "user×2"
+  ],
+  "slow": [],
+  "total": 34
+ },
+ {
+  "net": "normal",
+  "pass": "cold",
+  "name": "profile",
+  "ready": 189,
+  "lcp": 188,
+  "api": 6,
+  "apiMs": 16,
+  "imgs": 3,
+  "imgMs": 15,
+  "kb": 10,
+  "dup": [],
+  "slow": [],
+  "total": 38
+ },
+ {
+  "net": "normal",
+  "pass": "cold",
+  "name": "me",
+  "ready": 158,
+  "lcp": 132,
+  "api": 2,
+  "apiMs": 10,
+  "imgs": 2,
+  "imgMs": 10,
+  "kb": 10,
+  "dup": [],
+  "slow": [],
+  "total": 28
+ },
+ {
+  "net": "normal",
+  "pass": "cold",
+  "name": "day",
+  "ready": 193,
+  "lcp": 128,
+  "api": 9,
+  "apiMs": 29,
+  "imgs": 4,
+  "imgMs": 20,
+  "kb": 11,
+  "dup": [],
+  "slow": [],
+  "total": 41
+ },
+ {
+  "net": "normal",
+  "pass": "warm",
+  "name": "crossroads",
+  "ready": 221,
+  "lcp": 148,
+  "api": 10,
+  "apiMs": 24,
+  "imgs": 5,
+  "imgMs": 26,
+  "kb": 5,
+  "dup": [
+   "user×3",
+   "profiles?select,id×2"
+  ],
+  "slow": [],
+  "total": 45
+ },
+ {
+  "net": "normal",
+  "pass": "warm",
+  "name": "discover",
+  "ready": 139,
+  "lcp": 136,
+  "api": 9,
+  "apiMs": 30,
+  "imgs": 3,
+  "imgMs": 12,
+  "kb": 2,
+  "dup": [
+   "user×3",
+   "profiles?select,id×2"
+  ],
+  "slow": [],
+  "total": 35
+ },
+ {
+  "net": "normal",
+  "pass": "warm",
+  "name": "messages",
+  "ready": 138,
+  "lcp": 124,
+  "api": 6,
+  "apiMs": 16,
+  "imgs": 3,
+  "imgMs": 14,
+  "kb": 2,
+  "dup": [
+   "notifications?select,read_at,match_id×2"
+  ],
+  "slow": [],
+  "total": 33
+ },
+ {
+  "net": "normal",
+  "pass": "warm",
+  "name": "chat",
+  "ready": 159,
+  "lcp": 116,
+  "api": 9,
+  "apiMs": 17,
+  "imgs": 2,
+  "imgMs": 9,
+  "kb": 2,
+  "dup": [
+   "user×2"
+  ],
+  "slow": [],
+  "total": 35
+ },
+ {
+  "net": "normal",
+  "pass": "warm",
+  "name": "profile",
+  "ready": 174,
+  "lcp": 152,
+  "api": 6,
+  "apiMs": 13,
+  "imgs": 3,
+  "imgMs": 20,
+  "kb": 3,
+  "dup": [],
+  "slow": [],
+  "total": 38
+ },
+ {
+  "net": "normal",
+  "pass": "warm",
+  "name": "me",
+  "ready": 152,
+  "lcp": 132,
+  "api": 2,
+  "apiMs": 14,
+  "imgs": 2,
+  "imgMs": 17,
+  "kb": 3,
+  "dup": [],
+  "slow": [],
+  "total": 28
+ },
+ {
+  "net": "normal",
+  "pass": "warm",
+  "name": "day",
+  "ready": 184,
+  "lcp": 136,
+  "api": 9,
+  "apiMs": 23,
+  "imgs": 4,
+  "imgMs": 22,
+  "kb": 4,
+  "dup": [],
+  "slow": [],
+  "total": 41
+ },
+ {
+  "net": "normal",
+  "pass": "nav",
+  "name": "tab crossroads→discover",
+  "ready": -457
+ },
+ {
+  "net": "normal",
+  "pass": "nav",
+  "name": "tab discover→messages",
+  "ready": -465
+ },
+ {
+  "net": "normal",
+  "pass": "nav",
+  "name": "tab messages→me",
+  "ready": -463
+ },
+ {
+  "net": "normal",
+  "pass": "send",
+  "name": "send",
+  "ready": 11
+ },
+ {
+  "net": "4g",
+  "pass": "cold",
+  "name": "crossroads",
+  "ready": 815,
+  "lcp": 652,
+  "api": 10,
+  "apiMs": 134,
+  "imgs": 5,
+  "imgMs": 88,
+  "kb": 276,
+  "dup": [
+   "user×3",
+   "profiles?select,id×2"
+  ],
+  "slow": [],
+  "total": 44
+ },
+ {
+  "net": "4g",
+  "pass": "cold",
+  "name": "discover",
+  "ready": 409,
+  "lcp": 248,
+  "api": 9,
+  "apiMs": 127,
+  "imgs": 3,
+  "imgMs": 74,
+  "kb": 9,
+  "dup": [
+   "user×3",
+   "profiles?select,id×2"
+  ],
+  "slow": [],
+  "total": 34
+ },
+ {
+  "net": "4g",
+  "pass": "cold",
+  "name": "messages",
+  "ready": 379,
+  "lcp": 252,
+  "api": 6,
+  "apiMs": 80,
+  "imgs": 3,
+  "imgMs": 75,
+  "kb": 11,
+  "dup": [
+   "notifications?select,read_at,match_id×2"
+  ],
+  "slow": [],
+  "total": 32
+ },
+ {
+  "net": "4g",
+  "pass": "cold",
+  "name": "chat",
+  "ready": 383,
+  "lcp": 252,
+  "api": 9,
+  "apiMs": 71,
+  "imgs": 2,
+  "imgMs": 68,
+  "kb": 15,
+  "dup": [
+   "user×2"
+  ],
+  "slow": [],
+  "total": 34
+ },
+ {
+  "net": "4g",
+  "pass": "cold",
+  "name": "profile",
+  "ready": 365,
+  "lcp": 380,
+  "api": 6,
+  "apiMs": 66,
+  "imgs": 3,
+  "imgMs": 76,
+  "kb": 10,
+  "dup": [],
+  "slow": [],
+  "total": 38
+ },
+ {
+  "net": "4g",
+  "pass": "cold",
+  "name": "me",
+  "ready": 310,
+  "lcp": 324,
+  "api": 2,
+  "apiMs": 64,
+  "imgs": 2,
+  "imgMs": 69,
+  "kb": 10,
+  "dup": [],
+  "slow": [],
+  "total": 28
+ },
+ {
+  "net": "4g",
+  "pass": "cold",
+  "name": "day",
+  "ready": 435,
+  "lcp": 252,
+  "api": 9,
+  "apiMs": 79,
+  "imgs": 4,
+  "imgMs": 82,
+  "kb": 11,
+  "dup": [],
+  "slow": [],
+  "total": 41
+ },
+ {
+  "net": "4g",
+  "pass": "warm",
+  "name": "crossroads",
+  "ready": 369,
+  "lcp": 216,
+  "api": 10,
+  "apiMs": 128,
+  "imgs": 5,
+  "imgMs": 90,
+  "kb": 5,
+  "dup": [
+   "user×3",
+   "profiles?select,id×2"
+  ],
+  "slow": [],
+  "total": 45
+ },
+ {
+  "net": "4g",
+  "pass": "warm",
+  "name": "discover",
+  "ready": 369,
+  "lcp": 196,
+  "api": 9,
+  "apiMs": 128,
+  "imgs": 3,
+  "imgMs": 75,
+  "kb": 2,
+  "dup": [
+   "user×3",
+   "profiles?select,id×2"
+  ],
+  "slow": [],
+  "total": 35
+ },
+ {
+  "net": "4g",
+  "pass": "warm",
+  "name": "messages",
+  "ready": 374,
+  "lcp": 248,
+  "api": 6,
+  "apiMs": 116,
+  "imgs": 3,
+  "imgMs": 75,
+  "kb": 2,
+  "dup": [
+   "notifications?select,read_at,match_id×2"
+  ],
+  "slow": [],
+  "total": 33
+ },
+ {
+  "net": "4g",
+  "pass": "warm",
+  "name": "chat",
+  "ready": 335,
+  "lcp": 204,
+  "api": 9,
+  "apiMs": 72,
+  "imgs": 2,
+  "imgMs": 68,
+  "kb": 2,
+  "dup": [
+   "user×2"
+  ],
+  "slow": [],
+  "total": 35
+ },
+ {
+  "net": "4g",
+  "pass": "warm",
+  "name": "profile",
+  "ready": 341,
+  "lcp": 352,
+  "api": 6,
+  "apiMs": 70,
+  "imgs": 3,
+  "imgMs": 75,
+  "kb": 3,
+  "dup": [],
+  "slow": [],
+  "total": 38
+ },
+ {
+  "net": "4g",
+  "pass": "warm",
+  "name": "me",
+  "ready": 256,
+  "lcp": 264,
+  "api": 2,
+  "apiMs": 73,
+  "imgs": 2,
+  "imgMs": 72,
+  "kb": 3,
+  "dup": [],
+  "slow": [],
+  "total": 28
+ },
+ {
+  "net": "4g",
+  "pass": "warm",
+  "name": "day",
+  "ready": 383,
+  "lcp": 200,
+  "api": 9,
+  "apiMs": 115,
+  "imgs": 4,
+  "imgMs": 81,
+  "kb": 4,
+  "dup": [],
+  "slow": [],
+  "total": 41
+ },
+ {
+  "net": "4g",
+  "pass": "nav",
+  "name": "tab crossroads→discover",
+  "ready": -452
+ },
+ {
+  "net": "4g",
+  "pass": "nav",
+  "name": "tab discover→messages",
+  "ready": -460
+ },
+ {
+  "net": "4g",
+  "pass": "nav",
+  "name": "tab messages→me",
+  "ready": -436
+ },
+ {
+  "net": "4g",
+  "pass": "send",
+  "name": "send",
+  "ready": 10
+ },
+ {
+  "net": "slow-4g",
+  "pass": "cold",
+  "name": "crossroads",
+  "ready": 2936,
+  "lcp": 2432,
+  "api": 10,
+  "apiMs": 363,
+  "imgs": 5,
+  "imgMs": 304,
+  "kb": 276,
+  "dup": [
+   "user×3",
+   "profiles?select,id×2"
+  ],
+  "slow": [
+   "user 363ms"
+  ],
+  "total": 44
+ },
+ {
+  "net": "slow-4g",
+  "pass": "cold",
+  "name": "discover",
+  "ready": 1061,
+  "lcp": 616,
+  "api": 9,
+  "apiMs": 319,
+  "imgs": 3,
+  "imgMs": 222,
+  "kb": 9,
+  "dup": [
+   "user×3",
+   "profiles?select,id×2"
+  ],
+  "slow": [
+   "user 319ms"
+  ],
+  "total": 34
+ },
+ {
+  "net": "slow-4g",
+  "pass": "cold",
+  "name": "messages",
+  "ready": 996,
+  "lcp": 628,
+  "api": 6,
+  "apiMs": 183,
+  "imgs": 3,
+  "imgMs": 223,
+  "kb": 11,
+  "dup": [
+   "notifications?select,read_at,match_id×2"
+  ],
+  "slow": [],
+  "total": 32
+ },
+ {
+  "net": "slow-4g",
+  "pass": "cold",
+  "name": "chat",
+  "ready": 1037,
+  "lcp": 660,
+  "api": 9,
+  "apiMs": 187,
+  "imgs": 2,
+  "imgMs": 198,
+  "kb": 15,
+  "dup": [
+   "user×2"
+  ],
+  "slow": [],
+  "total": 34
+ },
+ {
+  "net": "slow-4g",
+  "pass": "cold",
+  "name": "profile",
+  "ready": 1048,
+  "lcp": 1020,
+  "api": 6,
+  "apiMs": 209,
+  "imgs": 3,
+  "imgMs": 275,
+  "kb": 10,
+  "dup": [],
+  "slow": [],
+  "total": 38
+ },
+ {
+  "net": "slow-4g",
+  "pass": "cold",
+  "name": "me",
+  "ready": 853,
+  "lcp": 860,
+  "api": 2,
+  "apiMs": 166,
+  "imgs": 2,
+  "imgMs": 186,
+  "kb": 10,
+  "dup": [],
+  "slow": [],
+  "total": 28
+ },
+ {
+  "net": "slow-4g",
+  "pass": "cold",
+  "name": "day",
+  "ready": 1035,
+  "lcp": 556,
+  "api": 9,
+  "apiMs": 204,
+  "imgs": 4,
+  "imgMs": 260,
+  "kb": 11,
+  "dup": [],
+  "slow": [],
+  "total": 41
+ },
+ {
+  "net": "slow-4g",
+  "pass": "warm",
+  "name": "crossroads",
+  "ready": 981,
+  "lcp": 492,
+  "api": 10,
+  "apiMs": 349,
+  "imgs": 5,
+  "imgMs": 305,
+  "kb": 5,
+  "dup": [
+   "user×3",
+   "profiles?select,id×2"
+  ],
+  "slow": [
+   "user 349ms"
+  ],
+  "total": 45
+ },
+ {
+  "net": "slow-4g",
+  "pass": "warm",
+  "name": "discover",
+  "ready": 870,
+  "lcp": 444,
+  "api": 9,
+  "apiMs": 330,
+  "imgs": 3,
+  "imgMs": 223,
+  "kb": 2,
+  "dup": [
+   "user×3",
+   "profiles?select,id×2"
+  ],
+  "slow": [
+   "user 330ms"
+  ],
+  "total": 35
+ },
+ {
+  "net": "slow-4g",
+  "pass": "warm",
+  "name": "messages",
+  "ready": 913,
+  "lcp": 544,
+  "api": 6,
+  "apiMs": 309,
+  "imgs": 3,
+  "imgMs": 223,
+  "kb": 2,
+  "dup": [
+   "notifications?select,read_at,match_id×2"
+  ],
+  "slow": [
+   "notifications?select,read_at,match_id 309ms"
+  ],
+  "total": 33
+ },
+ {
+  "net": "slow-4g",
+  "pass": "warm",
+  "name": "chat",
+  "ready": 795,
+  "lcp": 436,
+  "api": 9,
+  "apiMs": 204,
+  "imgs": 2,
+  "imgMs": 190,
+  "kb": 2,
+  "dup": [
+   "user×2"
+  ],
+  "slow": [],
+  "total": 35
+ },
+ {
+  "net": "slow-4g",
+  "pass": "warm",
+  "name": "profile",
+  "ready": 825,
+  "lcp": 828,
+  "api": 6,
+  "apiMs": 219,
+  "imgs": 3,
+  "imgMs": 230,
+  "kb": 3,
+  "dup": [],
+  "slow": [],
+  "total": 38
+ },
+ {
+  "net": "slow-4g",
+  "pass": "warm",
+  "name": "me",
+  "ready": 854,
+  "lcp": 856,
+  "api": 2,
+  "apiMs": 168,
+  "imgs": 2,
+  "imgMs": 186,
+  "kb": 3,
+  "dup": [],
+  "slow": [],
+  "total": 28
+ },
+ {
+  "net": "slow-4g",
+  "pass": "warm",
+  "name": "day",
+  "ready": 929,
+  "lcp": 424,
+  "api": 9,
+  "apiMs": 311,
+  "imgs": 4,
+  "imgMs": 268,
+  "kb": 4,
+  "dup": [],
+  "slow": [
+   "plans?select,plan_date,status 311ms"
+  ],
+  "total": 41
+ },
+ {
+  "net": "slow-4g",
+  "pass": "nav",
+  "name": "tab crossroads→discover",
+  "ready": -443
+ },
+ {
+  "net": "slow-4g",
+  "pass": "nav",
+  "name": "tab discover→messages",
+  "ready": -464
+ },
+ {
+  "net": "slow-4g",
+  "pass": "nav",
+  "name": "tab messages→me",
+  "ready": -462
+ },
+ {
+  "net": "slow-4g",
+  "pass": "send",
+  "name": "send",
+  "ready": 13
+ }
+]
