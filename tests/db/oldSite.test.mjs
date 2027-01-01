@@ -27,11 +27,13 @@ const STANDINS = readFileSync(new URL('./seedOrder.test.mjs', import.meta.url), 
 const STEPS = [
   { name: 'W13a access', files: ['20261218000300_access_audit_no_profile.sql'] },
   { name: 'W2 phone push', files: ['20261210000100_device_push_tokens.sql', '20261218000400_device_push_gate.sql'] },
+  { name: 'W2 part 3 shared-phone release', files: ['20261218000500_device_push_release.sql'] },
   { name: '9 Dec pilot tools', files: ['20261209000100_pilot_invites_dashboard.sql', '20261209000110_pilot_invites_regate.sql'] },
   { name: 'W13b dashboard', files: ['20261218000200_pilot_dashboard_in_review.sql'] },
   { name: 'W20 sign-in cap', files: ['20261228000100_signin_failure_cap.sql'] },
   { name: 'W10 plan guards', files: ['20261218000100_plan_accept_guards.sql'] },
   { name: 'W1 suggest time', files: ['20261211000100_plan_suggest_time.sql'] },
+  { name: 'Snooze both ways', files: ['20261231000100_snooze_both_ways.sql'] },
 ];
 const PENDING = new Set(STEPS.flatMap(s => s.files));
 const CORE = '20261130000100_core_schema.sql';
