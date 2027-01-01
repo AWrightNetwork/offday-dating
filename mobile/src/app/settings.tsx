@@ -130,8 +130,9 @@ export default function Settings() {
       <Text style={[s.h, { marginTop: 18 }]}>Notifications and feel</Text>
       <View style={s.group}>
       {/* Always in place (disabled until the phone's setting is known) so the rows below never jump under a finger. */}
-      <Row title="Notifications" value={push === 'on'} disabled={push === null || push === 'denied' || push === 'unavailable'} onChange={togglePush}
+      <Row title="Notifications" value={push === 'on' || push === 'waiting'} disabled={push === null || push === 'denied' || push === 'unavailable'} onChange={togglePush}
         note={push === 'denied' ? 'Notifications are blocked for Off Day. Turn them on in your phone’s settings.'
+          : push === 'waiting' ? 'Your phone allows notifications. We’re finishing setup on our side, and they’ll start arriving without you doing anything else.'
           : push === 'unavailable' ? 'Notifications aren’t available on this phone yet.'
           : 'Matches, messages and off-day plans. Message text never shows on your lock screen.'} />
       <Row title="Sounds" note="Soft sounds for likes, messages and saves, and a chime when you match. Follows your phone’s silent switch."

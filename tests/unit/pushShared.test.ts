@@ -1,7 +1,7 @@
 // Notifications never carry over between members on one phone (31 Dec). The rules, case by case.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { shouldFinishPush, shouldReleasePhone, askDismissedFor, askDismissValue } from '../../mobile/src/lib/pushDecision';
+import { shouldFinishPush, shouldReleasePhone, askDismissedFor, askDismissValue, pushWaiting } from '../../mobile/src/lib/pushDecision';
 const A = 'aaaa', B = 'bbbb';
 
 // A asked on this phone, declined the prompt, then allowed in Settings: finish for A.
@@ -37,4 +37,9 @@ assert.equal(askDismissedFor(saidA, A), true, 'A is not asked again');
 assert.equal(askDismissedFor(saidA, B), false, 'B on the same phone is still asked once');
 assert.equal(askDismissedFor('2026-12-31T12:00:00.000Z', A), false, 'an old bare date counts for nobody');
 assert.equal(askDismissedFor(saidA, null), false);
+// Said yes, phone allows it, registration not through yet (build 19 on 1 Jan): 'waiting', only for that member.
+assert.equal(pushWaiting({ granted: true, token: null, wanted: A, uid: A }), true, 'A said yes: stop asking A');
+assert.equal(pushWaiting({ granted: true, token: null, wanted: A, uid: B }), false, 'B on the same phone is still asked');
+assert.equal(pushWaiting({ granted: true, token: 'T', wanted: A, uid: A }), false, 'registered is on, not waiting');
+assert.equal(pushWaiting({ granted: false, token: null, wanted: A, uid: A }), false, 'phone not allowing it is not waiting');
 console.log('pushShared: all checks passed');

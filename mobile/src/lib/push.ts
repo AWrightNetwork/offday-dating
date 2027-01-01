@@ -10,7 +10,7 @@ import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { supabase } from './supabase';
-import { shouldFinishPush, shouldReleasePhone } from './pushDecision';
+import { pushWaiting, shouldFinishPush, shouldReleasePhone } from './pushDecision';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: true }),
@@ -21,15 +21,21 @@ const TOKEN_KEY = 'offday.pushToken';
 // turning them on when the member allows them later in the phone's settings (31 Dec). Removed when they turn
 // notifications off or sign out, so the next person on a shared phone is never signed up for notifications.
 const WANTED_KEY = 'offday.pushWanted';
-export type PushState = 'on' | 'off' | 'denied' | 'unavailable';
+// 'waiting' (1 Jan 2027, found on build 19): the phone allows notifications and the member said yes, but Off Day
+// couldn't register this phone yet (the server side isn't live, or the network failed). The member has done their part:
+// launch and return-to-app retries (finishPushIfAllowed) finish it quietly, so screens stop asking them again.
+export type PushState = 'on' | 'off' | 'denied' | 'unavailable' | 'waiting';
 
 export async function pushState(): Promise<PushState> {
   if (!Device.isDevice) return 'unavailable'; // simulators can't receive push
   const perm = await Notifications.getPermissionsAsync().catch(() => null);
   if (!perm) return 'unavailable';
   if (!perm.granted && !perm.canAskAgain) return 'denied';
-  const saved = await AsyncStorage.getItem(TOKEN_KEY).catch(() => null);
-  return perm.granted && saved ? 'on' : 'off';
+  const [saved, wanted, who] = await Promise.all([
+    AsyncStorage.getItem(TOKEN_KEY).catch(() => null), AsyncStorage.getItem(WANTED_KEY).catch(() => null), supabase.auth.getUser().catch(() => null),
+  ]);
+  if (perm.granted && saved) return 'on';
+  return pushWaiting({ granted: perm.granted, token: saved, wanted, uid: who?.data.user?.id ?? null }) ? 'waiting' : 'off';
 }
 
 export async function enablePush(): Promise<PushState> {
@@ -45,7 +51,7 @@ export async function enablePush(): Promise<PushState> {
   const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
   const { data: token } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
   const { error } = await supabase.rpc('register_device_push', { push_token: token, device_platform: Platform.OS });
-  if (error) return 'unavailable';
+  if (error) return 'waiting';   // they said yes and the phone allows it; retried on launch and return (finishPushIfAllowed)
   await AsyncStorage.setItem(TOKEN_KEY, token).catch(() => {});
   return 'on';
 }
