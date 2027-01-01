@@ -6,6 +6,8 @@ export function routeForPush(url: unknown): string | null {
   if (chat) return `/chat/${chat[1]}`;
   if (url === '/crossroads') return '/';
   if (url === '/me') return '/settings';
+  // A note (like with a note, prototype): notes are shown first in Discover.
+  if (url === '/discover') return '/discover';
   return null;
 }
 

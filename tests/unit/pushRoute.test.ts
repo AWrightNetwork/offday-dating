@@ -6,6 +6,7 @@ assert.equal(routeForPush('/matches/1234'), '/chat/1234');
 assert.equal(routeForPush('/matches/7b1c2d3e-0000-4000-8000-00000000abcd'), '/chat/7b1c2d3e-0000-4000-8000-00000000abcd');
 assert.equal(routeForPush('/crossroads'), '/');
 assert.equal(routeForPush('/me'), '/settings');
+assert.equal(routeForPush('/discover'), '/discover', 'a note push opens Discover, where notes come first');
 assert.equal(routeForPush('/admin'), null, 'admin is website only');
 assert.equal(routeForPush('/matches/../../evil'), null);
 assert.equal(routeForPush('https://evil.example/matches/1'), null);
