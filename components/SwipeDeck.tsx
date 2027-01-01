@@ -139,7 +139,7 @@ export default function SwipeDeck({ cards, notes = {}, onDecide, busy }: {
             </div>
             <div className="swipe-name" aria-label={`${top.first_name}, ${top.age}`}>{top.first_name}<span className="swipe-age">{top.age}</span></div>
             {(role || top.home_city) && <div className="swipe-role">{[role, top.home_city ? `based in ${top.home_city}` : ''].filter(Boolean).join(' · ')}</div>}
-            {top.bio && <><div className="dz-k">{top.first_name.toUpperCase()}’S PERFECT OFF DAY</div><p className="dz-quote">“{top.bio}”</p></>}
+            {top.bio && <><div className="dz-k">{top.first_name.toUpperCase()}’S PERFECT OFF DAY</div><p className={notes[top.id] ? "dz-quote one" : "dz-quote"}>“{top.bio}”</p></>}
           </> : <>
             <div className="dz-name2">{top.first_name} <span>{top.age}{label && layer === 'name' ? ` · ${label}` : ''}</span></div>
             {layer === 'cross' && <div className="dz-glass">

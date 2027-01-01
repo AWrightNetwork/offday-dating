@@ -27,17 +27,17 @@ export default function NoteSheet({ open, onClose, targetId, name, bio, shared, 
     <Sheet open={open} onClose={onClose} title={`Reply to ${name}`}>
       <div className="note-sheet">
         <div className="note-quote"><span className="pv-k">{name.toUpperCase()}’S PERFECT OFF DAY</span><p>“{bio}”</p></div>
-        <label className="field" htmlFor="note-input"><span className="sr-only">Your note to {name}</span>
-          <textarea id="note-input" maxLength={140} rows={3} value={text} onChange={(e) => setText(e.target.value)}
-            placeholder="What caught your eye? Say something only you would say." aria-describedby="note-hint" /></label>
-        <div className="note-row"><small id="note-hint" className={contact ? 'warn' : undefined} aria-live="polite">
-          {contact ? 'Keep numbers and other apps for the chat, once you match.' : `${name} sees this with your profile. If they like you back, it starts your chat.`}</small>
-          <small className={left < 20 ? 'warn' : undefined}>{left}</small></div>
         {next && <button type="button" role="checkbox" aria-checked={!!day} className={day ? 'note-chip on' : 'note-chip'} onClick={() => setDay((d) => (d ? null : next.date))}>
           {day ? '✓ ' : '+ '}{shortDay(next.date)} in {next.city}</button>}
+        {/* The box, its count and Send sit together, so all three stay in view above a phone keyboard. */}
+        <label className="field note-field" htmlFor="note-input"><span className="sr-only">Your note to {name}</span>
+          <textarea id="note-input" maxLength={140} rows={3} value={text} onChange={(e) => setText(e.target.value)}
+            placeholder="What caught your eye? Say something only you would say." aria-describedby="note-count" />
+          <small id="note-count" className={left < 20 ? 'note-count warn' : 'note-count'} aria-live="polite">{left} left</small></label>
+        {contact && <small className="warn" aria-live="polite">Keep numbers and other apps for the chat, once you match.</small>}
         {err && <div className="note warn" role="alert">{err}</div>}
         <ActionButton onAction={send} disabled={!noteReady(text) || contact}>Send like with note</ActionButton>
-        <p className="meta small" style={{ textAlign: 'center', margin: 0 }}>One note per person. You can’t edit it after sending.</p>
+        <p className="meta small" style={{ textAlign: 'center', margin: 0 }}>{name} sees it with your profile. If they like you back, it starts your chat.</p>
       </div>
     </Sheet>
   );

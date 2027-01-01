@@ -1960,6 +1960,7 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
   await test('Like with a note: the recipient cannot read the likes table (ordinary likes stay blind)', async () => {
     assert.equal((await as(N.nate, 'select * from public.likes')).length, 0);
     assert.equal((await notesFor(N.nia)).length, 0, 'the sender sees no notes from the recipient');
+    assert.ok(!(await notesFor(N.nia)).some((r) => r.liker_id === N.nia), 'the sender never sees their own note as incoming');
   });
   await test('Like with a note: one note per person, no editing after sending', () =>
     fails(as(N.nia, "select public.like_with_note($1, 'Changed my mind, coffee instead?')", [N.nate]), /note_already/));
@@ -1999,6 +2000,8 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
     const msgs = await as(N.nate, 'select sender_id, body from public.messages where match_id = $1 order by id', [mid]);
     assert.equal(msgs.length, 1); assert.equal(msgs[0].sender_id, N.nia);
     assert.equal(msgs[0].body, 'I know the perfect taco spot in Tulsa. Let me take you.');
+    assert.equal((await as(N.nate, 'select context from public.messages where match_id = $1', [mid]))[0].context, 'off_day', 'the chat knows it replied to the perfect off day');
+    await fails(as(N.nate, "insert into public.messages (match_id, body, context) values ($1, 'hi', 'off_day')", [mid]), /permission denied/);
     assert.equal((await as(N.nate, "select * from public.notifications where kind = 'message' and match_id = $1", [mid])).length, 0);
     assert.equal((await as(N.nate, "select * from public.notifications where kind = 'match' and match_id = $1", [mid])).length, 1);
     assert.ok(!(await notesFor(N.nate)).some((r) => r.liker_id === N.nia), 'a matched note leaves the waiting list');

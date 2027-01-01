@@ -170,7 +170,7 @@ export default function SwipeDeck({ cards, notes = {}, photos, busy, onDecide, o
             {(role || top.home_city) ? <Text style={s.role} numberOfLines={1}>{[role, top.home_city ? `based in ${top.home_city}` : ''].filter(Boolean).join(' · ')}</Text> : null}
             {top.bio ? <>
               <Text style={s.k}>{top.first_name.toUpperCase()}’S PERFECT OFF DAY</Text>
-              <Text style={s.quote} numberOfLines={L.small ? 1 : 2}>“{top.bio}”</Text>
+              <Text style={s.quote} numberOfLines={L.small || notes[top.id] ? 1 : 2}>“{top.bio}”</Text>
             </> : null}
           </> : <>
             <Text style={s.nameRow}>{top.first_name} <Text style={s.age2}>{top.age}{label && layer === 'name' ? `  ·  ${label}` : ''}</Text></Text>

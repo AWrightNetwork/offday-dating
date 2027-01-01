@@ -34,7 +34,7 @@ import { C, T_MOVE, T_REDUCED_FADE } from '../../lib/motionTokens';
 import { easeEnter, reducedMotion, useReducedMotion } from '../../lib/motion';
 import { buzz, play } from '../../lib/feedback';
 
-type Msg = { id: number; sender_id: string; body: string; created_at: string };
+type Msg = { id: number; sender_id: string; body: string; created_at: string; context?: string | null };
 type Out = { key: string; body: string; state: 'sending' | 'failed' };
 type Row = { k: string; at?: string; m?: Msg; i?: number; o?: Out; p?: Plan; typing?: true };
 type Other = { other_id: string; first_name: string; photo_path: string | null; next_shared: string | null };
@@ -153,7 +153,7 @@ export default function Chat() {
 
   useEffect(() => {
     if (!id) return;
-    supabase.from('messages').select('id, sender_id, body, created_at').eq('match_id', id)
+    supabase.from('messages').select('*').eq('match_id', id)
       .order('id', { ascending: false }).limit(PAGE)
       .then(({ data, error: e }) => {
         if (e) setError('Could not load this chat. Go back and try again.');
@@ -300,6 +300,7 @@ export default function Chat() {
           return (
             <Arrive fresh={fresh.has(m.id)}>
               <View style={mine ? s.wrapMine : undefined}>
+                {m.context === 'off_day' ? <Text style={[s.replyCtx, mine && { alignSelf: 'flex-end' }]}>{mine ? `You replied to ${who}’s perfect off day` : 'Replying to your perfect off day'}</Text> : null}
                 <View style={[s.bubble, mine ? s.mine : s.theirs]}><Text style={mine ? s.mineText : s.theirsText}>{m.body}</Text></View>
                 {mine && m.id === sentId && outbox.length === 0 && <Text style={s.status}>Sent</Text>}
                 {scam && <View style={s.scam} accessibilityRole="text"><Text style={s.scamT}><Text style={{ fontWeight: '800' }}>Be careful.</Text> {SCAM_COPY[scam]} </Text>
@@ -347,6 +348,7 @@ export default function Chat() {
 }
 
 const s = StyleSheet.create({
+  replyCtx: { fontSize: 12, fontWeight: '700', color: C.mute, marginBottom: 4, marginHorizontal: 6 },
   page: { flex: 1, backgroundColor: C.page },
   center: { alignItems: 'center', justifyContent: 'center', gap: 12 },
   closedB: { fontSize: 18, fontWeight: '800', color: C.ink },

@@ -36,15 +36,7 @@ export default function NoteSheet({ open, onClose, targetId, name, bio, shared, 
         <Text style={f.h} accessibilityRole="header">Reply to {name}</Text>
         <View style={f.quoteBox} accessible accessibilityLabel={`${name}'s perfect off day: ${bio}`}>
           <Text style={f.k}>{name.toUpperCase()}’S PERFECT OFF DAY</Text>
-          <Text style={f.quote} numberOfLines={3}>“{bio}”</Text>
-        </View>
-        <TextInput style={f.input} multiline maxLength={NOTE_MAX} autoFocus value={text} onChangeText={setText}
-          placeholder="What caught your eye? Say something only you would say." placeholderTextColor="#9a9db0"
-          accessibilityLabel={`Your note to ${name}`} testID="note-input" />
-        <View style={f.row}>
-          <Text style={[f.hint, contact && { color: C.warn }]} accessibilityLiveRegion="polite">
-            {contact ? 'Keep numbers and other apps for the chat, once you match.' : `${name} sees this with your profile. If they like you back, it starts your chat.`}</Text>
-          <Text style={[f.count, left < 20 && { color: C.warn }]}>{left}</Text>
+          <Text style={f.quote} numberOfLines={2}>“{bio}”</Text>
         </View>
         {next ? (
           <Press onPress={() => setDay((d) => (d ? null : next.date))} accessibilityRole="checkbox" accessibilityState={{ checked: !!day }}
@@ -52,9 +44,17 @@ export default function NoteSheet({ open, onClose, targetId, name, bio, shared, 
             <Text style={[f.chipT, day && f.chipTOn]}>{day ? '✓ ' : '+ '}{shortDay(next.date)} in {next.city}</Text>
           </Press>
         ) : null}
+        {/* The box, its count and Send sit together, so all three stay above the keyboard on small phones. */}
+        <View>
+          <TextInput style={f.input} multiline maxLength={NOTE_MAX} autoFocus value={text} onChangeText={setText}
+            placeholder="What caught your eye? Say something only you would say." placeholderTextColor="#9a9db0"
+            accessibilityLabel={`Your note to ${name}`} accessibilityHint={`Up to ${NOTE_MAX} characters`} testID="note-input" />
+          <Text style={[f.count, left < 20 && { color: C.warn }]} accessibilityLabel={`${left} characters left`}>{left}</Text>
+        </View>
+        {contact ? <Text style={[f.hint, { color: C.warn }]} accessibilityLiveRegion="polite">Keep numbers and other apps for the chat, once you match.</Text> : null}
         {err ? <Text style={f.err} accessibilityRole="alert">{err}</Text> : null}
         <ActionButton label="Send like with note" disabled={!noteReady(text) || contact} onAction={send} />
-        <Text style={f.small}>One note per person. You can’t edit it after sending.</Text>
+        <Text style={f.hint}>{name} sees it with your profile. If they like you back, it starts your chat.</Text>
       </View>
     </Sheet>
   );
@@ -64,10 +64,10 @@ const f = StyleSheet.create({
   quoteBox: { backgroundColor: C.soft, borderRadius: 16, padding: 14, gap: 6 },
   k: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, color: C.mute },
   quote: { fontFamily: F.displayItalic, fontSize: 18, lineHeight: 24, color: C.ink },
-  input: { minHeight: 96, borderRadius: 14, borderWidth: 1.5, borderColor: '#dcdfe9', backgroundColor: '#fff', padding: 14, fontSize: 17, lineHeight: 23, color: C.ink, textAlignVertical: 'top' },
+  input: { minHeight: 84, maxHeight: 140, paddingBottom: 26, borderRadius: 14, borderWidth: 1.5, borderColor: '#dcdfe9', backgroundColor: '#fff', padding: 14, fontSize: 17, lineHeight: 23, color: C.ink, textAlignVertical: 'top' },
   row: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-  hint: { flex: 1, fontSize: 13, lineHeight: 18, color: C.mute },
-  count: { fontSize: 13, fontWeight: '700', color: C.mute },
+  hint: { fontSize: 13, lineHeight: 18, color: C.mute, textAlign: 'center' },
+  count: { position: 'absolute', right: 12, bottom: 8, fontSize: 13, fontWeight: '700', color: C.mute },
   chip: { alignSelf: 'flex-start', borderRadius: 999, borderWidth: 1.5, borderColor: '#dcdfe9', paddingHorizontal: 14, height: 40, justifyContent: 'center', backgroundColor: '#fff' },
   chipOn: { backgroundColor: C.blue, borderColor: C.blue },
   chipT: { fontSize: 15, fontWeight: '700', color: C.blueInk },

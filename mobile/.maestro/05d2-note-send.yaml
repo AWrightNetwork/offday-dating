@@ -27,6 +27,7 @@ appId: com.offdaydating.app
     visible: "Reply to Eli"
     timeout: 10000
 - inputText: "Which shop on Broadway? I collect vinyl on every tour."
+- assertVisible: "Send like with note"   # Send stays above the keyboard, next to the box
 - takeScreenshot: 12f1-note-typed
 # The keyboard is open here, so hideKeyboard only closes it (it is Back, and would leave the app, with no keyboard).
 - hideKeyboard
@@ -42,5 +43,6 @@ appId: com.offdaydating.app
 - extendedWaitUntil:
     visible: "Which shop on Broadway\\? I collect vinyl on every tour\\."
     timeout: 20000
+- assertVisible: "You replied to Eli.s perfect off day"   # the chat keeps what the note replied to
 - takeScreenshot: 12f3-note-chat
 - back

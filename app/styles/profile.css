@@ -136,3 +136,11 @@
 .note-row .warn { color: var(--warn, #b42318); }
 .note-chip { justify-self: start; min-height: 40px; border-radius: 999px; border: 1.5px solid #dcdfe9; background: #fff; padding: 0 14px; font: inherit; font-weight: 700; color: var(--blue-ink, #1d3fb8); cursor: pointer; }
 .note-chip.on { background: var(--blue, #2944e6); border-color: var(--blue, #2944e6); color: #fff; }
+.reply-ctx { font-size: 12px; font-weight: 700; color: var(--mute, #5f6170); margin: 0 6px 4px; }
+.reply-ctx.me { text-align: right; }
+.dz-quote.one { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.note-field { position: relative; margin: 0; }
+.note-field textarea { padding-bottom: 26px; }
+.note-count { position: absolute; right: 12px; bottom: 8px; color: var(--mute, #5f6170); font-weight: 700; }
+.note-count.warn, .note-sheet .warn { color: var(--warn, #b42318); }
+.dz-quote.one + * { margin-top: 0; }

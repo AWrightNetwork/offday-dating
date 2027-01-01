@@ -89,14 +89,18 @@ end; $$;
 revoke all on function public.my_notes() from public, anon;
 grant execute on function public.my_notes() to authenticated;
 
+-- What a first message replied to ('off_day'), so the chat can say "Replying to your perfect off day". Only the match
+-- trigger sets it: members can't write it (their insert grant is match_id and body only).
+alter table public.messages add column if not exists context text check (context is null or context in ('off_day'));
+
 -- On a match, each side's note opens the chat, in the order sent. The match notification covers it,
 -- so the "new message" notifications these create are removed.
 create or replace function public.on_match_notes() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if tg_op = 'UPDATE' and not (old.ended_at is not null and new.ended_at is null) then return new; end if;
-  insert into public.messages (match_id, sender_id, body)
-    select new.id, l.liker_id, l.note from public.likes l
+  insert into public.messages (match_id, sender_id, body, context)
+    select new.id, l.liker_id, l.note, 'off_day' from public.likes l
     where l.note is not null
       and ((l.liker_id = new.user_a and l.likee_id = new.user_b) or (l.liker_id = new.user_b and l.likee_id = new.user_a))
     order by l.note_at;

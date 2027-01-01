@@ -21,7 +21,7 @@ import { chatLead } from '@/lib/overlap';
 import { starters } from '@/lib/starters';
 import { type Plan, shareText, nextSharePlan } from '@/lib/plans';
 
-type Msg = { id: number; sender_id: string; body: string; created_at: string };
+type Msg = { id: number; sender_id: string; body: string; created_at: string; context?: string | null };
 // A message you sent that the server hasn't confirmed yet (or that failed). Shown at once, like iMessage.
 type Out = { key: string; body: string; state: 'sending' | 'failed'; at: string };
 const TYPING_SEND_EVERY = 2000;  // tell the other person at most every 2 s while you type
@@ -82,7 +82,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
       setOther(live);
     });
     // newest page first (fixes audit D2: history no longer stops at 300)
-    sb.from('messages').select('id, sender_id, body, created_at').eq('match_id', id).order('id', { ascending: false }).limit(PAGE)
+    sb.from('messages').select('*').eq('match_id', id).order('id', { ascending: false }).limit(PAGE)
       .then(({ data }) => { const rows = (data ?? []) as Msg[]; setMsgs(rows.reverse()); setMore(rows.length === PAGE); });
     sb.rpc('mark_match_read', { target_match: id });
     loadPlans();
@@ -207,6 +207,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
           const scam = m.sender_id !== me ? scamSignal(m.body, i) : null;
           return { at: m.created_at, from: m.sender_id as string | null, el: (
             <div key={'m' + m.id} className="bwrap">
+              {m.context === 'off_day' && <div className={`reply-ctx${m.sender_id === me ? ' me' : ''}`}>{m.sender_id === me ? `You replied to ${other.first_name}’s perfect off day` : 'Replying to your perfect off day'}</div>}
               <div className={`b${m.sender_id === me ? ' me' : ''}${fresh.has(m.id) ? ' arrive' : ''}`}>{m.body}</div>
               {m.id === sentId && outbox.length === 0 && <div className="b-status">Sent</div>}
               {scam && (
