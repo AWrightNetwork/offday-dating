@@ -1933,6 +1933,50 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
   });
 }
 
+// ---------------------------------------------------------------- say yes to (1 Jan 2027, development)
+{
+  const Y = { yara: '00000000-0000-4000-8000-0000000008a1', yves: '00000000-0000-4000-8000-0000000008b1', yuki: '00000000-0000-4000-8000-0000000008c1' };
+  for (const id of Object.values(Y)) await db.query('insert into auth.users (id) values ($1)', [id]);
+  for (const [k, id] of Object.entries(Y)) { await mk(id, k[0].toUpperCase() + k.slice(1)); await db.query("update public.profiles set status = 'approved' where id = $1", [id]); }
+  const OMAHA = await city('Omaha');
+  for (const id of [Y.yara, Y.yves]) await as(id, 'insert into public.stops (user_id, stop_date, city_id, day_type) values ($1, $2, $3, $4)', [id, day(5), OMAHA, 'off']);
+  const mig = '../../supabase/migrations/20270102000100_say_yes_to.sql';
+  await test('Say yes to: not there before the migration', () => fails(as(Y.yara, "update public.profiles set yes_to = '{tacos}' where id = $1", [Y.yara]), /yes_to|does not exist/));
+  await db.exec(readFileSync(new URL(mig, import.meta.url), 'utf8'));
+  await test('Say yes to: a member saves up to five picks, tidied and de-duplicated', async () => {
+    await as(Y.yara, "update public.profiles set yes_to = '{tacos,record_shops,tacos}' where id = $1", [Y.yara]);
+    const r = await as(Y.yara, 'select yes_to from public.profiles where id = $1', [Y.yara]);
+    assert.deepEqual(r[0].yes_to, ['record_shops', 'tacos']);
+  });
+  await test('Say yes to: unknown choices and more than five are refused', async () => {
+    await fails(as(Y.yara, "update public.profiles set yes_to = '{tacos,made_up}' where id = $1", [Y.yara]), /yes_to_invalid/);
+    await fails(as(Y.yara, "update public.profiles set yes_to = '{tacos,museums,karaoke,yoga,picnic,matinee}' where id = $1", [Y.yara]), /yes_to_invalid|check/);
+  });
+  await test('Say yes to: nobody can change someone else’s picks or the list', async () => {
+    await as(Y.yves, "update public.profiles set yes_to = '{museums}' where id = $1", [Y.yara]);
+    assert.deepEqual((await db.query('select yes_to from public.profiles where id = $1', [Y.yara])).rows[0].yes_to, ['record_shops', 'tacos']);
+    await fails(as(Y.yves, "insert into public.yes_to_options (key) values ('x')"), /permission denied/);
+    await fails(as(Y.yves, 'select * from public.yes_to_options'), /permission denied/);   // the list table is closed to members
+  });
+  await test('Say yes to: picks are visible only to people who can already see you', async () => {
+    await as(Y.yves, "update public.profiles set yes_to = '{tacos}' where id = $1", [Y.yves]);
+    const seen = await as(Y.yves, 'select * from public.yes_to_for($1)', [[Y.yara, Y.yuki]]);
+    assert.ok(seen.some((r) => r.user_id === Y.yara), 'Yves sees Yara (they cross paths)');
+    await as(Y.yuki, 'update public.profiles set snoozed = true where id = $1', [Y.yuki]);
+    assert.ok(!(await as(Y.yves, 'select * from public.yes_to_for($1)', [[Y.yuki]])).length, 'a snoozed member is not shown');
+    await as(Y.yuki, 'update public.profiles set snoozed = false where id = $1', [Y.yuki]);
+    await as(Y.yara, 'select public.block_member($1, null, null)', [Y.yves]);
+    assert.ok(!(await as(Y.yves, 'select * from public.yes_to_for($1)', [[Y.yara]])).length, 'a block hides them');
+  });
+  await test('Say yes to: gated, and the rollback removes it cleanly', async () => {
+    assert.ok((await db.query("select prosrc from pg_proc where proname = 'yes_to_for'")).rows[0].prosrc.includes('require_app_access'));
+    await db.exec(readFileSync(new URL('../../supabase/rollback/20270102_say_yes_to_rollback.sql', import.meta.url), 'utf8'));
+    assert.equal((await db.query("select count(*)::int n from information_schema.columns where table_name = 'profiles' and column_name = 'yes_to'")).rows[0].n, 0);
+    assert.equal((await db.query("select to_regclass('public.yes_to_options') t")).rows[0].t, null);
+    await db.exec(readFileSync(new URL(mig, import.meta.url), 'utf8'));
+  });
+}
+
 // ---------------------------------------------------------------- report
 const pass = results.filter((r) => r.ok).length;
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : '\n      ' + r.err}`);
