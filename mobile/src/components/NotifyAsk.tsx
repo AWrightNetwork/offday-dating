@@ -17,7 +17,7 @@ export const NOTIFY_ASK_KEY = 'offday.notifyAskDismissed';
 /** where: Crossroads (members) or the waiting screen (applicants: the one thing they're waiting for is the
  *  "you're in" notification, so that's what it offers). */
 export default function NotifyAsk({ where = 'crossroads' }: { where?: 'crossroads' | 'pending' } = {}) {
-  const [state, setState] = useState<PushState | 'hidden' | 'done' | null>(null);
+  const [state, setState] = useState<PushState | 'hidden' | 'done' | 'said_yes' | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     (async () => {
@@ -29,17 +29,22 @@ export default function NotifyAsk({ where = 'crossroads' }: { where?: 'crossroad
       // Test build only (EXPO_PUBLIC_E2E_SHOW_ASK, set by the Android journey): show the card on the emulator, which
       // can't receive notifications, so screenshots can check it. Real builds never set it.
       const e2e = process.env.EXPO_PUBLIC_E2E_SHOW_ASK === '1' && p === 'unavailable' && !dismissed;
-      setState(e2e ? 'off' : dismissed || p === 'on' || p === 'unavailable' ? 'hidden' : p);
+      setState(e2e ? 'off' : dismissed || p === 'on' || p === 'unavailable' || p === 'waiting' ? 'hidden' : p);   // 'waiting': they already said yes
     })();
   }, []);
   if (state === null || state === 'hidden') return null;
+  // They said yes and the phone allows it, but Off Day couldn't register the phone yet (retried on launch and return).
+  // Say so once, honestly, and don't ask again (1 Jan 2027: the card came back on every visit on build 19).
+  // Never imply they're working until registration succeeds (Aubrey, 1 Jan): permission on the phone is one step,
+  // setup on our side is another, and the member should see which one is done.
+  if (state === 'said_yes') return <View style={s.card} accessibilityLiveRegion="polite"><Text style={s.title}>Almost there</Text><Text style={s.body}>Your phone allows notifications from Off Day. We haven’t finished setting them up on our side yet, so they aren’t arriving yet. They’ll start on their own once that’s done, with nothing more for you to do.</Text></View>;
   if (state === 'done') return <View style={s.card} accessibilityLiveRegion="polite"><Text style={s.title}>Notifications are on</Text><Text style={s.body}>Change them any time in Me.</Text></View>;
   const denied = state === 'denied';
   async function turnOn() {
     setBusy(true);
     const r = await enablePush().catch(() => 'unavailable' as const);
     setBusy(false);
-    setState(r === 'on' ? 'done' : r === 'unavailable' ? 'hidden' : r);
+    setState(r === 'on' ? 'done' : r === 'waiting' ? 'said_yes' : r === 'unavailable' ? 'hidden' : r);
   }
   async function notNow() {
     setState('hidden');

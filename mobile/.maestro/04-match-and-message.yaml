@@ -36,6 +36,7 @@ appId: com.offdaydating.app
 # ...and come back when it closes.
 - hideKeyboard
 - extendedWaitUntil:
-    visible: "Share My Date"
+    visible: "Plan our off day"   # the one shortcut since 1 Jan; Share My Date is on the accepted plan and in the menu
     timeout: 5000
+- assertNotVisible: "Share My Date"
 - takeScreenshot: 10b-chat-keyboard-closed

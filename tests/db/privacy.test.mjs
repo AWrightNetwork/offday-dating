@@ -1256,7 +1256,8 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
     await fails(as(OUT, 'select public.require_app_access()'), /permission denied/);
   });
   await test('Access gate: every function a signed-in user can call is gated, admin-only, or a listed helper (catches future migrations)', async () => {
-    const EXEMPT = ['is_admin', 'has_app_access', 'can_send_in', 'can_view_photo_owner', 'search_cities', 'guess_cities'];
+    // forget_device_push: callable signed out by design (a phone removing its own registration with its own code).
+    const EXEMPT = ['is_admin', 'has_app_access', 'can_send_in', 'can_view_photo_owner', 'search_cities', 'guess_cities', 'forget_device_push'];
     const rows = (await db.query(`select p.proname, p.prosrc from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and p.prorettype <> 'trigger'::regtype and has_function_privilege('authenticated', p.oid, 'execute')`)).rows;
     const ungated = rows.filter((r) => !EXEMPT.includes(r.proname) && !r.prosrc.includes('require_app_access') && !(r.proname.startsWith('admin_') && r.prosrc.includes('is_admin()')));
@@ -1930,6 +1931,54 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
       assert.ok(orig.includes(src.trim().split('\n')[1].trim()), 'the old body is back');
     } finally { await db.exec('rollback'); }
     assert.equal((await db.query("select md5(prosrc) f from pg_proc where proname = 'pair_visible'")).rows[0].f, before);
+  });
+}
+
+// ---------------------------------------------------------------- phone forgets itself (W2 part 4, 1 Jan 2027)
+{
+  const mig = '../../supabase/migrations/20270101000200_device_push_forget.sql';
+  const PA = '00000000-0000-4000-8000-0000000009a1', PB = '00000000-0000-4000-8000-0000000009b1';
+  for (const id of [PA, PB]) { await db.query('insert into auth.users (id) values ($1)', [id]); await mk(id, id === PA ? 'Pia' : 'Pat'); await db.query("update public.profiles set status = 'approved' where id = $1", [id]); }
+  const TOK = 'ExponentPushToken[forgetPhoneTest00001]', CODE = 'a'.repeat(64), WRONG = 'b'.repeat(64);
+  const rows = async () => (await db.query('select user_id, forget_hash from public.device_push_tokens where token = $1', [TOK])).rows;
+  const asAnon = async (sql, params) => { await db.exec("reset role; select set_config('request.jwt.claim.sub', '', false); set role anon"); try { return (await db.query(sql, params)).rows; } finally { await db.exec('reset role'); } };
+  await db.exec(readFileSync(new URL(mig, import.meta.url), 'utf8'));
+  const registerA = async () => { await as(PA, "select public.register_device_push($1, 'ios')", [TOK]); await as(PA, 'select public.set_device_push_forget($1, $2)', [TOK, CODE]); };
+
+  await test('Phone forgets itself: scenario 1, A signs out online: the row is deleted and nothing remains', async () => {
+    await registerA(); assert.equal((await rows()).length, 1); assert.ok((await rows())[0].forget_hash && (await rows())[0].forget_hash !== CODE, 'only a fingerprint is stored');
+    await as(PA, 'delete from public.device_push_tokens where token = $1', [TOK]);
+    assert.equal((await rows()).length, 0);
+  });
+  await test('Phone forgets itself: scenario 2, A signs out offline, then B signs in: B’s sign-in removes A’s row', async () => {
+    await registerA();
+    await as(PB, 'select public.release_device_push($1)', [TOK]);
+    assert.equal((await rows()).length, 0, 'A’s registration is gone before B can receive anything');
+  });
+  await test('Phone forgets itself: scenario 3, A signs out offline, nobody signs in: the phone removes it when online, signed out', async () => {
+    await registerA();
+    await asAnon('select public.forget_device_push($1, $2)', [TOK, WRONG]);
+    assert.equal((await rows()).length, 1, 'a wrong code removes nothing');
+    await asAnon('select public.forget_device_push($1, $2)', [TOK, 'short']);
+    assert.equal((await rows()).length, 1, 'a short code removes nothing');
+    await asAnon('select public.forget_device_push($1, $2)', [TOK, CODE]);
+    assert.equal((await rows()).length, 0, 'the phone’s own code removes A’s registration with nobody signed in');
+  });
+  await test('Phone forgets itself: nobody can read rows or set someone else’s code; forgetting reads nothing', async () => {
+    await registerA();
+    await as(PB, 'select public.set_device_push_forget($1, $2)', [TOK, WRONG]);
+    await asAnon('select public.forget_device_push($1, $2)', [TOK, WRONG]);
+    assert.equal((await rows()).length, 1, 'B setting a code on A’s row does nothing');
+    await fails(asAnon('select * from public.device_push_tokens'), /permission denied/);
+    const r = (await asAnon('select public.forget_device_push($1, $2) r', [TOK, WRONG]))[0].r;
+    assert.ok(r === null || r === '', 'returns nothing either way');
+    await as(PA, 'delete from public.device_push_tokens where token = $1', [TOK]);
+  });
+  await test('Phone forgets itself: set_device_push_forget is gated; the rollback removes it', async () => {
+    assert.ok((await db.query("select prosrc from pg_proc where proname = 'set_device_push_forget'")).rows[0].prosrc.includes('require_app_access'));
+    await db.exec(readFileSync(new URL('../../supabase/rollback/20270101_device_push_forget_rollback.sql', import.meta.url), 'utf8'));
+    assert.equal((await db.query("select count(*)::int n from pg_proc where proname in ('forget_device_push','set_device_push_forget')")).rows[0].n, 0);
+    await db.exec(readFileSync(new URL(mig, import.meta.url), 'utf8'));
   });
 }
 
