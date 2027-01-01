@@ -262,3 +262,19 @@ needs to carry on without re-learning: where things are, how to build and test, 
   the bottom of a screen with a floating bar (the tab bar too), as 04, 05c, 05f and 06 do.
 - native-e2e can be dispatched on any side branch (`gh api -X POST …/workflows/native-e2e.yml/dispatches -f ref=<branch>`):
   its concurrency group is per ref, so it doesn't cancel a journey on ux-audit or native-journey.
+- Held changes beyond the six (1 Jan): 20261218000500_device_push_release (proposed third W2 file) and
+  20261231000100_snooze_both_ways (own window after W1, after review) are now steps in productionOrder.test.mjs and
+  oldSite.test.mjs on old-site-check (fc893bd: 43 order checks; 91 live-site calls unchanged after each). Any new held
+  migration must be added to both STEPS lists, with its rollback, before its package goes to Aubrey. The old-site call
+  list has no snoozed viewer, so it shows snooze changes nothing else, not the snooze behaviour itself (that is in
+  privacy.test.mjs).
+- Build 8 (29 Dec, Expo 9d2ad898) is from mobile-app-hold b1f7ea1, 47 commits behind native-journey on 1 Jan: it lacks
+  My perfect off day (required setup step), the Android sheet fix, the notification ask and the Cancel plan fix. App
+  code calling a function production doesn't have yet must fail quietly (release_device_push does: push.ts).
+- Like with a note (branch like-note, private): block_member (the only way to report) deletes the likes between the
+  two, so since 1 Jan the migration also replaces block_member__core to copy the reported member's note into the
+  report's details ("Their note to you (added by Off Day): “…”", after the reporter's own words). Wrapper untouched;
+  rollback restores the old body (fingerprint test). Journey flow 05d2-note-send: Eli (harness eliLikesAri) liked Ari,
+  Ari sends a real note from the profile, match screen, chat opens with the note; checkNoteChat checks the backend.
+- App ActionButton has a `link` variant (quiet underlined text, the web's .plan-cancel): use it for any text-style
+  action that saves, so it gets the busy state and the double-tap guard. Never put a save on a plain Press.
