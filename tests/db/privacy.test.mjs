@@ -1671,6 +1671,34 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
       assert.equal((await db.query("select count(*)::int n from pg_proc where proname = 'release_device_push'")).rows[0].n, 0);
     } finally { await db.exec('rollback'); }
   });
+  // Aubrey's scenarios, in order (31 Dec): normal sign-out, offline sign-out, B signs in, B turns on, A on a new phone.
+  const T2 = 'ExponentPushToken[aNewPhone00000000000000]';
+  const owners = async (tok) => (await db.query('select user_id from public.device_push_tokens where token = $1', [tok])).rows.map((r) => r.user_id);
+  await test('Shared phone scenarios 1: A signs out normally; the app deletes A\'s own link and it is gone', async () => {
+    await db.query('delete from public.device_push_tokens where token in ($1, $2)', [T, T2]);
+    await as(A, `select public.register_device_push('${T}', 'ios')`);
+    await as(A, 'delete from public.device_push_tokens where token = $1', [T]);   // what disablePush does at sign-out
+    assert.deepEqual(await owners(T), []);
+  });
+  await test('Shared phone scenarios 2\u20133: A signs out offline (the link stays), then B signs in: released, nothing added for B', async () => {
+    await as(A, `select public.register_device_push('${T}', 'ios')`);
+    assert.deepEqual(await owners(T), [A], 'offline: the delete never reached the server');
+    await as(B, `select public.release_device_push('${T}')`);
+    assert.deepEqual(await owners(T), []);
+  });
+  await test('Shared phone scenarios 4: B turns notifications on; the phone is B\'s alone', async () => {
+    await as(B, `select public.register_device_push('${T}', 'ios')`);
+    assert.deepEqual(await owners(T), [B]);
+  });
+  await test('Shared phone scenarios 5: A signs in on another phone and turns notifications on; A\'s go there only, B keeps the first phone', async () => {
+    await as(A, `select public.release_device_push('${T2}')`);   // every sign-in
+    await as(A, `select public.register_device_push('${T2}', 'android')`);
+    assert.deepEqual(await owners(T2), [A], 'A\'s new phone');
+    assert.deepEqual(await owners(T), [B], 'the first phone stays B\'s');
+    const aTokens = (await db.query('select token from public.device_push_tokens where user_id = $1', [A])).rows.map((r) => r.token);
+    assert.ok(aTokens.includes(T2) && !aTokens.includes(T), 'nothing of A\'s points at the shared phone');
+  });
+  await db.query('delete from public.device_push_tokens where token = $1', [T2]);
   await db.query('delete from public.device_push_tokens where token = $1', [T]);
 }
 
