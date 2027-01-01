@@ -43,10 +43,19 @@ appId: com.offdaydating.app
     element: "Your perfect off day"
     direction: UP
     timeout: 20000
+- takeScreenshot: 06a-off-day-prompt
 - tapOn:
     id: "bio"
-- inputText: "Long walks and the best tacos in town."
+- inputText: "Long walks"
 - hideKeyboard
+- assertVisible: "10 more characters to go."
+- takeScreenshot: 06b-off-day-short
+- tapOn:
+    id: "bio"
+- inputText: " and the best tacos in town."
+- hideKeyboard
+- assertVisible: "Looks good. You can change it any time."
+- takeScreenshot: 06c-off-day-ready
 - scrollUntilVisible:
     element: "Finish"
 - tapOn: "Finish"

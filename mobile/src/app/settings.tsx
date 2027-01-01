@@ -12,6 +12,7 @@ import { usePhotoFailed } from '../lib/usePhotoFailed';
 import { localToday, DAY_LABEL } from '../../../lib/format';
 import { roleLine } from '../../../lib/overlap';
 import { OWN_SELECT, toOwnCard, type OwnRow } from '../../../lib/ownCard';
+import { offDayOk } from '../../../lib/offDay';
 import Press from '../components/Press';
 import TabBar, { tabSpace } from '../components/TabBar';
 import { SITE_URL } from '../lib/supabase';
@@ -82,6 +83,11 @@ function You() {
         </View> : null}
       </View>
       <Press onPress={() => router.push('/me/profile')} accessibilityRole="button" style={s.editBtn}><Text style={s.editT}>Edit profile</Text></Press>
+      {/* Members who joined before the written prompt was required (31 Dec): a gentle nudge, nothing blocked. */}
+      {card && !offDayOk(card.bio) ? <Press onPress={() => router.push('/me/profile')} accessibilityRole="button" accessibilityLabel="Add your perfect off day" style={s.nudge}>
+        <Text style={s.nudgeB}>Add your perfect off day</Text>
+        <Text style={s.nudgeT}>It’s the first thing people read on your profile, and the easiest thing for them to message you about.</Text>
+        <Text style={s.nudgeGo}>Write yours</Text></Press> : null}
       <View style={s.group}>
         <View style={s.schedHead}><Text style={s.k}>MY TRAVEL SCHEDULE</Text>
           <Press onPress={() => router.push('/route')} accessibilityRole="button" accessibilityLabel="Edit my travel schedule" style={s.schedEdit}><Text style={s.link}>Edit</Text></Press></View>
@@ -155,6 +161,10 @@ export default function Settings() {
 }
 
 const s = StyleSheet.create({
+  nudge: { backgroundColor: C.soft, borderRadius: 16, padding: 16, gap: 4 },
+  nudgeB: { fontSize: 16, fontWeight: '800', color: C.ink },
+  nudgeT: { fontSize: 15, lineHeight: 21, color: C.ink },
+  nudgeGo: { fontSize: 15, fontWeight: '800', color: C.blueInk, marginTop: 4 },
   wrap: { paddingHorizontal: 16, gap: 4 },
   navRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, minHeight: 64 },
   navLine: { borderTopWidth: 1, borderTopColor: '#eeece6' },

@@ -1,5 +1,6 @@
 'use client';
 /* eslint-disable @next/next/no-img-element */
+import { offDayOk } from '@/lib/offDay';
 import Link from 'next/link';
 import { usePhotoUrls } from './usePhotoUrls';
 import { usePhotoFailed } from './usePhotoFailed';
@@ -29,6 +30,9 @@ export default function MeHero({ card, stops }: { card: Card; stops: Stop[] }) {
         </div>
       </div>
       <a className="btn" href="/me/profile">Edit profile</a>
+      {/* Members who joined before the written prompt was required (31 Dec): a gentle nudge, nothing blocked. */}
+      {!offDayOk(card.bio) && <a className="me-nudge" href="/me/profile#bio"><b>Add your perfect off day</b>
+        It’s the first thing people read on your profile, and the easiest thing for them to message you about.<br /><span>Write yours</span></a>}
       <div className="me-sched">
         <div className="me-sched-head"><span className="pv-k">MY TRAVEL SCHEDULE</span><a href="/me/travel">Edit</a></div>
         {stops.length === 0 ? <p className="meta">No dates coming up. Add where you’ll be.</p> : stops.map((s) => (

@@ -3,6 +3,7 @@
 // 2 Your work (industry, department, role, and who shouldn't see you); 3 Photos (at least one); 4 Where you'll be
 // (the travel schedule editor; can be skipped); 5 Your perfect off day, then the profile goes to the team for review
 // (submit_for_review). The step is remembered on the phone, so leaving and coming back resumes where you were.
+import { OFF_DAY_EXAMPLES, offDayHint, offDayOk } from '../../../lib/offDay';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance, Image } from 'react-native';
 import { router } from 'expo-router';
@@ -25,7 +26,7 @@ import { latestAdultBirthDate } from '../../../lib/birthDate';
 import { C, F, TYPE } from '../lib/motionTokens';
 import { RevealContext, revealAboveKeyboard } from '../lib/reveal';
 
-const STEPS = ['You', 'Your work', 'Photos', 'Where you’ll be', 'Here for'] as const;   // labels as on the web
+const STEPS = ['You', 'Your work', 'Photos', 'Where you’ll be', 'Your off day'] as const;   // labels as on the web
 const DONE = STEPS.length;
 import { ONBOARDING_STEP_KEY as KEY, savedStep, stepValue } from '../../../lib/onboardingStep';
 import { FIRST_NAME_HINT, FIRST_NAME_PROMPT, looksLikeSeveralNames } from '../../../lib/firstName';
@@ -86,6 +87,7 @@ export default function Onboarding() {
     setStep(next); return true;
   }
   async function toPayoff() {
+    if (!offDayOk(bio)) return;   // required (31 Dec); the button is disabled too
     setErr('');
     const { error } = await supabase.from('profiles').update({ mode: 'date', bio: bio.trim() || null }).eq('id', uid!);
     if (error) { setErr(limitMessage(error) ?? 'Could not save. Try again.'); return false; }
@@ -203,11 +205,15 @@ export default function Onboarding() {
 
         {step === 4 && <>
           <Text style={s.h1} accessibilityRole="header">Your perfect off day</Text>
-          <Text style={s.sub}>What people read first. You can change it any time.</Text>
+          <Text style={s.sub}>Beyond your photos and your route: how you like to spend a free day. It’s what people read first, and the easiest thing to message you about.</Text>
           <Text style={s.label}>My perfect off day</Text>
           <TextInput style={[s.input, s.area]} multiline maxLength={500} placeholder="Sleep in, find the best tacos in town, catch someone else's show…" placeholderTextColor="#9a9db0" value={bio} onChangeText={setBio} accessibilityLabel="My perfect off day" testID="bio" />
-          <Text style={s.hint}>The part people read first.</Text>
-          <Nav back={() => setStep(3)}><ActionButton label="Finish" style={{ flex: 1 }} onAction={toPayoff} /></Nav>
+          <Text style={[s.hint, offDayOk(bio) && { color: C.good }]} accessibilityLiveRegion="polite">{offDayHint(bio)}</Text>
+          <View style={s.examples} accessibilityLabel="Examples">
+            <Text style={s.k}>FOR EXAMPLE</Text>
+            {OFF_DAY_EXAMPLES.map((x) => <Text key={x} style={s.example}>“{x}”</Text>)}
+          </View>
+          <Nav back={() => setStep(3)}><ActionButton label="Finish" disabled={!offDayOk(bio)} style={{ flex: 1 }} onAction={toPayoff} /></Nav>
         </>}
 
         {step === DONE && payoff && <>
@@ -245,6 +251,9 @@ function Nav({ back, children }: { back: () => void; children: React.ReactNode }
 // Fewer dates than this at the end of setup: invite the rest (31 Dec). Overlap grows with every date added.
 const MORE_DATES_BELOW = 5;
 const s = StyleSheet.create({
+  k: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, color: C.mute },
+  examples: { backgroundColor: C.soft, borderRadius: 14, padding: 14, gap: 8, marginTop: 4 },
+  example: { fontSize: 15, lineHeight: 21, color: C.ink, fontStyle: 'italic' },
   more: { backgroundColor: C.tint, borderRadius: 18, padding: 16, gap: 6, marginTop: 12 },
   moreBtn: { alignSelf: 'flex-start', marginTop: 6, borderRadius: 999, paddingHorizontal: 18, height: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
   moreT: { color: C.blueInk, fontWeight: '800', fontSize: 15 },

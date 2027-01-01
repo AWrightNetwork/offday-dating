@@ -1,6 +1,7 @@
 'use client';
 // Fewer dates than this at the end of setup: invite the rest (31 Dec). Overlap grows with every date added.
 const MORE_DATES_BELOW = 5;
+import { OFF_DAY_EXAMPLES, offDayHint, offDayOk } from '@/lib/offDay';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -15,7 +16,7 @@ import { localToday } from '@/lib/format';
 import { TERMS_VERSION, NO_BACKGROUND_CHECKS } from '@/lib/legal';
 import { latestAdultBirthDate } from '@/lib/birthDate';
 
-const STEPS = ['You', 'Your work', 'Photos', 'Where you’ll be', 'Here for'] as const;
+const STEPS = ['You', 'Your work', 'Photos', 'Where you’ll be', 'Your off day'] as const;
 const DONE = STEPS.length; // the payoff screen after the last step
 import { ONBOARDING_STEP_KEY as KEY, savedStep, stepValue } from '@/lib/onboardingStep';
 import { FIRST_NAME_HINT, FIRST_NAME_PROMPT, looksLikeSeveralNames } from '@/lib/firstName';
@@ -86,7 +87,7 @@ export default function Onboarding() {
   }
   // After the last step: show what their route already gives them, then send them on.
   async function toPayoff(e: React.FormEvent) {
-    e.preventDefault(); if (!uid) return;
+    e.preventDefault(); if (!uid || !offDayOk(bio)) return;   // required (31 Dec)
     setBusy(true); setErr('');
     const sb = createClient();
     const { error } = await sb.from('profiles').update({ mode, bio: bio.trim() || null }).eq('id', uid);
@@ -213,11 +214,13 @@ export default function Onboarding() {
       {step === 4 && (
         <form onSubmit={toPayoff}>
           <h1>Your perfect off day</h1>
-          <p className="sub">What people read first. You can change it any time.</p>
+          <p className="sub">Beyond your photos and your route: how you like to spend a free day. It’s what people read first, and the easiest thing to message you about.</p>
           <label className="field" htmlFor="bio"><span>My perfect off day</span>
-            <textarea id="bio" maxLength={500} placeholder="Sleep in, find the best tacos in town, catch someone else's show…" value={bio} onChange={(e) => setBio(e.target.value)} />
-            <small>The part people read first.</small></label>
-          <Nav back={() => setStep(3)} busy={busy} nextLabel="Finish" />
+            <textarea id="bio" maxLength={500} placeholder="Sleep in, find the best tacos in town, catch someone else's show…" value={bio} onChange={(e) => setBio(e.target.value)} aria-describedby="bio-hint" />
+            <small id="bio-hint" aria-live="polite" className={offDayOk(bio) ? 'ok' : undefined}>{offDayHint(bio)}</small></label>
+          <div className="offday-examples" aria-label="Examples"><span className="pv-k">FOR EXAMPLE</span>
+            {OFF_DAY_EXAMPLES.map((x) => <p key={x}>“{x}”</p>)}</div>
+          <Nav back={() => setStep(3)} busy={busy} disabled={!offDayOk(bio)} nextLabel="Finish" />
         </form>
       )}
 
