@@ -4,6 +4,7 @@ import Link from 'next/link';
 import MeSubHead from '@/components/MeSubHead';
 import ProfileForm, { type ProfileValues } from '@/components/ProfileForm';
 import PhotoManager from '@/components/PhotoManager';
+import YesEditor from '@/components/YesEditor';
 import { createClient } from '@/lib/supabase/client';
 import { limitMessage } from '@/lib/errors';
 import { profileEditPatch } from '@/lib/profileEdit';
@@ -29,6 +30,7 @@ export default function MeProfileClient({ uid, profile, verification, back = '/m
       <ProfileForm isNew={false} saving={saving} onSave={save} initial={profile} />
       {/* Under the Save button, where the eye is when you tap it (same as the app). */}
       {msg && <div className="note good" role="status" style={{ marginTop: 12 }}>{msg}</div>}
+      <YesEditor uid={uid} />
     </>
   );
 }

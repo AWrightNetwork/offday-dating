@@ -1,6 +1,8 @@
 'use client';
 // Fewer dates than this at the end of setup: invite the rest (31 Dec). Overlap grows with every date added.
 const MORE_DATES_BELOW = 5;
+import YesPicker from '@/components/YesPicker';
+import ActionButton from '@/components/ActionButton';
 import { offDayExamples, offDayHint, offDayOk } from '@/lib/offDay';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -41,7 +43,7 @@ export default function Onboarding() {
   const [tour, setTour] = useState(''); const [company, setCompany] = useState('');
   const [hideTour, setHideTour] = useState(true); const [hideCompany, setHideCompany] = useState(false);
   // step 1 (home base) and step 5
-  const [home, setHome] = useState<number | null>(null); const [mode, setMode] = useState<'date' | 'crew' | 'both'>('date'); const [bio, setBio] = useState(''); const [ideas, setIdeas] = useState(0);
+  const [home, setHome] = useState<number | null>(null); const [mode, setMode] = useState<'date' | 'crew' | 'both'>('date'); const [bio, setBio] = useState(''); const [askYes, setAskYes] = useState(false); const [yes, setYes] = useState<string[]>([]); const [ideas, setIdeas] = useState(0);
   // payoff
   const [payoff, setPayoff] = useState<{ dates: number; cities: number; people: number | null; approved: boolean } | null>(null);
 
@@ -102,7 +104,14 @@ export default function Onboarding() {
     const people = typeof n === 'number' ? n : null;
     const approved = prof?.status === 'approved';
     setPayoff({ dates: stops?.length ?? 0, cities: new Set((stops ?? []).map((s) => s.city_id)).size, people, approved });
-    setBusy(false); setStep(DONE);
+    setBusy(false); setAskYes(true); setStep(DONE);
+  }
+  async function saveYes() {
+    if (yes.length && uid) {
+      const { error } = await createClient().from('profiles').update({ yes_to: yes }).eq('id', uid);
+      if (error) { setErr(limitMessage(error) ?? 'Could not save. Try again.'); return; }
+    }
+    setErr(''); setAskYes(false);
   }
   async function finish() {
     try { localStorage.removeItem(KEY); } catch {}
@@ -225,7 +234,17 @@ export default function Onboarding() {
         </form>
       )}
 
-      {step === DONE && payoff && (
+      {step === DONE && askYes && (
+        <section className="onb-yes">
+          <div className="meta" style={{ fontWeight: 700 }}>OPTIONAL</div>
+          <h1>What would you say yes to on an off day?</h1>
+          <p className="sub">Pick up to five. When someone you cross paths with picks the same, we’ll show you both. You can change these any time.</p>
+          <button type="button" className="linkbtn" onClick={() => { setErr(''); setAskYes(false); }}>Skip for now</button>
+          <YesPicker value={yes} onChange={setYes} />
+          <ActionButton onAction={saveYes}>{yes.length ? 'Continue' : 'Skip for now'}</ActionButton>
+        </section>
+      )}
+      {step === DONE && !askYes && payoff && (
         <section className="onb-payoff">
           <h1>You&apos;re all set, {first}</h1>
           {payoff.dates === 0 ? (

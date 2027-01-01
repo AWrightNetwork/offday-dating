@@ -1,5 +1,7 @@
 // Crossroads home: the same `crossroads` database function and the same city-run grouping (../../../lib/cityRuns.ts)
 // the website uses, so both show identical results.
+import { sharedPicks } from '../../../lib/yesToFetch';
+import { crossroadsIdea } from '../../../lib/yesTo';
 import BreakScreen, { useSnoozed } from '../components/BreakScreen';
 import React, { useCallback, useRef, useState } from 'react';
 import { screenTimer } from '../lib/perf';
@@ -39,6 +41,7 @@ export default function Crossroads() {
   const [snoozed, setSnoozed] = useSnoozed();
   const { session, loading } = useSession();
   const [runs, setRuns] = useState<CityRun[] | null>(null);
+  const [sharedBy, setSharedBy] = useState<Record<string, string[]>>({});
   const [status, setStatus] = useState<string | null>(null);
   const [access, setAccess] = useState<boolean | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -71,6 +74,8 @@ export default function Crossroads() {
     if (e) { setError('Could not load Crossroads. Pull down to try again.'); setRuns((r) => r ?? []); return; }
     setRuns(cityRuns((data ?? []) as RunStop[]));
     perfReady();
+    // Say yes to: one idea line per person, only when both really picked the same thing (development).
+    sharedPicks(supabase, [...new Set(((data ?? []) as { id: string }[]).map((x) => x.id))]).then(setSharedBy);
     supabase.from('likes').select('likee_id').then(({ data: l }) => setLiked(new Set((l ?? []).map((x) => x.likee_id as string))));
     supabase.rpc('mark_crossroads_read');   // opening Crossroads clears its alert
   }, [session]);
@@ -198,6 +203,7 @@ export default function Crossroads() {
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Text style={s.name}>{x.first_name}</Text>{x.match_id && <Text style={s.matched}>Matched</Text>}</View>
                             <Text style={s.small} numberOfLines={1}>{x.role_title || 'Travels for work'}</Text>
                             {extra ? <Text style={s.extra}>{extra}</Text> : null}
+                            {crossroadsIdea(sharedBy[x.id], r.city_name, x.date) ? <Text style={s.yesIdea}>{crossroadsIdea(sharedBy[x.id], r.city_name, x.date)}</Text> : null}
                             <Text style={[s.tag, t.on && s.tagOn]}>{r.days.length > 1 ? `${dayName(x.date)}: ` : ''}{t.text}</Text>
                           </View>
                         </View>
@@ -236,6 +242,7 @@ function Note({ title, body, action }: { title: string; body: string; action?: R
 }
 
 const s = StyleSheet.create({
+  yesIdea: { color: C.blueInk, fontSize: 13, lineHeight: 18, fontWeight: '600', marginTop: 3 },
   hint: { fontSize: 13, color: C.mute, marginTop: 8, marginHorizontal: 4 },   // what the selected filter shows (19 Dec)
   xrHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 8 },
   h1: { fontFamily: F.display, fontSize: TYPE.title, letterSpacing: -0.6, color: C.ink },

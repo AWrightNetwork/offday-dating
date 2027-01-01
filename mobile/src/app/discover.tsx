@@ -2,6 +2,7 @@
 // so who you see, and why, is identical on web and in the app. Step 2 of the approved motion build (1 Dec 2026):
 // the steady swipe deck, a free 5-second Undo after a pass, and a warm end of the deck instead of an empty screen.
 // Photos come from the private bucket as short-lived signed links, only where the database allows it.
+import { sharedPicks } from '../../../lib/yesToFetch';
 import { limitMessage } from '../../../lib/errors';
 import BreakScreen, { useSnoozed } from '../components/BreakScreen';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -24,6 +25,7 @@ import { easeEnter, reducedMotion } from '../lib/motion';
 export default function Discover() {
   const [snoozed, setSnoozed] = useSnoozed();
   const [cards, setCards] = useState<Card[] | null>(null);
+  const [sharedBy, setSharedBy] = useState<Record<string, string[]>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [match, setMatch] = useState<{ id: string; name: string; city?: string; date?: string; myDay?: string; theirDay?: string; photo?: string } | null>(null);
@@ -35,7 +37,7 @@ export default function Discover() {
   const load = useCallback(async () => {
     const { data, error: e } = await supabase.rpc('discover_feed', { max_results: 20 });
     if (e) setError('Could not load Discover. Pull down or try again shortly.');
-    else { setCards((data ?? []) as Card[]); perfReady(); }
+    else { setCards((data ?? []) as Card[]); perfReady(); setSharedBy(await sharedPicks(supabase, ((data ?? []) as Card[]).map((c) => c.id))); }
   }, []);
   const [perfReady] = useState(() => screenTimer('discover'));
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -81,7 +83,7 @@ export default function Discover() {
   return (
     <View style={[s.wrap, full && s.dark]}>
       {cards === null ? <View style={{ paddingTop: insets.top + 80, paddingHorizontal: 16 }}><Skeleton kind="card" /></View>
-        : cards.length ? <SwipeDeck cards={cards} photos={photos} busy={busy} onDecide={decide} onOpen={(c) => router.push({ pathname: '/people/[id]', params: { id: c.id } })} />
+        : cards.length ? <SwipeDeck cards={cards} shared={sharedBy} photos={photos} busy={busy} onDecide={decide} onOpen={(c) => router.push({ pathname: '/people/[id]', params: { id: c.id } })} />
         : <View style={[s.end, { paddingTop: insets.top }]}>
             <Text style={s.endB}>You’ve seen everyone for now</Text>
             <Text style={s.endT}>Add more dates to your route to meet people in more cities. New members show up here as soon as they’re approved.</Text>

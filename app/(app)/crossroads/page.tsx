@@ -1,4 +1,6 @@
 'use client';
+import { sharedPicks } from '@/lib/yesToFetch';
+import { crossroadsIdea } from '@/lib/yesTo';
 import { regionLine } from '@/lib/cityLabel';
 import BreakCard, { useSnoozed } from '@/components/BreakCard';
 import Link from 'next/link';
@@ -33,10 +35,12 @@ export default function Crossroads() {
   const [liked, setLiked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
   const [match, setMatch] = useState<{ id: string; name: string; city?: string; date?: string; myDay?: string; theirDay?: string; photo?: string } | null>(null);
+  const [sharedBy, setSharedBy] = useState<Record<string, string[]>>({});
 
   useEffect(() => {
     const sb = createClient();
     sb.rpc('crossroads').then(({ data, error: e }) => {
+      sharedPicks(sb, [...new Set(((data ?? []) as { id: string }[]).map((x) => x.id))]).then(setSharedBy);   // Say yes to (development)
       if (e) setError('Could not load Crossroads.'); else setStops((data ?? []) as RunStop[]);
     });
     sb.from('likes').select('likee_id').then(({ data }) => setLiked(new Set((data ?? []).map((l) => l.likee_id as string))));
@@ -174,6 +178,7 @@ export default function Crossroads() {
                       {(many ? r.people.slice(0, 4) : r.people).map((x) => (
                         <PersonRow key={x.id} person={x} photoUrl={x.photo ? urls[x.photo] : undefined} subtitle={x.role_title || 'Travels for work'}
                           extra={x.crossings > 1 || x.is_local ? [x.crossings > 1 ? `You cross ${x.crossings} times` : null, x.is_local ? 'Lives here' : null].filter(Boolean).join(' · ') : null}
+                          idea={crossroadsIdea(sharedBy[x.id], r.city_name, x.date)}
                           tag={{ ...overlapTag(x.my_day, x.their_day), text: `${r.days.length > 1 ? `${dayName(x.date)}: ` : ''}${overlapTag(x.my_day, x.their_day).text}` }}
                           liked={liked.has(x.id)} busy={busy === x.id} onLike={() => like(x.id, x.first_name, r.city_name, x.date, x.my_day, x.their_day, x.photo ? urls[x.photo] : undefined)} />
                       ))}

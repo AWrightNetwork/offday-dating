@@ -190,6 +190,8 @@ const steps = {
     ok(await admin.from('app_access').insert({ email: state.cal, note: 'native e2e' }), 'allowlist cal');
     const cal = await signIn(state.cal), boss = await signIn(state.boss), bea = await signIn(state.bea);
     ok(await cal.from('profiles').insert({ id: state.calId, first_name: 'Cal', birth_date: '1990-02-02', home_city_id: DEN, mode: 'date', terms_version: '2026-11-30' }), 'Cal profile');
+    // Say yes to (development): Cal shares record shops with Ari; a missing column (older backend) is ignored.
+    await cal.from('profiles').update({ yes_to: ['record_shops', 'museums', 'sunrise_hike'] }).eq('id', state.calId);
     await photo(cal, state.calId, 'cal');
     ok(await cal.from('stops').insert([{ user_id: state.calId, stop_date: day(0), city_id: DEN, day_type: 'off' }]), 'Cal stop');
     ok(await cal.rpc('submit_for_review'), 'submit Cal'); ok(await boss.rpc('admin_approve', { target: state.calId, note: 'native e2e' }), 'approve Cal');

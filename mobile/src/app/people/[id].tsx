@@ -1,5 +1,6 @@
 // A member's full profile: the web's `get_profile_card` function, the same layout (ProfileView), like / pass, the
 // safety menu, and the "no background checks" disclosure. Tapping a card in Discover or a person in Crossroads opens it.
+import { sharedYes } from '../../../../lib/yesTo';
 import { useEffect, useState } from 'react';
 import { screenTimer } from '../../lib/perf';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -31,12 +32,22 @@ export default function Person() {
   const [match, setMatch] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const [likeErr, setLikeErr] = useState('');
+  const [yes, setYes] = useState<{ theirs: string[]; shared: string[] } | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const { width, height } = useWindowDimensions();
   useEffect(() => {
     if (!id) return;
     supabase.rpc('get_profile_card', { target: id }).then(({ data, error }) => { setCard(error ? null : ((data ?? []) as Card[])[0] ?? null); perfReady(); });
     supabase.from('likes').select('likee_id').eq('likee_id', id).then(({ data }) => setLiked(!!data?.length));
+    // Say yes to (development): their picks and yours, through the same visibility rule. Missing function = nothing shown.
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (!user) return;
+      const { data, error } = await supabase.rpc('yes_to_for', { targets: [user.id, id] });
+      if (error || !data) return;
+      const by = new Map((data as { user_id: string; yes_to: string[] }[]).map((r) => [r.user_id, r.yes_to ?? []]));
+      const theirs = by.get(id) ?? [];
+      setYes({ theirs, shared: sharedYes(theirs, by.get(user.id)) });
+    });
   }, [id]);
   async function like() {
     const { data, error } = await supabase.rpc('like_member', { target: id });
@@ -67,7 +78,7 @@ export default function Person() {
           height (an error line makes it taller) (audit D7, 23 Dec). */}
       <ScrollView contentContainerStyle={{ paddingBottom: barH + Math.max(insets.bottom, 12) + 8 + 56 }} scrollEventThrottle={32}
         onScroll={(e) => { const sc = e.nativeEvent.contentOffset.y > heroHeight(width, height) - insets.top - 60; if (sc !== scrolled) setScrolled(sc); }}>
-        <ProfileView card={card} />
+        <ProfileView card={card} yes={yes} />
         <View style={s.safety}>
           <Text style={s.disclosure}>{NO_BACKGROUND_CHECKS}</Text>
           <Press onPress={() => setMenu(true)} accessibilityRole="button" style={s.linkBtn}><Text style={s.link}>Report or block {card.first_name}</Text></Press>

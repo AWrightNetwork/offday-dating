@@ -1,4 +1,5 @@
 'use client';
+import { sharedYes } from '@/lib/yesTo';
 import { NO_BACKGROUND_CHECKS } from '@/lib/legal';
 import { play } from '@/lib/feedback';
 import Skeleton from '@/components/Skeleton';
@@ -20,6 +21,7 @@ export default function Person({ params }: { params: Promise<{ id: string }> }) 
   const [match, setMatch] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const [likeErr, setLikeErr] = useState('');
+  const [yes, setYes] = useState<{ theirs: string[]; shared: string[] } | null>(null);
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > Math.min(window.innerHeight * 0.78, 660) - 80);
@@ -29,6 +31,15 @@ export default function Person({ params }: { params: Promise<{ id: string }> }) 
     const sb = createClient();
     sb.rpc('get_profile_card', { target: id }).then(({ data }) => setCard(((data ?? []) as Card[])[0] ?? null));
     sb.from('likes').select('likee_id').eq('likee_id', id).then(({ data }) => setLiked(!!data?.length));
+    // Say yes to (development): their picks and yours, through the same visibility rule. Missing function = nothing shown.
+    sb.auth.getUser().then(async ({ data: { user } }) => {
+      if (!user) return;
+      const { data, error } = await sb.rpc('yes_to_for', { targets: [user.id, id] });
+      if (error || !data) return;
+      const by = new Map((data as { user_id: string; yes_to: string[] }[]).map((r) => [r.user_id, r.yes_to ?? []]));
+      const theirs = by.get(id) ?? [];
+      setYes({ theirs, shared: sharedYes(theirs, by.get(user.id)) });
+    });
   }, [id]);
   async function like() {
     const { data, error } = await createClient().rpc('like_member', { target: id });
@@ -46,7 +57,7 @@ export default function Person({ params }: { params: Promise<{ id: string }> }) 
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
         </button>
       </div>
-      <ProfileView card={card} />
+      <ProfileView card={card} yes={yes} />
       <div className="pv-safety" style={{ padding: '24px 6px 140px' }}>
         <p className="disclosure small" style={{ margin: 0 }}>{NO_BACKGROUND_CHECKS}</p>
         <p style={{ display: 'flex', gap: 20, margin: 0 }}>

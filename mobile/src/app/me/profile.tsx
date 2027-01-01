@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import SubScreen, { sub } from '../../components/SubScreen';
 import PhotoManager from '../../components/PhotoManager';
+import YesEditor from '../../components/YesEditor';
 import ProfileForm, { type ProfileValues } from '../../components/ProfileForm';
 import Skeleton from '../../components/Skeleton';
 import EditPreviewSwitch from '../../components/EditPreviewSwitch';
@@ -39,6 +40,7 @@ export default function EditProfile() {
         <ProfileForm isNew={false} initial={p} onSave={save} />
         {/* Under the Save button, where the eye is when you tap it (it used to sit above the form, off-screen). */}
         {msg && <Text style={[msg.ok ? sub.good : sub.warn, { marginTop: 12 }]} accessibilityLiveRegion="polite">{msg.t}</Text>}
+        <YesEditor uid={uid} />
       </>}
     </SubScreen>);
 }

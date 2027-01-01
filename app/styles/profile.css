@@ -119,3 +119,22 @@
 .me-nudge b { display: block; font-size: 16px; margin-bottom: 4px; }
 .me-nudge span { color: var(--blue-ink, #1d3fb8); font-weight: 700; display: inline-block; margin-top: 6px; }
 .offday-examples .linkbtn { background: none; border: 0; padding: 8px 0 0; font: inherit; font-weight: 800; color: var(--blue-ink, #1d3fb8); cursor: pointer; }
+
+/* Say yes to (development, 1 Jan 2027) */
+.yes-picker { display: grid; gap: 16px; }
+.yes-picker fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+.yes-count { margin: 0; font-size: 14px; font-weight: 700; color: var(--mute, #5f6170); }
+.yes-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+.yes-chip { min-height: 44px; border-radius: 999px; border: 1.5px solid #dcdfe9; background: #fff; padding: 0 14px; font: inherit; font-weight: 600; color: var(--ink, #1b1b1f); cursor: pointer; }
+.yes-chip.on { background: var(--blue, #2944e6); border-color: var(--blue, #2944e6); color: #fff; }
+.yes-chip:disabled { opacity: .45; cursor: default; }
+.yes-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.yes-list span { font-size: 13px; font-weight: 700; border-radius: 999px; padding: 6px 11px; background: var(--soft, #f1efea); }
+.yes-list span.shared { background: var(--tint, #e9edff); color: var(--blue-ink, #1d3fb8); }
+.dz-yes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.dz-yes span { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 5px 10px; background: #fff; color: var(--blue-ink, #1d3fb8); }
+.idea-line { font-size: 14px; color: var(--blue-ink, #1d3fb8); font-weight: 600; margin-top: 4px; }
+.onb-yes { display: grid; gap: 14px; }
+.onb-yes .linkbtn { justify-self: start; background: none; border: 0; padding: 6px 0; font: inherit; font-weight: 800; color: var(--blue-ink, #1d3fb8); cursor: pointer; }
+.pv-yes { padding: 0 20px 22px; }
+.dz-yes b { font-size: 11px; letter-spacing: .06em; opacity: .85; align-self: center; }

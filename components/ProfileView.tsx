@@ -1,4 +1,5 @@
 'use client';
+import { YES_TO } from '@/lib/yesTo';
 import { offDayQuoteSize } from '@/lib/offDay';
 import { useState } from 'react';
 import Link from 'next/link';
@@ -13,7 +14,8 @@ const LIGHT = ['#d6d2c9', '#cfd3de', '#d9d4cc'];
 
 /** Immersive, photo-led profile (stage 4, approved 19 Dec): the first photo with the name on it, where you cross
  *  paths, their perfect off day, further photos edge to edge, then work. */
-export default function ProfileView({ card, preview = false }: { card: Card; preview?: boolean }) {
+// Say yes to (development, 1 Jan 2027): `yes` lists their picks, shared ones highlighted.
+export default function ProfileView({ card, preview = false, yes }: { card: Card; preview?: boolean; yes?: { theirs: string[]; shared: string[] } | null }) {
   const urls = usePhotoUrls(card.photo_paths);
   const { shown, watch } = usePhotoFailed();
   // A photo that fails to load drops out: the next one moves up, or the letter shows (as with no photos).
@@ -68,6 +70,13 @@ export default function ProfileView({ card, preview = false }: { card: Card; pre
         <section className="pv-bio">
           <div className="pv-k">{name.toUpperCase()}’S PERFECT OFF DAY</div>
           <p style={{ fontSize: offDayQuoteSize(card.bio)[0], lineHeight: `${offDayQuoteSize(card.bio)[1]}px` }}>“{card.bio}”</p>
+        </section>
+      )}
+      {yes && yes.theirs.length > 0 && (
+        <section className="pv-yes" aria-label={`${name} says yes to`}>
+          <div className="pv-k">{name.toUpperCase()} SAYS YES TO</div>
+          <div className="yes-list">{YES_TO.filter((x) => yes.theirs.includes(x.key)).map((x) => (
+            <span key={x.key} className={yes.shared.includes(x.key) ? 'shared' : undefined}>{yes.shared.includes(x.key) ? '✓ ' : ''}{x.label}</span>))}</div>
         </section>
       )}
 

@@ -3,6 +3,7 @@
 // 2 Your work (industry, department, role, and who shouldn't see you); 3 Photos (at least one); 4 Where you'll be
 // (the travel schedule editor; can be skipped); 5 Your perfect off day, then the profile goes to the team for review
 // (submit_for_review). The step is remembered on the phone, so leaving and coming back resumes where you were.
+import YesPicker from '../components/YesPicker';
 import { offDayExamples, offDayHint, offDayOk } from '../../../lib/offDay';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance, Image } from 'react-native';
@@ -50,6 +51,8 @@ export default function Onboarding() {
   const [hideTour, setHideTour] = useState(true); const [hideCompany, setHideCompany] = useState(false);
   const [photoCount, setPhotoCount] = useState(0);
   const [bio, setBio] = useState('');
+  const [askYes, setAskYes] = useState(false);   // the optional Say yes to screen, between the last step and the payoff
+  const [yes, setYes] = useState<string[]>([]);
   const [ideas, setIdeas] = useState(0);   // which three examples show
   const [payoff, setPayoff] = useState<{ dates: number; cities: number; people: number | null; approved: boolean } | null>(null);
   const scroller = useRef<ScrollViewInstance>(null);
@@ -99,7 +102,14 @@ export default function Onboarding() {
       supabase.rpc('my_route_count'),   // a number only, and null below 3 so it can't reveal one person's whereabouts
     ]);
     setPayoff({ dates: stops?.length ?? 0, cities: new Set((stops ?? []).map((x: { city_id: number }) => x.city_id)).size, people: typeof n === 'number' ? n : null, approved: prof?.status === 'approved' });
-    setStep(DONE); return true;
+    setAskYes(true); setStep(DONE); return true;
+  }
+  async function saveYes() {
+    if (yes.length) {
+      const { error } = await supabase.from('profiles').update({ yes_to: yes }).eq('id', uid!);
+      if (error) { setErr(limitMessage(error) ?? 'Could not save. Try again.'); return false; }
+    }
+    setErr(''); setAskYes(false); return true;
   }
   async function finish() {
     await AsyncStorage.removeItem(KEY).catch(() => {});
@@ -217,7 +227,15 @@ export default function Onboarding() {
           <Nav back={() => setStep(3)}><ActionButton label="Finish" disabled={!offDayOk(bio)} style={{ flex: 1 }} onAction={toPayoff} /></Nav>
         </>}
 
-        {step === DONE && payoff && <>
+        {step === DONE && askYes && <>
+          <Text style={s.stepN}>OPTIONAL</Text>
+          <Text style={s.h1} accessibilityRole="header">What would you say yes to on an off day?</Text>
+          <Text style={s.sub}>Pick up to five. When someone you cross paths with picks the same, we’ll show you both. You can change these any time.</Text>
+          <Press onPress={() => { setErr(''); setAskYes(false); }} accessibilityRole="button" hitSlop={8} testID="yes-skip"><Text style={s.skip}>Skip for now</Text></Press>
+          <YesPicker value={yes} onChange={setYes} />
+          <ActionButton label={yes.length ? 'Continue' : 'Skip for now'} onAction={saveYes} style={{ marginTop: 18 }} />
+        </>}
+        {step === DONE && !askYes && payoff && <>
           <Text style={s.h1} accessibilityRole="header">You’re all set, {first}</Text>
           {payoff.dates === 0 ? <Text style={s.sub}>Add your upcoming dates and Off Day will show you who’s in the same city on the same day.</Text> : (
             <View style={s.payoff}>
@@ -252,6 +270,7 @@ function Nav({ back, children }: { back: () => void; children: React.ReactNode }
 // Fewer dates than this at the end of setup: invite the rest (31 Dec). Overlap grows with every date added.
 const MORE_DATES_BELOW = 5;
 const s = StyleSheet.create({
+  skip: { fontSize: 15, fontWeight: '800', color: C.blueInk, paddingVertical: 6, marginBottom: 6 },
   k: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, color: C.mute },
   moreIdeas: { fontSize: 15, fontWeight: '800', color: C.blueInk, paddingTop: 4 },
   examples: { backgroundColor: C.soft, borderRadius: 14, padding: 14, gap: 8, marginTop: 4 },

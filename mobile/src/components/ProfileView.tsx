@@ -1,6 +1,7 @@
 // Native twin of components/ProfileView.tsx (stage 4, approved 19 Dec): an immersive, photo-led profile. The first
 // photo fills the top of the screen with the name on it; then where you cross paths, their perfect off day set large,
 // further photos edge to edge, and work. Lifestyle details and prompts are a later, separately approved stage.
+import { YES_TO, yesLabel } from '../../../lib/yesTo';
 import { offDayQuoteSize } from '../../../lib/offDay';
 import { useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -21,7 +22,8 @@ const LIGHT = ['#d6d2c9', '#cfd3de', '#d9d4cc'];
 /** Height of the first photo: tall, but never more than the screen less room for the bottom bar. */
 export function heroHeight(width: number, height: number): number { return Math.round(Math.min(height * 0.78, width * 1.7)); }
 
-export default function ProfileView({ card, preview = false }: { card: Card; preview?: boolean }) {
+// Say yes to (development, 1 Jan 2027): `yes` lists their picks, shared ones highlighted.
+export default function ProfileView({ card, preview = false, yes }: { card: Card; preview?: boolean; yes?: { theirs: string[]; shared: string[] } | null }) {
   const { width, height } = useWindowDimensions();
   const urls = usePhotoUrls(card.photo_paths ?? []);
   const { shown, fail } = usePhotoFailed();
@@ -88,6 +90,16 @@ export default function ProfileView({ card, preview = false }: { card: Card; pre
           <Text style={[s.quote, { fontSize: offDayQuoteSize(card.bio)[0], lineHeight: offDayQuoteSize(card.bio)[1] }]}>“{card.bio}”</Text>
         </View>
       ) : <View style={{ height: 24 }} />}
+      {yes && yes.theirs.length > 0 ? (
+        <View style={s.yesBox} accessible accessibilityLabel={`${name} says yes to: ${yes.theirs.map(yesLabel).filter(Boolean).join(', ')}${yes.shared.length ? `. You share ${yes.shared.length}.` : ''}`}>
+          <Text style={s.k}>{name.toUpperCase()} SAYS YES TO</Text>
+          <View style={s.yesWrap}>
+            {YES_TO.filter((x) => yes.theirs.includes(x.key)).map((x) => (
+              <Text key={x.key} style={[s.yesChip, yes.shared.includes(x.key) && s.yesShared]}>{yes.shared.includes(x.key) ? '✓ ' : ''}{x.label}</Text>
+            ))}
+          </View>
+        </View>
+      ) : null}
 
       {photos.slice(1).map((uri, k) => (
         <View key={k} style={[s.photo, { backgroundColor: LIGHT[k % LIGHT.length] }]}>
@@ -112,6 +124,10 @@ export default function ProfileView({ card, preview = false }: { card: Card; pre
   );
 }
 const s = StyleSheet.create({
+  yesBox: { paddingHorizontal: 20, paddingBottom: 22, gap: 10 },
+  yesWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  yesChip: { fontSize: 14, fontWeight: '700', color: C.ink, backgroundColor: C.soft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, overflow: 'hidden' },
+  yesShared: { backgroundColor: C.tint, color: C.blueInk },
   hero: { width: '100%', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   ini: { fontSize: 120, fontWeight: '800', color: 'rgba(255,255,255,.55)' },
   fade: { position: 'absolute', left: 0, right: 0 },

@@ -68,3 +68,14 @@ export function ideaLine(shared: string[], o: Overlap): string | null {
   if (o.level === 'same_city') return `You’d both say yes to ${what}${more}. You’re in ${o.city} ${o.mine}; they’re there ${o.theirs}.`;
   return `You’d both say yes to ${what}${more}.`;
 }
+
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "Sat, Jan 9" from an ISO date, without time zone drift. */
+export function dayShort(iso: string): string {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  return `${WD[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}, ${MO[m - 1]} ${d}`;
+}
+/** Crossroads rows are same city and same day by definition (level 1). */
+export function crossroadsIdea(shared: string[] | undefined, city: string, date: string): string | null {
+  return shared?.length ? ideaLine(shared, { level: 'same_day', city, day: dayShort(date) }) : null;
+}

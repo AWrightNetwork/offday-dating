@@ -2,6 +2,7 @@
 // photo says something different (lib/discoverPhoto). The swipe physics are unchanged and the web's own (../../../lib/swipe):
 // commit past 35% of the card width or on a deliberate flick, gentle resistance past 40%, tilt = dx / 40, LIKE / PASS
 // stamps fade in. Under reduced motion the card still follows the finger but leaves with a 120 ms fade.
+import { yesLabel } from '../../../lib/yesTo';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import CachedPhoto, { photoShape } from './Photo';
@@ -67,8 +68,8 @@ function Photo({ uri, shape, top, width, tone, initial, shown, fail }: { uri?: s
   );
 }
 
-export default function SwipeDeck({ cards, photos, busy, onDecide, onOpen }: {
-  cards: Card[]; photos: Record<string, string>; busy: boolean; onDecide: (card: Card, like: boolean) => Promise<boolean>; onOpen?: (card: Card) => void;
+export default function SwipeDeck({ cards, shared = {}, photos, busy, onDecide, onOpen }: {
+  cards: Card[]; shared?: Record<string, string[]>; photos: Record<string, string>; busy: boolean; onDecide: (card: Card, like: boolean) => Promise<boolean>; onOpen?: (card: Card) => void;
 }) {
   const { width: screenW, height: screenH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -164,6 +165,12 @@ export default function SwipeDeck({ cards, photos, busy, onDecide, onOpen }: {
             </View>
             <Text style={[s.name, L.small && s.nameSmall]} accessible accessibilityLabel={`${top.first_name}, ${top.age}`}>{top.first_name} <Text style={s.age}>{top.age}</Text></Text>
             {(role || top.home_city) ? <Text style={s.role} numberOfLines={1}>{[role, top.home_city ? `based in ${top.home_city}` : ''].filter(Boolean).join(' · ')}</Text> : null}
+            {/* Say yes to: shared picks only (the full list is on the profile), at most two plus a count. */}
+            {shared[top.id]?.length ? <View style={s.yesRow} accessible accessibilityLabel={`You both say yes to ${shared[top.id].map(yesLabel).join(', ')}`}>
+              <Text style={s.yesK}>YOU BOTH</Text>
+              {shared[top.id].slice(0, 2).map((k) => <Text key={k} style={s.yesChip} numberOfLines={1}>{yesLabel(k)}</Text>)}
+              {shared[top.id].length > 2 ? <Text style={s.yesChip}>+{shared[top.id].length - 2}</Text> : null}
+            </View> : null}
             {top.bio ? <>
               <Text style={s.k}>{top.first_name.toUpperCase()}’S PERFECT OFF DAY</Text>
               <Text style={s.quote} numberOfLines={L.small ? 1 : 2}>“{top.bio}”</Text>
@@ -199,6 +206,9 @@ export default function SwipeDeck({ cards, photos, busy, onDecide, onOpen }: {
 
 const GLASS = { backgroundColor: 'rgba(255,255,255,.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,.24)' } as const;
 const s = StyleSheet.create({
+  yesRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 8 },
+  yesK: { fontSize: 11, fontWeight: '800', letterSpacing: 0.8, color: 'rgba(255,255,255,.8)' },
+  yesChip: { fontSize: 13, fontWeight: '700', color: C.blueInk, backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, overflow: 'hidden', maxWidth: 220 },
   center: { alignItems: 'center', justifyContent: 'center' },
   ini: { fontFamily: F.display, fontSize: 140, color: 'rgba(255,255,255,.55)', marginBottom: 220 },
   fade: { position: 'absolute', left: 0, right: 0 },

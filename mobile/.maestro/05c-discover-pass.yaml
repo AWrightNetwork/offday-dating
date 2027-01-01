@@ -6,6 +6,7 @@ appId: com.offdaydating.app
 - extendedWaitUntil:
     visible: "Cal, .*"
     timeout: 30000
+- assertVisible: "YOU BOTH"   # Say yes to: the shared pick on the card
 - takeScreenshot: 12d-discover
 # Stage 4: open Cal's full profile, check the new layout, then come back to the same card.
 - tapOn: "Open Cal's profile"
@@ -14,6 +15,11 @@ appId: com.offdaydating.app
     timeout: 20000
 - assertVisible: ".*CROSS PATHS.*"
 - takeScreenshot: 12d1-profile-top
+- scrollUntilVisible:
+    element: "CAL SAYS YES TO"
+    timeout: 20000
+    centerElement: true
+- takeScreenshot: 12d1c-profile-yes
 - scrollUntilVisible:
     element: "Report or block Cal"
     timeout: 20000

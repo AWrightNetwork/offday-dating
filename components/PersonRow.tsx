@@ -8,8 +8,8 @@ import { IconHeart, IconMessage } from './icons';
 export type RowPerson = { id: string; first_name: string; match_id: string | null };
 
 /** One person on Crossroads or My Off Day: tap for their profile or chat, with Like or Message on the right. */
-export default function PersonRow({ person, photoUrl, subtitle, extra, tag, liked, busy, onLike }: {
-  person: RowPerson; photoUrl?: string; subtitle: string; extra?: string | null;
+export default function PersonRow({ person, photoUrl, subtitle, extra, idea, tag, liked, busy, onLike }: {
+  person: RowPerson; photoUrl?: string; subtitle: string; extra?: string | null; idea?: string | null;
   tag: { text: string; on: boolean }; liked: boolean; busy: boolean; onLike: () => void;
 }) {
   const x = person;
@@ -21,6 +21,7 @@ export default function PersonRow({ person, photoUrl, subtitle, extra, tag, like
           <b>{x.first_name}{x.match_id && <em>Matched</em>}</b>
           <small>{subtitle}</small>
           {extra && <small className="xr-extra">{extra}</small>}
+          {idea && <small className="idea-line">{idea}</small>}
           <span className={`xr-tag ${tag.on ? 'on' : ''}`}>{tag.text}</span>
         </span>
       </Link>

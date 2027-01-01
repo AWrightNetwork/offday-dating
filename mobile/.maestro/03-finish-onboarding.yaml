@@ -59,6 +59,21 @@ appId: com.offdaydating.app
 - scrollUntilVisible:
     element: "Finish"
 - tapOn: "Finish"
+# Say yes to (development): the optional screen after the last step. Pick two, screenshot, continue.
+- extendedWaitUntil:
+    visible: "What would you say yes to on an off day?"
+    timeout: 20000
+- assertVisible: "Skip for now"
+- takeScreenshot: 06d-say-yes
+- tapOn:
+    id: "yes-record_shops"
+- tapOn:
+    id: "yes-tacos"
+- assertVisible: "2 of 5 picked"
+- takeScreenshot: 06e-say-yes-picked
+- scrollUntilVisible:
+    element: "Continue"
+- tapOn: "Continue"
 - scrollUntilVisible:
     element: "You’re all set, Ari"
     direction: UP
