@@ -1946,6 +1946,8 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
   const notesFor = (u) => as(u, 'select * from public.my_notes()');
   const mig = '../../supabase/migrations/20270101000100_like_with_note.sql';
   await test('Like with a note: not there before the prototype migration', () => fails(as(N.nia, "select public.like_with_note($1, 'Tacos?')", [N.nate]), /like_with_note|does not exist/));
+  const fp = async (name) => (await db.query('select md5(prosrc) f from pg_proc where proname = $1', [name])).rows[0]?.f;
+  const blockCoreBefore = await fp('block_member__core'), blockWrapBefore = await fp('block_member');
   await db.exec(readFileSync(new URL(mig, import.meta.url), 'utf8'));
 
   await test('Like with a note: the note reaches the recipient, with the shared day and their city', async () => {
@@ -2022,6 +2024,36 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
     for (let i = 0; i < 10 - sent; i++) await as(N.noor, "select public.like_with_note($1, 'Hello from Tulsa')", [more[i]]);
     await fails(as(N.noor, "select public.like_with_note($1, 'One more hello')", [more[9]]), /rate_limited/);
   });
+  await test('Like with a note: a report keeps the reported note, after the reporter\'s own words, though the block deletes the like', async () => {
+    const R = { rhea: '00000000-0000-4000-8000-0000000006e1', rob: '00000000-0000-4000-8000-0000000006f1', ros: '00000000-0000-4000-8000-0000000006f2' };
+    for (const [k, id] of Object.entries(R)) {
+      await db.query('insert into auth.users (id) values ($1)', [id]); await mk(id, k[0].toUpperCase() + k.slice(1));
+      await db.query("update public.profiles set status = 'approved' where id = $1", [id]);
+      await as(id, 'insert into public.stops (user_id, stop_date, city_id, day_type) values ($1, $2, $3, $4)', [id, day(6), TULSA, 'off']);
+    }
+    await as(R.rhea, "select public.like_with_note($1, 'You look like trouble. Meet me alone after your show.')", [R.rob]);
+    await as(R.rob, "select public.block_member($1, 'Made me feel unsafe', 'Creepy note on my profile.')", [R.rhea]);
+    const rep = (await db.query('select details from public.reports where reporter_id = $1 and reported_id = $2', [R.rob, R.rhea])).rows;
+    assert.equal(rep.length, 1);
+    assert.equal(rep[0].details, 'Creepy note on my profile.\n\nTheir note to you (added by Off Day): “You look like trouble. Meet me alone after your show.”');
+    assert.equal((await db.query('select count(*)::int n from public.likes where liker_id = $1 and likee_id = $2', [R.rhea, R.rob])).rows[0].n, 0, 'the like itself is gone');
+    // No words of their own: the note alone. A block with no report keeps nothing. My own note to them is never added.
+    await as(R.rhea, "select public.like_with_note($1, 'Hey there, tacos?')", [R.ros]);
+    await as(R.ros, "select public.like_with_note($1, 'My note, not theirs')", [R.rob]);
+    await as(R.ros, "select public.block_member($1, 'Spam', '  ')", [R.rhea]);
+    assert.equal((await db.query('select details from public.reports where reporter_id = $1', [R.ros])).rows[0].details, 'Their note to you (added by Off Day): “Hey there, tacos?”');
+    await as(R.rob, 'select public.block_member($1, null, null)', [R.ros]);
+    assert.equal((await db.query('select count(*)::int n from public.reports where reporter_id = $1 and reported_id = $2', [R.rob, R.ros])).rows[0].n, 0);
+    // A report with no note is unchanged.
+    await as(R.ros, "select public.block_member($1, 'Other', 'Rude in Discover')", [R.rob]);
+    assert.equal((await db.query('select details from public.reports where reporter_id = $1 and reported_id = $2', [R.ros, R.rob])).rows[0].details, 'Rude in Discover');
+  });
+  await test('Like with a note: only block_member\'s inside changes; the access gate\'s wrapper is untouched', async () => {
+    assert.ok(blockCoreBefore && blockWrapBefore);
+    assert.notEqual(await fp('block_member__core'), blockCoreBefore);
+    assert.equal(await fp('block_member'), blockWrapBefore);
+    assert.equal((await db.query("select has_function_privilege('authenticated', 'public.block_member__core(uuid, text, text)', 'execute') x")).rows[0].x, false, 'members cannot call the inside directly');
+  });
   await test('Like with a note: every new function is behind the access gate', async () => {
     const rows = (await db.query("select proname, prosrc from pg_proc where proname in ('like_with_note', 'my_notes')")).rows;
     assert.equal(rows.length, 2); for (const r of rows) assert.ok(r.prosrc.includes('require_app_access'), r.proname);
@@ -2032,6 +2064,8 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
     assert.equal((await db.query("select count(*)::int n from pg_proc where proname in ('like_with_note','my_notes','on_match_notes')")).rows[0].n, 0);
     assert.equal((await db.query("select count(*)::int n from information_schema.columns where table_name = 'likes' and column_name like 'note%'")).rows[0].n, 0);
     assert.equal((await db.query('select count(*)::int n from public.messages')).rows[0].n, before);
+    assert.equal(await fp('block_member__core'), blockCoreBefore, 'block_member is back to its body before the prototype');
+    assert.equal(await fp('block_member'), blockWrapBefore);
     await db.exec(readFileSync(new URL(mig, import.meta.url), 'utf8'));   // back on for any later tests
   });
 }

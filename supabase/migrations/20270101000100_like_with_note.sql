@@ -107,3 +107,41 @@ revoke all on function public.on_match_notes() from public, anon, authenticated;
 drop trigger if exists matches_notes on public.matches;
 create trigger matches_notes after insert or update of ended_at on public.matches
   for each row execute function public.on_match_notes();
+
+-- A report keeps the note (1 Jan 2027). Reporting always goes through block_member, and a block deletes the likes
+-- between the two members, note included. Without this, the words a member reported were gone before an admin
+-- could read them. The reported member's note to the reporter is added to the report's details, marked as added
+-- by Off Day, after the reporter's own words. Only block_member's inside changes (the access gate's wrapper
+-- stays as it is); the file refuses to run if the gate isn't there.
+do $$ begin
+  if to_regprocedure('public.block_member__core(uuid, text, text)') is null then
+    raise exception 'like_with_note: block_member__core is missing (the access gate, 20261210000300, must be applied first)';
+  end if;
+end $$;
+
+create or replace function public.block_member__core(target uuid, report_reason text default null, report_details text default null)
+returns void language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); their_note text; said text;
+begin
+  if me is null then raise exception 'not signed in'; end if;
+  if target = me then raise exception 'cannot block yourself'; end if;
+  if report_reason is not null then
+    select l.note into their_note from public.likes l where l.liker_id = target and l.likee_id = me and l.note is not null;
+  end if;
+  insert into public.blocks (blocker_id, blocked_id) values (me, target) on conflict do nothing;
+  delete from public.likes where (liker_id = me and likee_id = target) or (liker_id = target and likee_id = me);
+  update public.matches set ended_at = now(), ended_by = me
+    where user_a = least(me, target) and user_b = greatest(me, target) and ended_at is null;
+  if report_reason is not null then
+    said := nullif(btrim(coalesce(report_details, '')), '');
+    if their_note is not null then
+      said := left(coalesce(left(said, 1800) || E'\n\n', '') || 'Their note to you (added by Off Day): “' || their_note || '”', 2000);
+    end if;
+    begin
+      insert into public.reports (reporter_id, reported_id, reason, details) values (me, target, left(report_reason, 80), left(said, 2000));
+    exception when raise_exception then
+      if sqlerrm not like 'rate_limited:%' then raise; end if;
+    end;
+  end if;
+end; $$;
+revoke all on function public.block_member__core(uuid, text, text) from public, anon, authenticated;
