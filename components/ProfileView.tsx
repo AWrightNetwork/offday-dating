@@ -13,7 +13,8 @@ const LIGHT = ['#d6d2c9', '#cfd3de', '#d9d4cc'];
 
 /** Immersive, photo-led profile (stage 4, approved 19 Dec): the first photo with the name on it, where you cross
  *  paths, their perfect off day, further photos edge to edge, then work. */
-export default function ProfileView({ card, preview = false }: { card: Card; preview?: boolean }) {
+// Prototype (1 Jan 2027): `incoming` shows a note this person sent you; `onReply` adds "Reply to this" (like with a note).
+export default function ProfileView({ card, preview = false, incoming, onReply }: { card: Card; preview?: boolean; incoming?: { note: string; day: string | null } | null; onReply?: () => void }) {
   const urls = usePhotoUrls(card.photo_paths);
   const { shown, watch } = usePhotoFailed();
   // A photo that fails to load drops out: the next one moves up, or the letter shows (as with no photos).
@@ -66,8 +67,11 @@ export default function ProfileView({ card, preview = false }: { card: Card; pre
 
       {card.bio && (
         <section className="pv-bio">
+          {incoming && <div className="pv-incoming" role="note" aria-label={`${name}'s note to you`}>
+            <span>{name.toUpperCase()}’S NOTE TO YOU</span><p>{incoming.note}</p>{incoming.day && <small>{incoming.day}</small>}</div>}
           <div className="pv-k">{name.toUpperCase()}’S PERFECT OFF DAY</div>
           <p style={{ fontSize: offDayQuoteSize(card.bio)[0], lineHeight: `${offDayQuoteSize(card.bio)[1]}px` }}>“{card.bio}”</p>
+          {onReply && <button type="button" className="pv-reply" onClick={onReply}>Reply to this</button>}
         </section>
       )}
 

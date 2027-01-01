@@ -158,8 +158,8 @@ export default function SwipeDeck({ cards, notes = {}, photos, busy, onDecide, o
         <Animated.Text style={[s.stamp, s.stampPass, { top: insets.top + 110, opacity: passOp }]}>PASS</Animated.Text>
         <View style={[s.words, { bottom: L.text }]} pointerEvents="none">
           {layer === 'identity' ? <>
-            {notes[top.id] ? <View style={s.noteBox} accessible accessibilityLabel={`${top.first_name} replied to your perfect off day: ${notes[top.id]}`}>
-              <Text style={s.noteK}>REPLIED TO YOUR PERFECT OFF DAY</Text>
+            {notes[top.id] ? <View style={s.noteBox} accessible accessibilityLabel={`${top.first_name}'s note to you: ${notes[top.id]}`}>
+              <Text style={s.noteK}>{top.first_name.toUpperCase()}’S NOTE TO YOU</Text>
               <Text style={s.noteT} numberOfLines={L.small ? 2 : 3}>{notes[top.id]}</Text>
             </View> : null}
             <View style={s.chips}>

@@ -21,7 +21,8 @@ export function overlapLabel(c: Card) {
 
 /** Full-screen Discover (approved 19 Dec): drag or flick right to like, left to pass; tap the photo's right side for the
  *  next photo, its left side to go back; Full profile opens the profile. Arrow keys like and pass on desktop. */
-export default function SwipeDeck({ cards, onDecide, busy }: {
+export default function SwipeDeck({ cards, notes = {}, onDecide, busy }: {
+  notes?: Record<string, string>;
   cards: Card[]; busy: boolean; onDecide: (card: Card, like: boolean) => Promise<boolean>;
 }) {
   const router = useRouter();
@@ -131,6 +132,7 @@ export default function SwipeDeck({ cards, onDecide, busy }: {
         <div ref={passStamp} className="stamp pass" aria-hidden="true">PASS</div>
         <div className="dz-words">
           {layer === 'identity' ? <>
+            {notes[top.id] && <div className="dz-note" role="note"><span>{top.first_name.toUpperCase()}’S NOTE TO YOU</span><p>{notes[top.id]}</p></div>}
             <div className="dz-chips">
               {label ? <span className="overlap">{label}</span> : <span className="overlap off-route">Not on your route yet</span>}
               {top.verified && <span className="dz-green">Work checked</span>}

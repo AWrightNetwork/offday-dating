@@ -1,4 +1,6 @@
 'use client';
+import NoteSheet from '@/components/NoteSheet';
+import { noteDayLine, type IncomingNote } from '@/lib/notes';
 import { NO_BACKGROUND_CHECKS } from '@/lib/legal';
 import { play } from '@/lib/feedback';
 import Skeleton from '@/components/Skeleton';
@@ -20,6 +22,9 @@ export default function Person({ params }: { params: Promise<{ id: string }> }) 
   const [match, setMatch] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const [likeErr, setLikeErr] = useState('');
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [sentNote, setSentNote] = useState(false);
+  const [incoming, setIncoming] = useState<IncomingNote | null>(null);
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > Math.min(window.innerHeight * 0.78, 660) - 80);
@@ -29,6 +34,7 @@ export default function Person({ params }: { params: Promise<{ id: string }> }) 
     const sb = createClient();
     sb.rpc('get_profile_card', { target: id }).then(({ data }) => setCard(((data ?? []) as Card[])[0] ?? null));
     sb.from('likes').select('likee_id').eq('likee_id', id).then(({ data }) => setLiked(!!data?.length));
+    sb.rpc('my_notes').then(({ data, error }) => { if (!error) setIncoming(((data ?? []) as IncomingNote[]).find((n) => n.liker_id === id) ?? null); });
   }, [id]);
   async function like() {
     const { data, error } = await createClient().rpc('like_member', { target: id });
@@ -46,7 +52,11 @@ export default function Person({ params }: { params: Promise<{ id: string }> }) 
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
         </button>
       </div>
-      <ProfileView card={card} />
+      <ProfileView card={card} incoming={incoming ? { note: incoming.note, day: noteDayLine(incoming) } : null}
+        onReply={!card.match_id && !liked && card.bio ? () => setNoteOpen(true) : undefined} />
+      {card.bio && <NoteSheet open={noteOpen} onClose={() => setNoteOpen(false)} targetId={card.id} name={card.first_name} bio={card.bio}
+        shared={(card.shared ?? []).map((d) => ({ date: d.date, city: d.city }))}
+        onSent={(m) => { setNoteOpen(false); setLiked(true); setSentNote(true); setLikeErr(''); if (m) setMatch(m); }} />}
       <div className="pv-safety" style={{ padding: '24px 6px 140px' }}>
         <p className="disclosure small" style={{ margin: 0 }}>{NO_BACKGROUND_CHECKS}</p>
         <p style={{ display: 'flex', gap: 20, margin: 0 }}>
@@ -57,7 +67,7 @@ export default function Person({ params }: { params: Promise<{ id: string }> }) 
       <div className="profile-bar">
         {likeErr && <div className="note warn" role="alert" style={{ marginBottom: 10 }}>{likeErr}</div>}
         {card.match_id ? <Link className="btn" href={`/matches/${card.match_id}`}>Message {card.first_name}</Link>
-          : liked ? <p className="meta" style={{ margin: 0, textAlign: 'center' }}>You liked {card.first_name}. If they like you back, you&apos;ll match.</p>
+          : liked ? <p className="meta" style={{ margin: 0, textAlign: 'center' }}>{sentNote ? `You sent ${card.first_name} a note. If they like you back, it starts your chat.` : `You liked ${card.first_name}. If they like you back, you’ll match.`}</p>
           : <div className="actions" style={{ margin: 0 }}>
               <button className="pb-pass" aria-label={`Pass on ${card.first_name}`} onClick={pass}>Pass</button>
               <button className="pb-like" aria-label={`Like ${card.first_name}`} onClick={(e) => { popHeart(e.currentTarget); play('like'); like(); }}>

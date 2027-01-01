@@ -6,7 +6,7 @@ appId: com.offdaydating.app
 - extendedWaitUntil:
     visible: "Cal, .*"
     timeout: 30000
-- assertVisible: "REPLIED TO YOUR PERFECT OFF DAY"
+- assertVisible: "CAL.S NOTE TO YOU"
 - takeScreenshot: 12d-discover
 # Stage 4: open Cal's full profile, check the new layout, then come back to the same card.
 - tapOn: "Open Cal's profile"
@@ -17,7 +17,7 @@ appId: com.offdaydating.app
 - takeScreenshot: 12d1-profile-top
 # Like with a note (prototype): Cal's note shows on his profile; Ari opens Reply to this, types, and closes without sending.
 - scrollUntilVisible:
-    element: "CAL REPLIED TO YOUR PERFECT OFF DAY"
+    element: "CAL.S NOTE TO YOU"
     timeout: 20000
     centerElement: true   # not behind the floating Pass / Like bar
 - takeScreenshot: 12d1a-profile-note

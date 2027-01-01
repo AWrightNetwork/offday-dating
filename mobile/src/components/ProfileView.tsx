@@ -86,8 +86,8 @@ export default function ProfileView({ card, preview = false, incoming, onReply }
 
       {card.bio ? (
         <View style={s.bio}>
-          {incoming ? <View style={s.incoming} accessible accessibilityLabel={`${name} replied to your perfect off day: ${incoming.note}`}>
-            <Text style={s.incomingK}>{name.toUpperCase()} REPLIED TO YOUR PERFECT OFF DAY</Text>
+          {incoming ? <View style={s.incoming} accessible accessibilityLabel={`${name}'s note to you: ${incoming.note}`}>
+            <Text style={s.incomingK}>{name.toUpperCase()}’S NOTE TO YOU</Text>
             <Text style={s.incomingT}>{incoming.note}</Text>
             {incoming.day ? <Text style={s.incomingDay}>{incoming.day}</Text> : null}
           </View> : null}

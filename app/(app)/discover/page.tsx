@@ -1,4 +1,5 @@
 'use client';
+import { notesFirst, type IncomingNote } from '@/lib/notes';
 import BreakCard, { useSnoozed } from '@/components/BreakCard';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Skeleton from '@/components/Skeleton';
@@ -16,13 +17,18 @@ export default function Discover() {
   const [cards, setCards] = useState<Card[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [noteBy, setNoteBy] = useState<Record<string, string>>({});
   const [match, setMatch] = useState<{ id: string; name: string; city?: string; date?: string; myDay?: string; theirDay?: string; photo?: string; photoPath?: string | null } | null>(null);
   const [undo, setUndo] = useState<Card | null>(null);   // the last pass, free to take back for 5 seconds
   const undoTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const load = useCallback(async () => {
-    const { data, error: e } = await createClient().rpc('discover_feed', { max_results: 20 });
+    const sb = createClient();
+    const [{ data, error: e }, n] = await Promise.all([sb.rpc('discover_feed', { max_results: 20 }), sb.rpc('my_notes')]);
+    // Prototype (1 Jan 2027): people who sent you a note come first, with the note on their card.
+    const notes = n.error ? [] : ((n.data ?? []) as IncomingNote[]);
+    setNoteBy(Object.fromEntries(notes.map((x) => [x.liker_id, x.note])));
     if (e) setError('Could not load Discover. Pull to refresh or try again shortly.');
-    else setCards((data ?? []) as Card[]);
+    else setCards(notesFirst((data ?? []) as Card[], notes));
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -84,7 +90,7 @@ export default function Discover() {
         )}
       </div>
       {cards === null ? <Skeleton kind="card" /> : cards.length ? (
-        <SwipeDeck cards={cards} busy={busy} onDecide={decide} />
+        <SwipeDeck cards={cards} notes={noteBy} busy={busy} onDecide={decide} />
       ) : (
         <div className="deck-end">
           <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="6" cy="18" r="2.2" /><circle cx="18" cy="6" r="2.2" /><path d="M8 17c5 0 3-10 8-10" strokeDasharray="2.5 3" /></svg>
