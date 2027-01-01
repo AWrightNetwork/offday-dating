@@ -253,3 +253,12 @@ needs to carry on without re-learning: where things are, how to build and test, 
 - Larger photos (31 Dec): Discover cards, profile, Me and Matches rings drop a photo that fails to load (usePhotoFailed,
   web components/ and app mobile/src/lib/, rule photoShown in lib/avatar). Every member <img> / CachedPhoto on those
   screens must report its failure; nativeParity checks.
+- Sheets on Android (31 Dec evening): mobile Sheet sits in the KeyboardAvoidingView's column (justifyContent flex-end,
+  position relative on Android). Absolutely placed at bottom 0, the keyboard's padding only made it shorter and it stayed
+  under the keyboard, hiding the field being typed in and Send (seen in the like-with-note journey, 12d1b). nativeParity
+  checks it. iPhone keeps its own keyboard tracking (bottom: kb). Send may still need one scroll inside the sheet.
+- Maestro taps under the floating bar (31 Dec evening): on the profile, scrollUntilVisible stops as soon as a target
+  peeks out under the floating Pass / Like bar, and the tap lands on Pass. Use `centerElement: true` for anything near
+  the bottom of a screen with a floating bar (the tab bar too), as 04, 05c, 05f and 06 do.
+- native-e2e can be dispatched on any side branch (`gh api -X POST …/workflows/native-e2e.yml/dispatches -f ref=<branch>`):
+  its concurrency group is per ref, so it doesn't cancel a journey on ux-audit or native-journey.
