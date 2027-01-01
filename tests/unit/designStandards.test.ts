@@ -79,8 +79,13 @@ test('switches are visible when off: no hairline-coloured track (audit U7)', () 
 
 test('chat shortcuts hide while the keyboard is open, Share My Date stays in the menu (U6, approved 23 Dec)', () => {
   const s = readFileSync('mobile/src/app/chat/[id].tsx', 'utf8');
-  assert.match(s, /\{!kbOpen && <View style=\{s\.chatbar\}/);
+  assert.match(s, /\{!kbOpen && shared\.length > 0 && <View style=\{s\.chatbar\}/);
   assert.match(s, /onShareDate=\{shareDate\}/, 'Share My Date must stay reachable from the ⋯ menu');
+  // 1 Jan (approved): Plan our off day is the one shortcut; Share My Date moved onto the accepted plan as "Share with a friend".
+  for (const f of ['mobile/src/app/chat/[id].tsx', 'app/(app)/matches/[id]/page.tsx'])
+    assert.ok(!/onClick=\{shareDate\}>Share My Date|onPress=\{shareDate\}[^\n]*Share My Date/.test(readFileSync(f, 'utf8')), `${f}: no Share My Date in the shortcut row`);
+  for (const f of ['mobile/src/components/PlanCard.tsx', 'components/PlanCard.tsx'])
+    assert.ok(readFileSync(f, 'utf8').includes('Share with a friend'), `${f}: the accepted plan offers Share with a friend`);
 });
 
 test('U1/U2 (approved 23 Dec): sign-in hero and Fraunces titles on the first screens', () => {
