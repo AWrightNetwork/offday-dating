@@ -28,6 +28,7 @@ const STEPS = [
   { name: 'W13a access', files: ['20261218000300_access_audit_no_profile.sql'] },
   { name: 'W2 phone push', files: ['20261210000100_device_push_tokens.sql', '20261218000400_device_push_gate.sql'] },
   { name: 'W2 part 3 shared-phone release', files: ['20261218000500_device_push_release.sql'] },
+  { name: 'W2 part 4 device forget code', files: ['20270101000200_device_push_forget.sql'] },
   { name: '9 Dec pilot tools', files: ['20261209000100_pilot_invites_dashboard.sql', '20261209000110_pilot_invites_regate.sql'] },
   { name: 'W13b dashboard', files: ['20261218000200_pilot_dashboard_in_review.sql'] },
   { name: 'W20 sign-in cap', files: ['20261228000100_signin_failure_cap.sql'] },

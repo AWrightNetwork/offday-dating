@@ -21,6 +21,8 @@ const STEPS = [ // the approved sequence, one window each
   { name: 'W2 phone push', files: ['20261210000100_device_push_tokens.sql', '20261218000400_device_push_gate.sql'], rollback: '20261210_device_push_tokens_rollback.sql' },
   // Proposed amendment (31 Dec): the shared-phone release joins the W2 window as its third file; undone before the other two.
   { name: 'W2 part 3 shared-phone release', files: ['20261218000500_device_push_release.sql'], rollback: '20261218_device_push_release_rollback.sql' },
+  // Approved 1 Jan: W2 part 4 (a phone forgets itself after an offline sign-out); same window, undone before part 3.
+  { name: 'W2 part 4 device forget code', files: ['20270101000200_device_push_forget.sql'], rollback: '20270101_device_push_forget_rollback.sql' },
   { name: '9 Dec pilot tools', files: D9, rollback: '20261209_pilot_invites_rollback.sql' },
   { name: 'W13b dashboard', files: ['20261218000200_pilot_dashboard_in_review.sql'], rollback: '20261218_pilot_dashboard_in_review_rollback.sql' },
   { name: 'W20 sign-in cap', files: ['20261228000100_signin_failure_cap.sql'], rollback: '20261228_signin_failure_cap_rollback.sql' },
@@ -31,7 +33,8 @@ const STEPS = [ // the approved sequence, one window each
 ];
 const PENDING = new Set([...STEPS.flatMap(s => s.files)]);
 const STANDINS = readFileSync(new URL('./seedOrder.test.mjs', import.meta.url), 'utf8').match(/const STANDINS = `([\s\S]*?)`;/)[1];
-const EXEMPT = ['is_admin', 'has_app_access', 'can_send_in', 'can_view_photo_owner', 'search_cities', 'guess_cities'];
+// forget_device_push (W2 part 4): callable signed out by design; deletes only the row its own code unlocks, reads nothing.
+const EXEMPT = ['is_admin', 'has_app_access', 'can_send_in', 'can_view_photo_owner', 'search_cities', 'guess_cities', 'forget_device_push'];
 const TEAM = '00000000-0000-4000-8000-0000000a0001', OUT = '00000000-0000-4000-8000-0000000a0002';
 
 async function production() {

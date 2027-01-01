@@ -1,7 +1,6 @@
 import { NextResponse, after } from 'next/server';
 import webpush from 'web-push';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { fmtDate } from '@/lib/format';
 import { expoPushUrl, expoReceiptsUrl } from '@/lib/pushUrl';
 import { RECEIPT_DELAY_MS, gonePhones, ticketPhones, type ExpoReceipt, type ExpoTicket } from '@/lib/pushReceipts';
 import { unreadChats, type UnreadRow } from '@/lib/unread';
@@ -23,40 +22,19 @@ export async function POST(req: Request) {
     .select('id, user_id, kind, match_id, about_date, about_city, alert').maybeSingle();
   if (!n) return NextResponse.json({ ok: true, skipped: true });
 
-  let name = 'Someone';
-  if (n.match_id) {
-    const { data: m } = await db.from('matches').select('user_a, user_b').eq('id', n.match_id).maybeSingle();
-    const other = m ? (m.user_a === n.user_id ? m.user_b : m.user_a) : null;
-    if (other) { const { data: p } = await db.from('profiles').select('first_name').eq('id', other).maybeSingle(); if (p) name = p.first_name; }
-  }
+  // Lock screens show as little as possible (Aubrey, 1 Jan 2027): no names, cities, dates, times or places, on iPhone,
+  // Android and the web alike. Members see the details after opening the app.
   let title = 'Off Day', body = 'You have something new.', url = '/crossroads';
-  if (n.kind === 'match') { title = 'It’s a match'; body = `You and ${name} liked each other. Plan the off day.`; url = `/matches/${n.match_id}`; }
-  if (n.kind === 'message') { title = name; body = 'Sent you a message'; url = `/matches/${n.match_id}`; }
+  if (n.kind === 'match') { body = 'You have a new match'; url = `/matches/${n.match_id}`; }
+  if (n.kind === 'message') { body = 'New message'; url = `/matches/${n.match_id}`; }
   if (n.kind === 'plan') {
     const { data: recent } = await db.from('plans').select('status, created_at, responded_at, replaces').eq('match_id', n.match_id!)
       .order('created_at', { ascending: false }).limit(10);
     const pl = (recent ?? []).sort((a, b) => (b.responded_at ?? b.created_at).localeCompare(a.responded_at ?? a.created_at))[0];
-    title = 'Off-day plan';
-    body = !pl ? `${name} sent an off-day plan`
-      : pl.status === 'accepted' ? `${name} accepted your plan`
-      : pl.status === 'declined' ? `${name} can’t make it`
-      : pl.status === 'cancelled' ? `${name} cancelled a plan`
-      : pl.status === 'countered' || pl.replaces ? `${name} suggested another time`
-      : `${name} suggested an off-day plan`;
+    body = !pl || pl.status === 'proposed' || pl.status === 'countered' || pl.replaces ? 'You have a new off-day plan' : 'An off-day plan was updated';
     url = `/matches/${n.match_id}`;
   }
-  if (n.kind === 'crossroad') {
-    // No names on the lock screen: only your own city and date.
-    const [{ data: c }, { data: st }] = await Promise.all([
-      db.from('cities').select('name').eq('id', n.about_city ?? -1).maybeSingle(),
-      db.from('stops').select('day_type').eq('user_id', n.user_id).eq('stop_date', n.about_date ?? '').maybeSingle(),
-    ]);
-    const when = n.about_date ? fmtDate(n.about_date) : 'an upcoming date';
-    title = 'New crossroads';
-    body = c ? `Someone new will be in ${c.name} on ${when}${st?.day_type === 'off' ? ', your off day' : ''}.`
-      : 'Someone new is crossing your route.';
-    url = '/crossroads';
-  }
+  if (n.kind === 'crossroad') { body = 'New crossroads on your route'; url = '/crossroads'; }
   if (n.kind === 'admin_alert') {
     // Admins only. Never an email, name or reason on the lock screen: details are in the admin screen.
     const ALERTS: Record<string, string> = {
