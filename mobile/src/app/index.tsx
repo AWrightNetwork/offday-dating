@@ -1,5 +1,6 @@
 // Crossroads home: the same `crossroads` database function and the same city-run grouping (../../../lib/cityRuns.ts)
 // the website uses, so both show identical results.
+import BreakScreen, { useSnoozed } from '../components/BreakScreen';
 import React, { useCallback, useRef, useState } from 'react';
 import { screenTimer } from '../lib/perf';
 import { FlatList, Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
@@ -34,6 +35,7 @@ const FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 const fullDay = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return FULL[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]; };
 
 export default function Crossroads() {
+  const [snoozed, setSnoozed] = useSnoozed();
   const { session, loading } = useSession();
   const [runs, setRuns] = useState<CityRun[] | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -103,6 +105,7 @@ export default function Crossroads() {
     }
   }
 
+  if (snoozed) return <BreakScreen where="Crossroads" onEnded={() => { setSnoozed(false); load(); }} />;
   return (
     <View style={{ flex: 1, backgroundColor: C.page }}>
       <FlatList

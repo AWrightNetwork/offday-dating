@@ -100,3 +100,8 @@
 .me-nav-row:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 .me-h { font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); margin: 22px 0 8px; }
 .me-group { background: #fff; border-radius: 20px; padding: 6px 16px 12px; box-shadow: 0 1px 0 rgba(13, 18, 40, .04), 0 6px 20px rgba(13, 18, 40, .05); }
+/* Taking a break (snooze, 31 Dec): Discover and Crossroads say so and offer the way back. */
+.break-card { background: var(--tint, #eef1fd); border-radius: 24px; padding: 28px 22px; margin: 24px 0; text-align: left; }
+.break-card h1 { font-family: var(--display); font-weight: 600; font-size: 28px; margin: 0 0 8px; }
+.break-card p { margin: 0 0 18px; line-height: 1.5; }
+.break-actions { display: flex; flex-wrap: wrap; gap: 10px; }

@@ -137,7 +137,7 @@ console.log('nativeParity (profiles and safety): all checks passed');
   const pairs: [string, string, string[]][] = [
     ['app/(app)/day/[date]/page.tsx', 'app/day/[date].tsx', ['Who', 'No plans for this day yet. Plans you make in a chat show up here.', 'Only you can see this note.', 'Call {sos}', 'emergencyNumber(stop?.city?.country)', "from('stops').update({ note"]],
     ['components/RoutingEditor.tsx', 'components/RouteEditor.tsx', ['You already have a stop on that date. Change it below.', 'Your travel schedule is private. Others only ever see the days you share a city with them.', 'See who crosses your route']],
-    ['components/DiscretionForm.tsx', 'app/me/privacy.tsx', ['Hide me from my own tour, production or team', 'Hide me from my company', 'Reveal my city on the day', "Snooze while I'm home", 'Save privacy settings']],
+    ['components/DiscretionForm.tsx', 'app/me/privacy.tsx', ['Hide me from my own tour, production or team', 'Hide me from my company', 'Reveal my city on the day', 'Take a break', 'Snooze: you’re hidden and Discover and Crossroads pause. Your matches and chats stay. Turn it off any time.', 'Save privacy settings']],
     ['components/BlockedList.tsx', 'app/me/blocked.tsx', ["rpc('my_blocks')", "rpc('unblock_member'", 'will be able to see you again in Discover and Crossroads']],
     ['app/(app)/matches/page.tsx', 'app/matches.tsx', ['NEW MATCHES', 'CONVERSATIONS', 'Swipe a conversation left for options, right to mark it read.', "rpc('ended_matches')", "from('match_mutes')", 'You can still report']],
     ['components/SwipeRow.tsx', 'components/SwipeRow.tsx', ['const OPEN = -192', 'READ = 96', 'Mark read', 'Unmatch', 'Report']],

@@ -1,4 +1,5 @@
 'use client';
+import BreakCard, { useSnoozed } from '@/components/BreakCard';
 import Link from 'next/link';
 import Skeleton from '@/components/Skeleton';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -28,6 +29,7 @@ const regionName = (() => {
 const dayName = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return WD[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]; };
 
 export default function Crossroads() {
+  const [snoozed, setSnoozed] = useSnoozed();
   const [stops, setStops] = useState<RunStop[] | null>(null);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -82,6 +84,7 @@ export default function Crossroads() {
   };
   let lastMonth = '';
 
+  if (snoozed) return <BreakCard where="Crossroads" onEnded={() => setSnoozed(false)} />;
   return (
     <>
       <div className="xr-head">

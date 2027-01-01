@@ -40,7 +40,7 @@ export default function Privacy() {
         <Toggle title="Hide me from my own tour, production or team" sub="People who enter the same name never see you" value={v.hide_from_own_tour} onChange={(x) => set('hide_from_own_tour', x)} />
         <Toggle title="Hide me from my company" sub="People who enter the same company never see you" value={v.hide_from_company} onChange={(x) => set('hide_from_company', x)} />
         <Toggle title="Reveal my city on the day" sub="You appear in a city only from the day before you're there" value={v.reveal_city_on_day} onChange={(x) => set('reveal_city_on_day', x)} />
-        <Toggle title="Snooze while I'm home" sub="Pause Discover and Crossroads; your matches stay" value={v.snoozed} onChange={(x) => set('snoozed', x)} />
+        <Toggle title="Take a break" sub="Snooze: you’re hidden and Discover and Crossroads pause. Your matches and chats stay. Turn it off any time." value={v.snoozed} onChange={(x) => set('snoozed', x)} />
         <View style={{ height: 12 }} />
         <ActionButton label="Save privacy settings" done="Saved" onAction={save} />
         {msg ? <Text style={[sub.meta, { marginTop: 8 }]} accessibilityLiveRegion="polite">{msg}</Text> : null}
