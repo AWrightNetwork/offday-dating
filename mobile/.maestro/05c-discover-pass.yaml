@@ -6,6 +6,7 @@ appId: com.offdaydating.app
 - extendedWaitUntil:
     visible: "Cal, .*"
     timeout: 30000
+- assertVisible: "REPLIED TO YOUR PERFECT OFF DAY"
 - takeScreenshot: 12d-discover
 # Stage 4: open Cal's full profile, check the new layout, then come back to the same card.
 - tapOn: "Open Cal's profile"
@@ -14,6 +15,24 @@ appId: com.offdaydating.app
     timeout: 20000
 - assertVisible: ".*CROSS PATHS.*"
 - takeScreenshot: 12d1-profile-top
+# Like with a note (prototype): Cal's note shows on his profile; Ari opens Reply to this, types, and closes without sending.
+- scrollUntilVisible:
+    element: "CAL REPLIED TO YOUR PERFECT OFF DAY"
+    timeout: 20000
+- takeScreenshot: 12d1a-profile-note
+- scrollUntilVisible:
+    element:
+      id: "reply-off-day"
+    timeout: 20000
+- tapOn:
+    id: "reply-off-day"
+- extendedWaitUntil:
+    visible: "Reply to Cal"
+    timeout: 10000
+- inputText: "Which record shop? I collect vinyl on every tour."
+- takeScreenshot: 12d1b-note-sheet
+- hideKeyboard
+- back
 - scrollUntilVisible:
     element: "Report or block Cal"
     timeout: 20000

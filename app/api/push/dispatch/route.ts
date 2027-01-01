@@ -76,6 +76,8 @@ export async function POST(req: Request) {
     // No names on the lock screen.
     title = 'How was your off day?'; body = 'Did your plan happen? One tap to let us know.'; url = `/matches/${n.match_id}`;
   }
+  // Like with a note (prototype, 1 Jan 2027): no name and no note text on the lock screen.
+  if (n.kind === 'note') { title = 'Off Day'; body = 'Someone replied to your perfect off day.'; url = '/discover'; }
   if (n.kind === 'approved') { title = 'You’re in'; body = 'Welcome to Off Day. Add your schedule to see who’s in your next city.'; url = '/me'; }
   if (n.kind === 'verified') { title = 'Work check complete'; body = 'Your profile now shows that the Off Day team checked your work.'; url = '/me'; }
 

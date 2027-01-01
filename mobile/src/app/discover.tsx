@@ -3,6 +3,7 @@
 // the steady swipe deck, a free 5-second Undo after a pass, and a warm end of the deck instead of an empty screen.
 // Photos come from the private bucket as short-lived signed links, only where the database allows it.
 import { limitMessage } from '../../../lib/errors';
+import { notesFirst, type IncomingNote } from '../../../lib/notes';
 import BreakScreen, { useSnoozed } from '../components/BreakScreen';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { screenTimer } from '../lib/perf';
@@ -24,6 +25,7 @@ import { easeEnter, reducedMotion } from '../lib/motion';
 export default function Discover() {
   const [snoozed, setSnoozed] = useSnoozed();
   const [cards, setCards] = useState<Card[] | null>(null);
+  const [noteBy, setNoteBy] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [match, setMatch] = useState<{ id: string; name: string; city?: string; date?: string; myDay?: string; theirDay?: string; photo?: string } | null>(null);
@@ -33,9 +35,12 @@ export default function Discover() {
   const insets = useSafeAreaInsets();
 
   const load = useCallback(async () => {
-    const { data, error: e } = await supabase.rpc('discover_feed', { max_results: 20 });
+    const [{ data, error: e }, n] = await Promise.all([supabase.rpc('discover_feed', { max_results: 20 }), supabase.rpc('my_notes')]);
+    // Prototype (1 Jan 2027): people who replied to your perfect off day come first, with their note on the card.
+    const notes = n.error ? [] : ((n.data ?? []) as IncomingNote[]);
+    setNoteBy(Object.fromEntries(notes.map((x) => [x.liker_id, x.note])));
     if (e) setError('Could not load Discover. Pull down or try again shortly.');
-    else { setCards((data ?? []) as Card[]); perfReady(); }
+    else { setCards(notesFirst((data ?? []) as Card[], notes)); perfReady(); }
   }, []);
   const [perfReady] = useState(() => screenTimer('discover'));
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -81,7 +86,7 @@ export default function Discover() {
   return (
     <View style={[s.wrap, full && s.dark]}>
       {cards === null ? <View style={{ paddingTop: insets.top + 80, paddingHorizontal: 16 }}><Skeleton kind="card" /></View>
-        : cards.length ? <SwipeDeck cards={cards} photos={photos} busy={busy} onDecide={decide} onOpen={(c) => router.push({ pathname: '/people/[id]', params: { id: c.id } })} />
+        : cards.length ? <SwipeDeck cards={cards} notes={noteBy} photos={photos} busy={busy} onDecide={decide} onOpen={(c) => router.push({ pathname: '/people/[id]', params: { id: c.id } })} />
         : <View style={[s.end, { paddingTop: insets.top }]}>
             <Text style={s.endB}>You’ve seen everyone for now</Text>
             <Text style={s.endT}>Add more dates to your route to meet people in more cities. New members show up here as soon as they’re approved.</Text>

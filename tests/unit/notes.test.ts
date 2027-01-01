@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { noteReady, looksLikeContact, noteDayLine, notesFirst, shortDay, NOTE_MAX } from '../../lib/notes';
+import { limitMessage } from '../../lib/errors';
+assert.equal(noteReady(' '), false); assert.equal(noteReady('Hi'), true); assert.equal(noteReady('x'.repeat(NOTE_MAX + 1)), false);
+assert.ok(looksLikeContact('text me 555 123 4567')); assert.ok(looksLikeContact('my insta is @x')); assert.ok(!looksLikeContact('I know the perfect taco spot in Denver.'));
+assert.equal(shortDay('2027-01-09'), 'Sat, Jan 9');
+assert.equal(noteDayLine({ note_day: '2027-01-09', note_city: 'Denver' }), 'About Sat, Jan 9 in Denver');
+assert.equal(noteDayLine({ note_day: null, note_city: null }), null);
+const cards = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+assert.deepEqual(notesFirst(cards, [{ liker_id: 'c', note: 'x', note_day: null, note_city: null, sent_at: '' }]).map((x) => x.id), ['c', 'a', 'b']);
+assert.equal(limitMessage({ message: 'note_already: You’ve already sent them a note.' }), 'You’ve already sent them a note.');
+console.log('notes: all checks passed');

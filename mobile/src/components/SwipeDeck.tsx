@@ -67,8 +67,8 @@ function Photo({ uri, shape, top, width, tone, initial, shown, fail }: { uri?: s
   );
 }
 
-export default function SwipeDeck({ cards, photos, busy, onDecide, onOpen }: {
-  cards: Card[]; photos: Record<string, string>; busy: boolean; onDecide: (card: Card, like: boolean) => Promise<boolean>; onOpen?: (card: Card) => void;
+export default function SwipeDeck({ cards, notes = {}, photos, busy, onDecide, onOpen }: {
+  cards: Card[]; notes?: Record<string, string>; photos: Record<string, string>; busy: boolean; onDecide: (card: Card, like: boolean) => Promise<boolean>; onOpen?: (card: Card) => void;
 }) {
   const { width: screenW, height: screenH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -158,6 +158,10 @@ export default function SwipeDeck({ cards, photos, busy, onDecide, onOpen }: {
         <Animated.Text style={[s.stamp, s.stampPass, { top: insets.top + 110, opacity: passOp }]}>PASS</Animated.Text>
         <View style={[s.words, { bottom: L.text }]} pointerEvents="none">
           {layer === 'identity' ? <>
+            {notes[top.id] ? <View style={s.noteBox} accessible accessibilityLabel={`${top.first_name} replied to your perfect off day: ${notes[top.id]}`}>
+              <Text style={s.noteK}>REPLIED TO YOUR PERFECT OFF DAY</Text>
+              <Text style={s.noteT} numberOfLines={L.small ? 2 : 3}>{notes[top.id]}</Text>
+            </View> : null}
             <View style={s.chips}>
               <Text style={[s.chipBlue, !label && s.offRoute]} numberOfLines={1}>{label ?? 'Not on your route yet'}</Text>
               {top.verified && <Text style={s.chipGreen}>Work checked</Text>}
@@ -199,6 +203,9 @@ export default function SwipeDeck({ cards, photos, busy, onDecide, onOpen }: {
 
 const GLASS = { backgroundColor: 'rgba(255,255,255,.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,.24)' } as const;
 const s = StyleSheet.create({
+  noteBox: { backgroundColor: 'rgba(41,68,230,.92)', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, gap: 4, marginBottom: 10 },
+  noteK: { fontSize: 11, fontWeight: '800', letterSpacing: 0.8, color: 'rgba(255,255,255,.8)' },
+  noteT: { fontSize: 17, lineHeight: 23, fontWeight: '600', color: '#fff' },
   center: { alignItems: 'center', justifyContent: 'center' },
   ini: { fontFamily: F.display, fontSize: 140, color: 'rgba(255,255,255,.55)', marginBottom: 220 },
   fade: { position: 'absolute', left: 0, right: 0 },

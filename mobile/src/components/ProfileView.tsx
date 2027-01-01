@@ -21,7 +21,9 @@ const LIGHT = ['#d6d2c9', '#cfd3de', '#d9d4cc'];
 /** Height of the first photo: tall, but never more than the screen less room for the bottom bar. */
 export function heroHeight(width: number, height: number): number { return Math.round(Math.min(height * 0.78, width * 1.7)); }
 
-export default function ProfileView({ card, preview = false }: { card: Card; preview?: boolean }) {
+// Prototype (1 Jan 2027): `incoming` shows a note this person sent you, above their answer; `onReply` adds
+// "Reply to this" under their perfect off day (like with a note). Both optional; nothing changes without them.
+export default function ProfileView({ card, preview = false, incoming, onReply }: { card: Card; preview?: boolean; incoming?: { note: string; day: string | null } | null; onReply?: () => void }) {
   const { width, height } = useWindowDimensions();
   const urls = usePhotoUrls(card.photo_paths ?? []);
   const { shown, fail } = usePhotoFailed();
@@ -84,8 +86,15 @@ export default function ProfileView({ card, preview = false }: { card: Card; pre
 
       {card.bio ? (
         <View style={s.bio}>
+          {incoming ? <View style={s.incoming} accessible accessibilityLabel={`${name} replied to your perfect off day: ${incoming.note}`}>
+            <Text style={s.incomingK}>{name.toUpperCase()} REPLIED TO YOUR PERFECT OFF DAY</Text>
+            <Text style={s.incomingT}>{incoming.note}</Text>
+            {incoming.day ? <Text style={s.incomingDay}>{incoming.day}</Text> : null}
+          </View> : null}
           <Text style={s.k}>{name.toUpperCase()}’S PERFECT OFF DAY</Text>
           <Text style={[s.quote, { fontSize: offDayQuoteSize(card.bio)[0], lineHeight: offDayQuoteSize(card.bio)[1] }]}>“{card.bio}”</Text>
+          {onReply ? <Press onPress={onReply} accessibilityRole="button" accessibilityLabel={`Reply to ${name}'s perfect off day`} style={s.reply} testID="reply-off-day">
+            <Text style={s.replyT}>Reply to this</Text></Press> : null}
         </View>
       ) : <View style={{ height: 24 }} />}
 
@@ -112,6 +121,12 @@ export default function ProfileView({ card, preview = false }: { card: Card; pre
   );
 }
 const s = StyleSheet.create({
+  incoming: { backgroundColor: C.blue, borderRadius: 18, padding: 16, gap: 6, marginBottom: 18 },
+  incomingK: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, color: 'rgba(255,255,255,.8)' },
+  incomingT: { fontSize: 19, lineHeight: 26, color: '#fff', fontWeight: '600' },
+  incomingDay: { fontSize: 14, fontWeight: '700', color: '#fff', opacity: 0.9 },
+  reply: { alignSelf: 'flex-start', marginTop: 14, height: 44, borderRadius: 999, paddingHorizontal: 18, backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#dcdfe9', justifyContent: 'center' },
+  replyT: { fontSize: 15, fontWeight: '800', color: C.blueInk },
   hero: { width: '100%', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   ini: { fontSize: 120, fontWeight: '800', color: 'rgba(255,255,255,.55)' },
   fade: { position: 'absolute', left: 0, right: 0 },

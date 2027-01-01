@@ -189,12 +189,14 @@ const steps = {
     state.calId = u.id;
     ok(await admin.from('app_access').insert({ email: state.cal, note: 'native e2e' }), 'allowlist cal');
     const cal = await signIn(state.cal), boss = await signIn(state.boss), bea = await signIn(state.bea);
-    ok(await cal.from('profiles').insert({ id: state.calId, first_name: 'Cal', birth_date: '1990-02-02', home_city_id: DEN, mode: 'date', terms_version: '2026-11-30' }), 'Cal profile');
+    ok(await cal.from('profiles').insert({ id: state.calId, first_name: 'Cal', birth_date: '1990-02-02', home_city_id: DEN, mode: 'date', terms_version: '2026-11-30', bio: 'Record shops, a late lunch and somebody else’s show, as long as I’m not working it.' }), 'Cal profile');
     await photo(cal, state.calId, 'cal');
     ok(await cal.from('stops').insert([{ user_id: state.calId, stop_date: day(0), city_id: DEN, day_type: 'off' }]), 'Cal stop');
     ok(await cal.rpc('submit_for_review'), 'submit Cal'); ok(await boss.rpc('admin_approve', { target: state.calId, note: 'native e2e' }), 'approve Cal');
+    // Like with a note (prototype): Cal replies to Ari's perfect off day, naming today in Denver.
+    ok(await cal.rpc('like_with_note', { target: await ariId(), note: 'Long walks I can do. I know a taco place in Denver you’d love.', on_day: day(0) }), 'Cal note');
     state.plan2 = ok(await bea.rpc('propose_plan', { target_match: state.matchId, on_date: day(0), at_slot: 'evening', at_time: '19:00', what: 'drinks', at_place: 'Rooftop bar', plan_note: null }), 'plan 2');
-    save(); console.log('Cal approved in Denver; Bea proposed drinks at 7:00 PM');
+    save(); console.log('Cal approved in Denver and sent Ari a note; Bea proposed drinks at 7:00 PM');
   },
   async checkDeclinedAndPassed() {
     const bea = await signIn(state.bea);

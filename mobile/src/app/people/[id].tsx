@@ -1,5 +1,7 @@
 // A member's full profile: the web's `get_profile_card` function, the same layout (ProfileView), like / pass, the
 // safety menu, and the "no background checks" disclosure. Tapping a card in Discover or a person in Crossroads opens it.
+import NoteSheet from '../../components/NoteSheet';
+import { noteDayLine, type IncomingNote } from '../../../../lib/notes';
 import { useEffect, useState } from 'react';
 import { screenTimer } from '../../lib/perf';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -31,12 +33,17 @@ export default function Person() {
   const [match, setMatch] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const [likeErr, setLikeErr] = useState('');
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [sentNote, setSentNote] = useState(false);
+  const [incoming, setIncoming] = useState<IncomingNote | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const { width, height } = useWindowDimensions();
   useEffect(() => {
     if (!id) return;
     supabase.rpc('get_profile_card', { target: id }).then(({ data, error }) => { setCard(error ? null : ((data ?? []) as Card[])[0] ?? null); perfReady(); });
     supabase.from('likes').select('likee_id').eq('likee_id', id).then(({ data }) => setLiked(!!data?.length));
+    // A note they sent you (prototype). Missing function (e.g. not on this backend) just means no note.
+    supabase.rpc('my_notes').then(({ data, error }) => { if (!error) setIncoming(((data ?? []) as IncomingNote[]).find((n) => n.liker_id === id) ?? null); });
   }, [id]);
   async function like() {
     const { data, error } = await supabase.rpc('like_member', { target: id });
@@ -67,7 +74,8 @@ export default function Person() {
           height (an error line makes it taller) (audit D7, 23 Dec). */}
       <ScrollView contentContainerStyle={{ paddingBottom: barH + Math.max(insets.bottom, 12) + 8 + 56 }} scrollEventThrottle={32}
         onScroll={(e) => { const sc = e.nativeEvent.contentOffset.y > heroHeight(width, height) - insets.top - 60; if (sc !== scrolled) setScrolled(sc); }}>
-        <ProfileView card={card} />
+        <ProfileView card={card} incoming={incoming ? { note: incoming.note, day: noteDayLine(incoming) } : null}
+          onReply={!card.match_id && !liked && card.bio ? () => setNoteOpen(true) : undefined} />
         <View style={s.safety}>
           <Text style={s.disclosure}>{NO_BACKGROUND_CHECKS}</Text>
           <Press onPress={() => setMenu(true)} accessibilityRole="button" style={s.linkBtn}><Text style={s.link}>Report or block {card.first_name}</Text></Press>
@@ -79,12 +87,15 @@ export default function Person() {
         {card.match_id ? (
           <Press onPress={() => router.push({ pathname: '/chat/[id]', params: { id: card.match_id!, name: card.first_name } })} accessibilityRole="button" style={s.btn}>
             <Text style={s.btnT}>Message {card.first_name}</Text></Press>
-        ) : liked ? <Text style={[s.meta, { textAlign: 'center' }]}>You liked {card.first_name}. If they like you back, you’ll match.</Text>
+        ) : liked ? <Text style={[s.meta, { textAlign: 'center' }]}>{sentNote ? `You sent ${card.first_name} a note. If they like you back, it starts your chat.` : `You liked ${card.first_name}. If they like you back, you’ll match.`}</Text>
         : <View style={s.actions}>
             <Press onPress={pass} accessibilityRole="button" accessibilityLabel={`Pass on ${card.first_name}`} style={s.passBtn}><Text style={s.passT}>Pass</Text></Press>
             <Press onPress={() => { play('like'); like(); }} accessibilityRole="button" accessibilityLabel={`Like ${card.first_name}`} style={s.likeBtn}><IconHeart size={18} /><Text style={s.likeT}>Like {card.first_name}</Text></Press>
           </View>}
       </View>
+      {card.bio ? <NoteSheet open={noteOpen} onClose={() => setNoteOpen(false)} targetId={card.id} name={card.first_name} bio={card.bio}
+        shared={(card.shared ?? []).map((d) => ({ date: d.date, city: d.city }))}
+        onSent={(m) => { play('like'); setNoteOpen(false); setLiked(true); setSentNote(true); setLikeErr(''); if (m) setMatch(m); }} /> : null}
       <ActionMenu open={menu} onClose={() => setMenu(false)} name={card.first_name} otherId={card.id} matchId={card.match_id ?? undefined} />
       {match && <MatchScreen name={card.first_name} city={card.shared?.[0]?.city} date={card.shared?.[0]?.date} myDay={card.shared?.[0]?.my_day} theirDay={card.shared?.[0]?.their_day} photoPath={card.photo_paths?.[0]}
         onPlan={() => { const m = match; setMatch(null); router.replace({ pathname: '/chat/[id]', params: { id: m, name: card.first_name } }); }} onClose={() => setMatch(null)} />}
