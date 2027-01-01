@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { YES_TO, YES_MAX, sharedYes, ideaLine, yesLabel } from '../../lib/yesTo';
+import { YES_TO, YES_MAX, sharedYes, ideaLine, yesLabel, planIdea } from '../../lib/yesTo';
 assert.equal(YES_TO.length, 40, 'forty choices'); assert.equal(YES_MAX, 5);
 assert.equal(new Set(YES_TO.map((x) => x.key)).size, 40, 'unique keys');
 for (const x of YES_TO) { assert.ok(!/crew|nightcap|hotel bar|brewery|winery/i.test(x.label), x.label); assert.ok(x.label.length <= 40, x.label); }
@@ -16,4 +16,8 @@ assert.equal(yesLabel('nope'), null);
 const sql = readFileSync(new URL('../../supabase/migrations/20270102000100_say_yes_to.sql', import.meta.url), 'utf8');
 const keys = [...sql.matchAll(/\('([a-z_]+)'\)/g)].map((m) => m[1]);
 assert.deepEqual(new Set(keys), new Set(YES_TO.map((x) => x.key)), 'database keys = app keys');
+assert.deepEqual(planIdea('tacos'), { kind: 'food', note: 'Tacos wherever we are' });
+assert.deepEqual(planIdea('record_shops'), { kind: 'other', note: 'Record shops' });
+assert.equal(planIdea('mocktails')?.kind, 'other', 'alcohol-free picks never become "Drinks"');
+assert.equal(planIdea('nope'), null);
 console.log('yesTo: all checks passed');

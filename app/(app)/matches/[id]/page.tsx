@@ -1,4 +1,5 @@
 'use client';
+import { sharedPicks } from '@/lib/yesToFetch';
 import { dangerLine } from '@/lib/emergency';
 import Link from 'next/link';
 import { play, buzz } from '@/lib/feedback';
@@ -39,6 +40,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
   const [err, setErr] = useState('');
   const [plans, setPlans] = useState<Plan[]>([]);
   const [shared, setShared] = useState<Shared[]>([]);
+  const [ideas, setIdeas] = useState<string[]>([]);
   const [bio, setBio] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
@@ -108,6 +110,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
   // Dates the two of you share (for planning), from the same card Discover uses.
   useEffect(() => {
     if (!other) return;
+    sharedPicks(createClient(), [other.other_id]).then((x) => setIdeas(x[other.other_id] ?? []));   // Say yes to: plan ideas
     createClient().rpc('get_profile_card', { target: other.other_id }).then(({ data }) => {
       const card = ((data ?? []) as Card[])[0]; setShared(card?.shared ?? []); setBio(card?.bio ?? null);
     });
@@ -267,7 +270,7 @@ export default function Chat({ params }: { params: Promise<{ id: string }> }) {
         onShareDate={shareDate} />
       <ActionMenu open={reportOpen} onClose={() => setReportOpen(false)} name={other.first_name} otherId={other.other_id} matchId={id} startWith="report" />
       <ShareDateSheet open={shareOpen} onClose={() => setShareOpen(false)} name={other.first_name} />
-      <PlanSheet open={planOpen} onClose={() => { setPlanOpen(false); setCounter(null); }} matchId={id} name={other.first_name} shared={shared} onSent={loadPlans} counter={counter} />
+      <PlanSheet open={planOpen} onClose={() => { setPlanOpen(false); setCounter(null); }} matchId={id} name={other.first_name} shared={shared} onSent={loadPlans} counter={counter} ideas={ideas} />
     </>
   );
 }

@@ -3,6 +3,7 @@
 // sender_id). Step 5 of the approved motion build (1 Dec 2026): your message shows at once as "Sending…", then
 // "Sent"; on failure it stays, marked "Not sent", with Retry and Delete. Replies arrive with a soft rise, after a
 // typing indicator. The typing signal is an empty broadcast: never stored.
+import { sharedPicks } from '../../../../lib/yesToFetch';
 import { dangerLine } from '../../../../lib/emergency';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { screenTimer, timeAction } from '../../lib/perf';
@@ -108,6 +109,7 @@ export default function Chat() {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [answers, setAnswers] = useState<Record<string, boolean>>({});
   const [shared, setShared] = useState<Shared[]>([]);
+  const [ideas, setIdeas] = useState<string[]>([]);
   const [bio, setBio] = useState<string | null>(null);
   const [planOpen, setPlanOpen] = useState(false);
   const [counter, setCounter] = useState<Plan | null>(null);
@@ -147,6 +149,7 @@ export default function Chat() {
     supabase.rpc('get_profile_card', { target: other.other_id }).then(({ data }) => {
       const card = ((data ?? []) as Card[])[0]; setShared(card?.shared ?? []); setBio(card?.bio ?? null);
     });
+    sharedPicks(supabase, [other.other_id]).then((m) => setIdeas(m[other.other_id] ?? []));   // Say yes to: plan ideas
   }, [other]);
   const nextPlan = nextSharePlan(plans);
   function shareDate() { if (nextPlan) sendToFriend(shareText(nextPlan, who)); else setShareOpen(true); }
@@ -341,7 +344,7 @@ export default function Chat() {
       <ActionMenu open={menuOpen} onClose={() => setMenuOpen(false)} name={who} otherId={other.other_id} matchId={id} onShareDate={shareDate} />
       <ActionMenu open={reportOpen} onClose={() => setReportOpen(false)} name={who} otherId={other.other_id} matchId={id} startWith="report" />
       <ShareDateSheet open={shareOpen} onClose={() => setShareOpen(false)} name={who} />
-      <PlanSheet open={planOpen} onClose={() => { setPlanOpen(false); setCounter(null); }} matchId={id!} name={who} shared={shared} onSent={loadPlans} counter={counter} />
+      <PlanSheet open={planOpen} onClose={() => { setPlanOpen(false); setCounter(null); }} matchId={id!} name={who} shared={shared} onSent={loadPlans} counter={counter} ideas={ideas} />
     </KeyboardAvoidingView>
   );
 }

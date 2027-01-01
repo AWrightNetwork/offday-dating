@@ -1,6 +1,7 @@
 // Native twin of components/PlanSheet.tsx: propose an off-day meetup on a date the two of you share.
 // Same database call (propose_plan), choices, limits and error wording as the web. One difference: the web's
 // optional time box is the browser's time picker; here you type it ("7:30 PM") and it's checked before sending.
+import { planIdea, yesLabel } from '../../../lib/yesTo';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import Sheet from './Sheet';
@@ -26,8 +27,10 @@ export function parseTime(t: string): string | null | undefined {
   return `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
 }
 
-export default function PlanSheet({ open, onClose, matchId, name, shared, onSent, counter }: {
-  open: boolean; onClose: () => void; matchId: string; name: string; shared: Shared[]; onSent: () => void; counter?: Plan | null;
+// `ideas` (development, 1 Jan): picks you both chose. Offered once, as an idea the sender can use or ignore; it fills the
+// day and the activity only. Time and place stay theirs, and nothing is sent until they tap Send.
+export default function PlanSheet({ open, onClose, matchId, name, shared, onSent, counter, ideas = [] }: {
+  open: boolean; onClose: () => void; matchId: string; name: string; shared: Shared[]; onSent: () => void; counter?: Plan | null; ideas?: string[];
 }) {
   const first = shared.find((x) => x.my_day === 'off' && x.their_day === 'off') ?? shared[0];
   const [date, setDate] = useState(first?.date ?? '');
@@ -37,6 +40,8 @@ export default function PlanSheet({ open, onClose, matchId, name, shared, onSent
   const [place, setPlace] = useState('');
   const [note, setNote] = useState('');
   const [err, setErr] = useState('');
+  const [ideaGone, setIdeaGone] = useState(false);
+  useEffect(() => { if (open) setIdeaGone(false); }, [open]);
   // Answering a plan with another time: start from that plan so only what changes needs touching (same as the web).
   useEffect(() => {
     if (!open || !counter) return;
@@ -81,6 +86,16 @@ export default function PlanSheet({ open, onClose, matchId, name, shared, onSent
       <View>
         <Text style={f.h} accessibilityRole="header">{counter ? 'Suggest another time' : 'Plan our off day'}</Text>
         <Text style={f.meta}>{counter ? `Change what doesn't work for you. ${name} can accept or suggest another time.` : `Suggest a time and a public place. ${name} can accept or suggest another time.`}</Text>
+        {!counter && !ideaGone && ideas[0] && first && planIdea(ideas[0]) ? (
+          <View style={p.idea} accessibilityLabel={`An idea from what you both said: ${yesLabel(ideas[0])}, ${fmtDate(first.date)} in ${first.city}`}>
+            <Text style={p.ideaK}>AN IDEA FROM WHAT YOU BOTH SAID</Text>
+            <Text style={p.ideaT}>{yesLabel(ideas[0])} · {fmtDate(first.date)} in {first.city}</Text>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
+              <Press onPress={() => { const i = planIdea(ideas[0])!; setDate(first.date); setKind(i.kind); setNote(i.note); setIdeaGone(true); }} accessibilityRole="button" style={p.ideaUse} testID="plan-idea-use"><Text style={p.ideaUseT}>Use this idea</Text></Press>
+              <Press onPress={() => setIdeaGone(true)} accessibilityRole="button" style={p.ideaSkip}><Text style={p.ideaSkipT}>Start blank</Text></Press>
+            </View>
+          </View>
+        ) : null}
         <Text style={f.label}>Which day</Text>
         <ScrollView ref={dayRow} horizontal showsHorizontalScrollIndicator={false} style={p.bleed} contentContainerStyle={[p.row, p.bleedIn]} accessibilityRole="radiogroup" accessibilityLabel="Which day"
           onLayout={(e) => { rowWidth.current = e.nativeEvent.layout.width; showDay(day, false); }}>
@@ -114,6 +129,13 @@ export default function PlanSheet({ open, onClose, matchId, name, shared, onSent
   );
 }
 const p = StyleSheet.create({
+  idea: { backgroundColor: C.tint, borderRadius: 16, padding: 14, gap: 4, marginTop: 12 },
+  ideaK: { fontSize: 11, fontWeight: '800', letterSpacing: 0.8, color: C.mute },
+  ideaT: { fontSize: 16, fontWeight: '700', color: C.ink },
+  ideaUse: { backgroundColor: C.blue, borderRadius: 999, paddingHorizontal: 16, height: 40, justifyContent: 'center' },
+  ideaUseT: { color: '#fff', fontWeight: '800', fontSize: 14 },
+  ideaSkip: { borderRadius: 999, paddingHorizontal: 12, height: 40, justifyContent: 'center' },
+  ideaSkipT: { color: C.blueInk, fontWeight: '700', fontSize: 14 },
   row: { flexDirection: 'row', gap: 8, paddingVertical: 8, marginBottom: 8 },
   bleed: { marginHorizontal: -18 }, bleedIn: { paddingHorizontal: 18 },   // day cards run to the sheet's edge instead of being cut at its padding
   pick: { borderRadius: 16, borderWidth: 1.5, borderColor: C.line, backgroundColor: '#fff', paddingVertical: 10, paddingHorizontal: 14 },

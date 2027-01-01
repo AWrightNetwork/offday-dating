@@ -79,3 +79,16 @@ export function dayShort(iso: string): string {
 export function crossroadsIdea(shared: string[] | undefined, city: string, date: string): string | null {
   return shared?.length ? ideaLine(shared, { level: 'same_day', city, day: dayShort(date) }) : null;
 }
+
+/** Pre-filled plan (approved for development 1 Jan): the plan type closest to a shared pick. Anything without a close
+ *  match is "Something else", with the pick as the sender's editable note. Never picks a time or a place. */
+const KIND_FOR: Record<string, 'coffee' | 'food' | 'walk' | 'show' | 'other'> = {
+  coffee_crawl: 'coffee', tea_house: 'coffee',
+  tacos: 'food', local_diner: 'food', late_food: 'food', street_food: 'food', long_brunch: 'food', cant_get_home: 'food', farmers_market: 'food',
+  show_as_fan: 'show', jazz_club: 'show', comedy: 'show', open_mic: 'show', matinee: 'show',
+  long_walk: 'walk', architecture: 'walk', lost_on_purpose: 'walk', city_not_venue: 'walk', tourist_day: 'walk',
+};
+export function planIdea(key: string): { kind: 'coffee' | 'food' | 'walk' | 'show' | 'other'; note: string } | null {
+  const label = yesLabel(key);
+  return label ? { kind: KIND_FOR[key] ?? 'other', note: label } : null;
+}

@@ -16,4 +16,14 @@ for (const [side, onb, editor, view, deck, cross, picker] of [
   assert.ok(r(cross).includes('crossroadsIdea('), `${side}: Crossroads idea line`);
   assert.ok(r(picker).includes('YES_MAX'), `${side}: five at most`);
 }
+// Pre-filled plan (approved 1 Jan): offered inside Plan our off day only, the sender chooses, time and place stay empty,
+// nothing is sent by the idea itself.
+for (const [side, sheet, chat] of [['web', 'components/PlanSheet.tsx', 'app/(app)/matches/[id]/page.tsx'], ['app', 'mobile/src/components/PlanSheet.tsx', 'mobile/src/app/chat/[id].tsx']] as const) {
+  const t = r(sheet);
+  assert.ok(t.includes('AN IDEA FROM WHAT YOU BOTH SAID') && t.includes('Use this idea') && t.includes('Start blank'), `${side}: the idea is a choice`);
+  assert.ok(t.includes('!counter && !ideaGone && ideas[0] && first'), `${side}: only with a shared day and a shared pick, never on Suggest another time`);
+  const use = t.slice(t.indexOf('Use this idea') - 260, t.indexOf('Use this idea'));
+  assert.ok(!/rpc\(|setTime|setPlace|setSlot/.test(use), `${side}: using the idea sends nothing and leaves time and place to the sender`);
+  assert.ok(r(chat).includes('ideas={ideas}'), `${side}: the chat passes genuine shared picks`);
+}
 console.log('yesParity: all checks passed');
