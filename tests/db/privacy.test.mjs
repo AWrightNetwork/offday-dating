@@ -1812,6 +1812,36 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
     assert.equal(await alerts(S.sky), 0, 'the snoozed member is not alerted');
     assert.equal(await alerts(S.sam), 0, 'nobody is alerted about the snoozed member');
   });
+  await test('Snooze both ways, direct calls (not the app): every discovery and like pathway refuses a snoozed member', async () => {
+    // As if calling the API by hand with Sky's own sign-in, bypassing every screen.
+    assert.equal((await as(S.sky, 'select id from public.discover_feed(50)')).length, 0, 'discover_feed');
+    assert.equal(JSON.stringify(await as(S.sky, 'select people from public.crossroads()')).includes(S.sam), false, 'crossroads');
+    assert.equal((await as(S.sky, 'select * from public.get_profile_card($1)', [S.sam])).length, 0, 'get_profile_card');
+    await fails(as(S.sky, 'select public.like_member($1)', [S.sam]), /not available/);
+    assert.equal((await as(S.sky, 'select public.can_view_photo_owner($1) v', [S.sam]))[0].v, false, 'photos of someone new (storage rule)');
+    assert.equal((await as(S.sky, 'select public.can_view_photo_owner($1) v', [S.sol]))[0].v, true, 'photos of a match stay visible');
+    // Tables read directly: only your own rows, snoozed or not.
+    for (const [t, col] of [['profiles', 'id'], ['photos', 'user_id'], ['stops', 'user_id'], ['likes', 'liker_id']]) {
+      assert.equal((await as(S.sky, `select 1 from public.${t} where ${col} <> $1`, [S.sky])).length, 0, `${t}: nobody else's rows`);
+    }
+    await fails(as(S.sky, 'insert into public.likes (liker_id, likee_id) values ($1, $2)', [S.sky, S.sam]), /permission denied/);
+    await fails(as(S.sky, 'insert into public.matches (user_a, user_b) values ($1, $2)', [S.sam < S.sky ? S.sam : S.sky, S.sam < S.sky ? S.sky : S.sam]), /permission denied/);
+  });
+  await test('Snooze both ways, direct calls: nobody can reach a snoozed member by hand either', async () => {
+    assert.ok(!(await as(S.sam, 'select id from public.discover_feed(50)')).some((r) => r.id === S.sky));
+    assert.equal((await as(S.sam, 'select * from public.get_profile_card($1)', [S.sky])).length, 0);
+    await fails(as(S.sam, 'select public.like_member($1)', [S.sky]), /not available/);
+    assert.equal((await as(S.sam, 'select public.can_view_photo_owner($1) v', [S.sky]))[0].v, false, 'no photos');
+    assert.equal((await as(S.sol, 'select public.can_view_photo_owner($1) v', [S.sky]))[0].v, true, 'the match still sees them');
+  });
+  await test('Snooze both ways: plans keep working with a match during a break', async () => {
+    const pid = (await as(S.sol, "select public.propose_plan($1, $2, 'afternoon', '15:00', 'coffee', 'Union Station', null) p", [mid, day(9)]))[0].p;
+    await as(S.sky, "select public.respond_plan($1, 'accepted')", [pid]);
+    assert.equal((await db.query('select status from public.plans where id = $1', [pid])).rows[0].status, 'accepted');
+    const kinds = (await db.query("select kind from public.notifications where user_id in ($1, $2) and match_id = $3", [S.sky, S.sol, mid])).rows.map((r) => r.kind);
+    assert.ok(kinds.includes('plan'), 'plan notifications still sent');
+    assert.ok(kinds.includes('message'), 'message notifications still sent');
+  });
   await test('Snooze both ways: turning snooze off brings everything back, nothing lost', async () => {
     await as(S.sky, 'update public.profiles set snoozed = false where id = $1', [S.sky]);
     assert.ok(await sees(S.sky, S.sam) && await sees(S.sam, S.sky), 'both see each other again');
