@@ -68,6 +68,9 @@ $H checkDeclinedAndPassed;                                    pass "Backend: Bea
 run "$F/05c3-swipe-row.yaml";                                pass "Messages: swiping a conversation shows Mute, Unmatch and Report over the row; the name stays visible"
 run "$F/05d-report-block.yaml";                               pass "Reported and blocked Bea from the chat menu"
 $H checkBlockedAndReported;                                   pass "Backend: report saved for the team, block saved, chat ended for both"
+$H eliLikesAri;                                               pass "Backend: Eli approved in Denver and has liked Ari"
+run "$F/05d2-note-send.yaml";                                 pass "Like with a note (prototype): replied to Eli's perfect off day from the phone; match screen; the chat opens with the note"
+$H checkNoteChat;                                             pass "Backend: the note is saved with the like, made the match, and is the chat's first message, from Ari"
 run "$F/05e-edit-profile.yaml";                               pass "Edited the profile on the phone (role) and saved"
 run "$F/05e2-photo-cache.yaml"
 # The first Me visit may load the photo from the network or memory; after the full restart it must come from the phone.

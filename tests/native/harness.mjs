@@ -54,6 +54,36 @@ const steps = {
     assert.deepEqual([n[0].proposer_id, n[0].slot, n[0].kind, n[0].status], [id, 'afternoon', 'coffee', 'proposed'], 'Ari proposed the afternoon, same coffee, waiting for Bea');
     console.log('Bea sees "countered" and Ari\'s afternoon coffee waiting for her answer');
   },
+  // Before 05d2 (like with a note, prototype): Eli, off in Denver today, has liked Ari (a plain like, no note).
+  async eliLikesAri() {
+    const DEN = await city('Denver');
+    state.eli = `eli.${state.tag}@e2e.test`;
+    const u = ok(await admin.auth.admin.createUser({ email: state.eli, password: state.pw, email_confirm: true }), 'user eli').user;
+    state.eliId = u.id;
+    ok(await admin.from('app_access').insert({ email: state.eli, note: 'native e2e' }), 'allowlist eli');
+    const eli = await signIn(state.eli), boss = await signIn(state.boss);
+    ok(await eli.from('profiles').insert({ id: state.eliId, first_name: 'Eli', birth_date: '1992-05-05', home_city_id: DEN, mode: 'date', terms_version: '2026-11-30', bio: 'Vinyl hunting on Broadway, then green chile somewhere loud.' }), 'Eli profile');
+    await photo(eli, state.eliId);
+    ok(await eli.from('stops').insert([{ user_id: state.eliId, stop_date: day(0), city_id: DEN, day_type: 'off' }]), 'Eli stop');
+    ok(await eli.rpc('submit_for_review'), 'submit Eli'); ok(await boss.rpc('admin_approve', { target: state.eliId, note: 'native e2e' }), 'approve Eli');
+    ok(await eli.rpc('like_member', { target: await ariId() }), 'Eli likes Ari');
+    save(); console.log('Eli approved in Denver and has liked Ari');
+  },
+  // After 05d2: the note Ari typed on the phone made the match and is the chat's first message, from Ari.
+  async checkNoteChat() {
+    const id = await ariId();
+    const [a, b] = [id, state.eliId].sort();
+    const m = ok(await admin.from('matches').select('id, ended_at').eq('user_a', a).eq('user_b', b), 'match');
+    assert.equal(m.length, 1, 'the note to Eli (who liked Ari) made a match'); assert.equal(m[0].ended_at, null);
+    const like = ok(await admin.from('likes').select('note').eq('liker_id', id).eq('likee_id', state.eliId), 'like');
+    assert.equal(like.length, 1); assert.equal(like[0].note, 'Which shop on Broadway? I collect vinyl on every tour.', 'the note is saved with the like');
+    const msgs = ok(await admin.from('messages').select('sender_id, body').eq('match_id', m[0].id).order('id'), 'messages');
+    assert.ok(msgs.length >= 1, 'the chat has a first message');
+    assert.equal(msgs[0].sender_id, id, 'from Ari'); assert.equal(msgs[0].body, like[0].note, 'and it is the note');
+    const eli = await signIn(state.eli);
+    assert.ok(ok(await eli.rpc('my_matches'), 'mm').some((x) => x.other_id === id), 'Eli sees the match');
+    console.log('note sent from the phone: saved with the like, made the match, and opens the chat for both, from Ari');
+  },
   // Before 05g: Dee, also off in Denver today, is approved and has already liked Ari.
   async deeLikesAri() {
     const DEN = await city('Denver');

@@ -1,0 +1,46 @@
+# Like with a note (PRIVATE PROTOTYPE): Eli (off in Denver today) already liked Ari. Ari opens Eli's profile from
+# Discover, replies to Eli's perfect off day with a note and sends it. Because Eli liked Ari, it's a match at once;
+# Say hello opens the chat, which starts with Ari's note. The harness then checks the backend (checkNoteChat).
+appId: com.offdaydating.app
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Crossroads"
+    timeout: 60000
+- tapOn: "Discover"
+- extendedWaitUntil:
+    visible: "Eli, .*"
+    timeout: 30000
+- tapOn: "Open Eli's profile"
+- extendedWaitUntil:
+    visible: "Pass on Eli"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: "reply-off-day"
+    timeout: 20000
+    centerElement: true   # not behind the floating Pass / Like bar
+- tapOn:
+    id: "reply-off-day"
+- extendedWaitUntil:
+    visible: "Reply to Eli"
+    timeout: 10000
+- inputText: "Which shop on Broadway? I collect vinyl on every tour."
+- takeScreenshot: 12f1-note-typed
+# The keyboard is open here, so hideKeyboard only closes it (it is Back, and would leave the app, with no keyboard).
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Send like with note"
+    timeout: 10000
+- tapOn: "Send like with note"
+- extendedWaitUntil:
+    visible: "Your paths cross"
+    timeout: 20000
+- takeScreenshot: 12f2-note-match
+- tapOn: "Say hello to Eli"
+- extendedWaitUntil:
+    visible: "Which shop on Broadway\\? I collect vinyl on every tour\\."
+    timeout: 20000
+- takeScreenshot: 12f3-note-chat
+- back
