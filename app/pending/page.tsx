@@ -73,7 +73,11 @@ export default function Pending() {
             <li className="now">Review by the Off Day team</li>
           </ol>
           {/* The page promises a notification when they're in: offer it here, where they're waiting for it (31 Dec). */}
-          <div className="me-group" style={{ marginTop: 16 }}><PushToggle /></div>
+          <div className="notify-ask" style={{ marginTop: 16 }}>
+            <h2>Know the moment you&apos;re in</h2>
+            <p>We&apos;ll tell you when your profile is approved, then about new crossroads, matches and messages. Message text never shows on your lock screen.</p>
+            <PushToggle />
+          </div>
         </>
       )}
       <p className="meta" style={{ marginTop: 20 }}>Questions? Email <a href="mailto:hello@offdaydating.com">hello@offdaydating.com</a>.</p>

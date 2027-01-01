@@ -13,4 +13,8 @@ const pending = readFileSync(new URL('../../mobile/src/app/pending.tsx', import.
 assert.match(pending, /<NotifyAsk where="pending" \/>/, 'the waiting screen offers the notification it promises');
 assert.match(ask, /Know the moment you’re in/, 'in the applicant\'s terms');
 assert.match(readFileSync(new URL('../../app/pending/page.tsx', import.meta.url), 'utf8'), /<PushToggle \/>/, 'website waiting page offers it too');
+// Website and app say the same thing to applicants.
+const webPending = readFileSync(new URL('../../app/pending/page.tsx', import.meta.url), 'utf8').replace(/&apos;/g, '’');
+for (const line of ['Know the moment you’re in', 'We’ll tell you when your profile is approved, then about new crossroads, matches and messages. Message text never shows on your lock screen.'])
+  { assert.ok(webPending.includes(line), `web: ${line}`); assert.ok(ask.includes(line), `app: ${line}`); }
 console.log('notifyAsk: all checks passed');

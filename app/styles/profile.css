@@ -100,3 +100,8 @@
 .me-nav-row:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 .me-h { font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); margin: 22px 0 8px; }
 .me-group { background: #fff; border-radius: 20px; padding: 6px 16px 12px; box-shadow: 0 1px 0 rgba(13, 18, 40, .04), 0 6px 20px rgba(13, 18, 40, .05); }
+
+/* Waiting page (31 Dec): the notification it promises, offered in the same words as the app. */
+.notify-ask { background: var(--tint, #eef1fd); border-radius: 20px; padding: 16px; }
+.notify-ask h2 { font-size: 16px; font-weight: 800; margin: 0 0 6px; }
+.notify-ask p { margin: 0 0 10px; font-size: 14px; line-height: 1.45; }
