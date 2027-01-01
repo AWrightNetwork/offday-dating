@@ -7,7 +7,7 @@ import { OWN_SELECT, toOwnCard, type OwnRow } from '@/lib/ownCard';
 
 /** Me → Preview (stage 5): your profile exactly as other members see it. */
 export default async function Preview() {
-  const { supabase, user } = await requireMember();
+  const { supabase, user } = await requireMember({ allowPending: true });
   const [{ data: p }, { data: ph }] = await Promise.all([
     supabase.from('profiles').select(OWN_SELECT).eq('id', user.id).single(),
     supabase.from('photos').select('storage_path').order('position'),

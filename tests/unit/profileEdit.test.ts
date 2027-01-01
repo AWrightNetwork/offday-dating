@@ -24,7 +24,7 @@ assert.equal(profileEditPatch({ ...loaded, role_title: '   ' }).role_title, null
 assert.equal(profileEditPatch({ ...loaded, bio: ' Tacos. ' }).bio, 'Tacos.');
 
 // Both screens use it, and neither builds its own update any more.
-const web = readFileSync(new URL('../../app/(app)/me/profile/MeProfileClient.tsx', import.meta.url), 'utf8');
+const web = readFileSync(new URL('../../app/(open)/me/profile/MeProfileClient.tsx', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../../mobile/src/app/me/profile.tsx', import.meta.url), 'utf8');
 for (const [name, t] of [['web', web], ['app', app]] as const) {
   assert.match(t, /\.update\(profileEditPatch\(v\)\)/, `${name} saves through profileEditPatch`);

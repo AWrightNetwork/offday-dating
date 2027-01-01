@@ -1,4 +1,6 @@
 'use client';
+// Fewer dates than this at the end of setup: invite the rest (31 Dec). Overlap grows with every date added.
+const MORE_DATES_BELOW = 5;
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -44,7 +46,7 @@ export default function Onboarding() {
 
   // Resuming: open the industry that holds the saved department
   useEffect(() => { if (roleCat && !industry) { const r = roles.find((x) => x.id === roleCat); if (r) setIndustry(r.industry); } }, [roles, roleCat, industry]);
-  const setStep = useCallback((n: number) => { setStepState(n); setErr(''); try { if (uidRef.current) localStorage.setItem(KEY, stepValue(uidRef.current, n)); } catch {} window.scrollTo(0, 0); }, []);
+  const setStep = useCallback((n: number) => { setStepState(n); setErr(''); try { if (n === DONE) localStorage.removeItem(KEY); else if (uidRef.current) localStorage.setItem(KEY, stepValue(uidRef.current, n)); } catch {} /* done at the summary: leaving from there never resumes setup */ window.scrollTo(0, 0); }, []);
 
   // Resume where the member left off.
   useEffect(() => {
@@ -234,7 +236,14 @@ export default function Onboarding() {
                   : 'Once your profile is approved, Crossroads shows who’s there on the same days.'}</small></div>
             </div>
           )}
-          <p className="meta">You can change who sees you, reveal your city only on the day, or snooze your profile any time in Me → Privacy.</p>
+          {MORE_DATES_BELOW > payoff.dates && (
+            <div className="note more-dates">
+              <b>{payoff.dates === 0 ? 'Add your next few months' : 'Add the rest of your next few months'}</b>
+              <span>Every date is another chance to cross paths. Paste a whole tour schedule or add them one by one.</span>
+              <a className="btn ghost small" href="/me/travel">Add more dates</a>
+            </div>
+          )}
+          <p className="meta">You can change who sees you, reveal your city only on the day, or take a break any time in Me → Privacy.</p>
           <button className="btn" onClick={finish}>{payoff.approved ? 'See your Crossroads' : 'Continue'}</button>
         </section>
       )}

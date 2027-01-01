@@ -53,7 +53,7 @@ export default function Onboarding() {
   const scroller = useRef<ScrollViewInstance>(null);
   const reveal = useMemo(() => revealAboveKeyboard(scroller), []);
   // Each new step starts at its heading, as on the website (the scroll position used to carry over, hiding it).
-  const setStep = useCallback((n: number) => { setStepState(n); setErr(''); if (uid) AsyncStorage.setItem(KEY, stepValue(uid, n)).catch(() => {}); scroller.current?.scrollTo({ y: 0, animated: false }); }, [uid]);
+  const setStep = useCallback((n: number) => { setStepState(n); setErr(''); if (uid) (n === DONE ? AsyncStorage.removeItem(KEY) : AsyncStorage.setItem(KEY, stepValue(uid, n))).catch(() => {}); /* setup is done at the summary, so leaving from there never resumes setup */ scroller.current?.scrollTo({ y: 0, animated: false }); }, [uid]);
 
   useEffect(() => { supabase.from('role_categories').select('id, name, industry').order('sort').then(({ data }) => setRoles((data ?? []) as Role[])); }, []);
   useEffect(() => { if (roleCat && !industry) { const r = roles.find((x) => x.id === roleCat); if (r) setIndustry(r.industry); } }, [roles, roleCat, industry]);
@@ -220,7 +220,13 @@ export default function Onboarding() {
                   : payoff.approved ? 'Crossroads fills in as more people add their schedules. We’ll tell you when someone lands on your route.'
                   : 'Once your profile is approved, Crossroads shows who’s there on the same days.'}</Text></View>
             </View>)}
-          <Text style={[s.meta, { marginVertical: 12 }]}>You can change who sees you, reveal your city only on the day, or snooze your profile any time in Me → Privacy.</Text>
+          {MORE_DATES_BELOW > payoff.dates && (
+            <View style={s.more}>
+              <Text style={s.privB}>{payoff.dates === 0 ? 'Add your next few months' : 'Add the rest of your next few months'}</Text>
+              <Text style={s.hint}>Every date is another chance to cross paths. Paste a whole tour schedule or add them one by one.</Text>
+              <Press onPress={() => router.push('/route')} accessibilityRole="button" style={s.moreBtn}><Text style={s.moreT}>Add more dates</Text></Press>
+            </View>)}
+          <Text style={[s.meta, { marginVertical: 12 }]}>You can change who sees you, reveal your city only on the day, or take a break any time in Me → Privacy.</Text>
           <ActionButton label={payoff.approved ? 'See your Crossroads' : 'Continue'} onAction={finish} />
         </>}
       </ScrollView>
@@ -236,7 +242,12 @@ function Nav({ back, children }: { back: () => void; children: React.ReactNode }
       {children}
     </View>);
 }
+// Fewer dates than this at the end of setup: invite the rest (31 Dec). Overlap grows with every date added.
+const MORE_DATES_BELOW = 5;
 const s = StyleSheet.create({
+  more: { backgroundColor: C.tint, borderRadius: 18, padding: 16, gap: 6, marginTop: 12 },
+  moreBtn: { alignSelf: 'flex-start', marginTop: 6, borderRadius: 999, paddingHorizontal: 18, height: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
+  moreT: { color: C.blueInk, fontWeight: '800', fontSize: 15 },
   page: { flex: 1, backgroundColor: C.page },
   logo: { width: 154, height: 28, marginBottom: 16 }, // the approved logo, same size as the website (audit D6)
   steps: { flexDirection: 'row', gap: 6, marginBottom: 6 },
