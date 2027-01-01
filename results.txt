@@ -1,0 +1,4 @@
+Device: iPhone SE (3rd generation)
+Runtime com.apple.CoreSimulator.SimRuntime.iOS-26-5
+✓ ^Send like with note: y 337–391; keyboard's top key row at y 458 (screen points)
+✓ iPhone SE: reply sheet opens, typing works, Send like with note stays above the keyboard
