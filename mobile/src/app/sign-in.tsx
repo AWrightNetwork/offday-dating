@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WORDMARK_WHITE } from '../lib/brand';
 import { router } from 'expo-router';
 import { supabase } from '../lib/supabase';
+import { e2ePreview } from '../lib/e2ePreview';
 
 export default function SignIn() {
   const [email, setEmail] = useState('');
@@ -64,6 +65,9 @@ export default function SignIn() {
       </LinearGradient>
       <View style={s.body}>
       <Text style={s.join}>Join Off Day or sign in</Text>
+      {/* Test builds only (EXPO_PUBLIC_E2E_PREVIEW=1): opens the reply sheet with sample text for the small-iPhone check. */}
+      {e2ePreview() && <Press onPress={() => router.push('/e2e-preview' as never)} style={s.center} accessibilityRole="button"
+        accessibilityLabel="Test preview: note sheet"><Text style={s.link}>Test preview: note sheet</Text></Press>}
       {!sent ? (
         <View style={s.form}>
           <Text style={s.label}>Email</Text>

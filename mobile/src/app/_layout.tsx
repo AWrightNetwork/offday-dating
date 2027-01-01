@@ -66,6 +66,7 @@ function RootLayout() {
           <Stack.Screen name="settings" options={{ title: 'Settings', headerShown: false }} />
           <Stack.Screen name="chat/[id]" options={{ title: 'Chat', headerShown: false }} />
           <Stack.Screen name="sign-in" options={{ title: 'Off Day', headerShown: false }} />
+          <Stack.Screen name="e2e-preview" options={{ title: 'Preview', headerShown: false }} />
         </Stack>
       </SessionProvider>
     </SafeAreaProvider>

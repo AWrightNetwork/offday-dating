@@ -1,0 +1,101 @@
+# Small iPhone check (1 Jan 2027, Aubrey: test the Like with a note reply sheet on small iPhones, not just Android).
+# Builds the app for the simulator with EXPO_PUBLIC_E2E_PREVIEW=1 (a test-only screen with the reply sheet and sample
+# text; no backend, nothing sent), boots an iPhone SE (375x667 points) with the software keyboard, types a note, and
+# checks from the screen's layout that "Send like with note" is fully above the keyboard. Screenshots go to the
+# audit-shots-ios-se branch. Runs only on its own branch or by hand: never on native-journey, no signing, no release.
+name: ios-sheet-se
+on:
+  push:
+    branches: [ios-se-sheet]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: ios-sheet-se-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ios-se:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }   # the app's React Native version needs Xcode 26
+      - name: Xcode version
+        run: xcodebuild -version
+      - name: Install app packages
+        working-directory: mobile
+        run: npm ci --legacy-peer-deps
+      - name: Generate the iOS project (test build)
+        working-directory: mobile
+        env: { CI: '1' }
+        run: npx expo prebuild --platform ios --no-install
+      - uses: actions/cache@v4
+        with:
+          path: mobile/ios/Pods
+          key: pods-${{ runner.os }}-${{ hashFiles('mobile/ios/Podfile.lock', 'mobile/package-lock.json') }}
+      - name: Install native dependencies
+        working-directory: mobile/ios
+        run: pod install
+      - name: Build for the simulator (no signing)
+        working-directory: mobile/ios
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: offline-test-key
+          EXPO_PUBLIC_SITE_URL: http://127.0.0.1:3000
+          EXPO_PUBLIC_E2E_PREVIEW: '1'   # test-only preview screens (mobile/src/lib/e2ePreview.ts)
+          SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+        run: |
+          WS=$(ls -d *.xcworkspace | head -1); SCHEME=$(basename "$WS" .xcworkspace)
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO > xcodebuild.log 2>&1 || { grep -E "error:|BUILD FAILED|The following build commands failed" -A2 xcodebuild.log | head -80; exit 1; }
+          tail -5 xcodebuild.log
+          APP=$(find build/Build/Products -name "*.app" -maxdepth 3 | head -1); echo "APP=$PWD/$APP" >> $GITHUB_ENV
+      - name: Install Maestro
+        env: { MAESTRO_VERSION: 2.14.0 }   # same pin as ios-sim, native-e2e and ios-journey
+        run: curl -Ls "https://get.maestro.mobile.dev" | bash && "$HOME/.maestro/bin/maestro" --version
+      - name: iPhone SE, software keyboard, reply sheet
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="$HOME/.maestro/bin:$PATH"
+          export MAESTRO_DRIVER_STARTUP_TIMEOUT=240000 MAESTRO_CLI_NO_ANALYTICS=1
+          bounded() { perl -e '$SIG{ALRM}=sub{kill "TERM",$pid;exit 124};alarm shift;$pid=fork;if(!$pid){exec @ARGV};waitpid $pid,0;exit $?>>8' "$@"; }
+          mkdir -p se
+          # The on-screen keyboard only appears with no hardware keyboard connected (the simulator's default connects one).
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          RT=$(xcrun simctl list runtimes -j | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s).runtimes.filter(x=>x.isAvailable&&/iOS/.test(x.name));console.log(r[r.length-1].identifier)})')
+          TYPE=$(xcrun simctl list devicetypes -j | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const t=JSON.parse(s).devicetypes.filter(x=>/^iPhone SE/.test(x.name));if(!t.length){console.error("no iPhone SE device type");process.exit(1)}console.log(t[t.length-1].identifier)})')
+          echo "Runtime $RT, device type $TYPE" | tee se/results.txt
+          DEV=$(xcrun simctl create "Off Day SE" "$TYPE" "$RT")
+          xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl install "$DEV" "$APP"
+          run() { bounded 600 maestro --device "$DEV" test --test-output-dir se mobile/.maestro/ios-flows/90-note-sheet-se.yaml 2>&1 | tee se/maestro.log; }
+          OK=0; run && OK=1 || true
+          if [ "$OK" = 0 ] && grep -q "iOS driver not ready" se/maestro.log; then
+            echo "Test driver did not start; clearing it and retrying once"
+            pkill -f "maestro-driver" 2>/dev/null || true; pkill -f "xcodebuild test-without-building" 2>/dev/null || true
+            bounded 60 xcrun simctl uninstall "$DEV" dev.mobile.maestro-driver-iosUITests.xctrunner 2>/dev/null || true
+            sleep 10; run && OK=1 || true
+          fi
+          bounded 240 maestro --device "$DEV" hierarchy > se/hierarchy.json 2>/dev/null || true
+          xcrun simctl io "$DEV" screenshot se/se-03-final.png || true
+          G=0; node scripts/ios-keyboard-check.mjs '^Send like with note' < se/hierarchy.json | tee -a se/results.txt || G=$?
+          if [ "$OK" = 1 ] && [ "$G" = 0 ]; then echo "✓ iPhone SE: reply sheet opens, typing works, Send like with note stays above the keyboard" | tee -a se/results.txt
+          else echo "✗ iPhone SE reply sheet check failed (flow ok=$OK, layout=$G)" | tee -a se/results.txt; tail -40 se/maestro.log >> se/results.txt; exit 1; fi
+      - name: Publish the screenshots to audit-shots-ios-se
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p shots && find se -name "*.png" -exec cp {} shots/ \; ; cp se/results.txt shots/ 2>/dev/null || true
+          cd shots && git init -q -b main && git add -A && git -c user.name=audit -c user.email=audit@offday.invalid commit -qm "iPhone SE sheet ${GITHUB_SHA::7}" \
+            && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" HEAD:refs/heads/audit-shots-ios-se || true
+      - name: Post results on the commit
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          { echo "**iPhone SE reply sheet** ($(date -u +%FT%TZ)) on \`${GITHUB_SHA::7}\`"; echo '```'; tail -c 20000 se/results.txt 2>/dev/null || echo "did not reach the simulator (see the build step)"; echo '```'; } > body.md
+          gh api repos/${{ github.repository }}/commits/${{ github.sha }}/comments -F body=@body.md > /dev/null

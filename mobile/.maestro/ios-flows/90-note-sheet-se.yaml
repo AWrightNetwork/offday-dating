@@ -1,0 +1,22 @@
+# Small iPhone (SE, 375x667 points): the Like with a note reply sheet with the keyboard up. Test build only
+# (EXPO_PUBLIC_E2E_PREVIEW=1, no backend): sample text, nothing is sent. ios-sheet-se.yml then reads the screen's
+# layout and checks "Send like with note" sits above the keyboard.
+appId: com.offdaydating.app
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Test preview: note sheet"
+    timeout: 90000
+- tapOn: "Test preview: note sheet"
+- extendedWaitUntil:
+    visible: "Send like with note"
+    timeout: 30000
+- takeScreenshot: se-01-sheet-open
+- tapOn:
+    id: "note-input"
+- inputText: "I know a taco place near the venue. Lunch before your show?"
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible: "Send like with note"
+- takeScreenshot: se-02-typing-keyboard-up
