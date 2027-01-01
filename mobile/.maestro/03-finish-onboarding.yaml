@@ -65,11 +65,19 @@ appId: com.offdaydating.app
     timeout: 20000
 - assertVisible: "Skip for now"
 - takeScreenshot: 06d-say-yes
-- tapOn:
-    id: "yes-record_shops"
+- scrollUntilVisible:
+    element:
+      id: "yes-tacos"
 - tapOn:
     id: "yes-tacos"
-- assertVisible: "2 of 5 picked"
+- scrollUntilVisible:
+    element:
+      id: "yes-record_shops"
+- tapOn:
+    id: "yes-record_shops"
+- scrollUntilVisible:
+    element: "2 of 5 picked"
+    direction: UP
 - takeScreenshot: 06e-say-yes-picked
 - scrollUntilVisible:
     element: "Continue"
