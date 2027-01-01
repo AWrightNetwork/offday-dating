@@ -1,7 +1,7 @@
 // Notifications never carry over between members on one phone (31 Dec). The rules, case by case.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { shouldFinishPush, shouldReleasePhone } from '../../mobile/src/lib/pushDecision';
+import { shouldFinishPush, shouldReleasePhone, askDismissedFor, askDismissValue } from '../../mobile/src/lib/pushDecision';
 const A = 'aaaa', B = 'bbbb';
 
 // A asked on this phone, declined the prompt, then allowed in Settings: finish for A.
@@ -31,4 +31,10 @@ assert.match(push.slice(push.indexOf('export async function signOutHere')), /awa
 assert.match(session, /if \(event === 'SIGNED_IN'\) releasePhoneFromOthers\(session\?\.user\.id \?\? null\)/);
 assert.match(push.slice(push.indexOf('export async function releasePhoneFromOthers')), /rpc\('release_device_push'/);
 assert.doesNotMatch(push.slice(push.indexOf('export async function releasePhoneFromOthers')), /register_device_push|requestPermissionsAsync/, 'release adds nothing and never prompts');
+// "Not now" to the notification ask belongs to the member who said it.
+const saidA = askDismissValue(A, new Date('2026-12-31T12:00:00Z'));
+assert.equal(askDismissedFor(saidA, A), true, 'A is not asked again');
+assert.equal(askDismissedFor(saidA, B), false, 'B on the same phone is still asked once');
+assert.equal(askDismissedFor('2026-12-31T12:00:00.000Z', A), false, 'an old bare date counts for nobody');
+assert.equal(askDismissedFor(saidA, null), false);
 console.log('pushShared: all checks passed');

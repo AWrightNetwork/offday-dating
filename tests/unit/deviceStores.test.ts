@@ -30,7 +30,7 @@ const ALLOWED: Record<string, Record<string, Why>> = {
   'lib/motion.ts': { MOTION_KEY: 'device setting' },
   'lib/feedback.ts': { k: 'device setting' },                                     // write(SOUND_KEY | HAPTICS_KEY, …)
   'components/Splash.tsx': { "'od-splash'": 'not about a member' },               // splash shown once per browser tab
-  'mobile/src/components/NotifyAsk.tsx': { NOTIFY_ASK_KEY: 'device setting' },    // "Not now" to the notification ask on this phone: a date, nothing about anyone
+  'mobile/src/components/NotifyAsk.tsx': { NOTIFY_ASK_KEY: 'names its member' },   // "Not now" to the notification ask: "<user id>:<date>"
 };
 
 const WRITE = /\b(localStorage|sessionStorage|AsyncStorage|SecureStore|encrypted)\s*\.\s*(setItem|setItemAsync)\s*\(\s*([^,)]+)/g;

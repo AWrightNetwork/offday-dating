@@ -12,3 +12,12 @@ export function shouldFinishPush(x: { wanted: string | null; token: string | nul
 export function shouldReleasePhone(x: { uid: string | null; granted: boolean }): boolean {
   return !!x.uid && x.granted;
 }
+
+/** The notification ask's "Not now", stored as "<user id>:<ISO date>". Older values (a bare date) and other members'
+ *  answers don't count, so each member on a shared phone gets asked once. */
+export function askDismissValue(uid: string, at: Date): string { return `${uid}:${at.toISOString()}`; }
+export function askDismissedFor(saved: string | null, uid: string | null): boolean {
+  if (!saved || !uid) return false;
+  const i = saved.indexOf(':');
+  return i > 0 && saved.slice(0, i) === uid;
+}

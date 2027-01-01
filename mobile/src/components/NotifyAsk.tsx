@@ -9,6 +9,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Press from './Press';
 import { enablePush, pushState, type PushState } from '../lib/push';
 import { C } from '../lib/motionTokens';
+import { supabase } from '../lib/supabase';
+import { askDismissedFor, askDismissValue } from '../lib/pushDecision';
 
 export const NOTIFY_ASK_KEY = 'offday.notifyAskDismissed';
 
@@ -19,7 +21,10 @@ export default function NotifyAsk({ where = 'crossroads' }: { where?: 'crossroad
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     (async () => {
-      const dismissed = await AsyncStorage.getItem(NOTIFY_ASK_KEY).catch(() => null);
+      // "Not now" is remembered per member ("<user id>:<date>"), so on a shared phone one person's answer never
+      // hides the card from the next (31 Dec). Once a member says Not now it stays away for them; Me keeps the switch.
+      const [saved, who] = await Promise.all([AsyncStorage.getItem(NOTIFY_ASK_KEY).catch(() => null), supabase.auth.getUser()]);
+      const dismissed = askDismissedFor(saved, who.data.user?.id ?? null);
       const p = await pushState().catch(() => 'unavailable' as const);
       // Test build only (EXPO_PUBLIC_E2E_SHOW_ASK, set by the Android journey): show the card on the emulator, which
       // can't receive notifications, so screenshots can check it. Real builds never set it.
@@ -36,7 +41,11 @@ export default function NotifyAsk({ where = 'crossroads' }: { where?: 'crossroad
     setBusy(false);
     setState(r === 'on' ? 'done' : r === 'unavailable' ? 'hidden' : r);
   }
-  async function notNow() { setState('hidden'); await AsyncStorage.setItem(NOTIFY_ASK_KEY, new Date().toISOString()).catch(() => {}); }
+  async function notNow() {
+    setState('hidden');
+    const { data } = await supabase.auth.getUser();
+    if (data.user) await AsyncStorage.setItem(NOTIFY_ASK_KEY, askDismissValue(data.user.id, new Date())).catch(() => {});
+  }
   return (
     <View style={s.card}>
       <Text style={s.title} accessibilityRole="header">{where === 'pending' ? 'Know the moment you’re in' : 'Know when someone lands on your dates'}</Text>
