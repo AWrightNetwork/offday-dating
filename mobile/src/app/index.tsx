@@ -16,6 +16,7 @@ import { signOutHere } from '../lib/push';
 import { anyBothOff, filterRuns, FILTER_HINT, offOn, cityRuns, heroLine, runDates, type CityRun, type RunStop } from '../../../lib/cityRuns';
 import { overlapTag, dateline, DAY_IDEAS } from '../../../lib/overlap';
 import { DAY_LABEL } from '../../../lib/format';
+import { regionLine } from '../../../lib/cityLabel';
 import { limitMessage } from '../../../lib/errors';
 import Avatar from '../components/Avatar';
 import TabBar, { tabSpace } from '../components/TabBar';
@@ -174,7 +175,7 @@ export default function Crossroads() {
               <View style={s.stop}>
                 <View style={s.place}>
                   <Text style={s.city}>{r.city_name}</Text>
-                  <Text style={s.small}>{r.country === 'US' || r.country === 'CA' ? r.region ?? r.country : r.country} · {runDates(r)}</Text>
+                  <Text style={s.small}>{regionLine(r)} · {runDates(r)}</Text>
                 </View>
                 {/* Your day and the day links always sit on their own row, so one-day and two-day stops line up (iPhone QA, 19 Dec). */}
                 <View style={s.dayRow}>
@@ -218,7 +219,9 @@ export default function Crossroads() {
             </View>
           );
         }}
-        ListFooterComponent={empty > 0 && filter === 'all' && runs && runs.length > 0 ? <Text style={[s.meta, { marginTop: 18 }]}>{empty} more {empty === 1 ? 'stop has' : 'stops have'} nobody yet. They fill in as more people add their schedules.</Text> : undefined}
+        ListFooterComponent={empty > 0 && filter === 'all' && runs && runs.length > 0 ? <View style={{ marginTop: 18, alignItems: 'center' }}>
+          <Text style={[s.meta, { marginBottom: 4 }]}>{empty} more {empty === 1 ? 'stop has' : 'stops have'} nobody yet. They fill in as more people add their schedules.</Text>
+          <Press onPress={() => router.push('/route')} accessibilityRole="button"><Text style={s.more}>Edit my route</Text></Press></View> : undefined}
       />
       <StatusScrim />
       <TabBar />

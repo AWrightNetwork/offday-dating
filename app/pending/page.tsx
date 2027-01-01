@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Brand from '@/components/Brand';
 import PushToggle from '@/components/PushToggle';
+import SignOutButton from '@/components/SignOutButton';
+import { CONTACT_EMAIL } from '@/lib/legal';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate, localDateOf } from '@/lib/format';
 import { ONBOARDING_STEP_KEY, savedStep } from '@/lib/onboardingStep';
@@ -24,6 +26,8 @@ export default function Pending() {
       const { data: p } = await sb.from('profiles').select('status, reapply_after, reapply_blocked').eq('id', data.user.id).maybeSingle();
       if (!p) return router.replace('/onboarding');
       if (p.status === 'approved') return router.replace('/crossroads');
+      // Same as the app (31 Dec): a suspended or removed member is never told their profile is being reviewed.
+      if (p.status === 'suspended' || p.status === 'removed') return router.replace('/account-review');
       // Left part-way through setup in this browser: carry on with the guided steps, not this page.
       if (p.status === 'profile_setup') {
         let step = NaN; try { step = savedStep(localStorage.getItem(ONBOARDING_STEP_KEY), data.user.id); } catch {}
@@ -80,7 +84,9 @@ export default function Pending() {
           </div>
         </>
       )}
-      <p className="meta" style={{ marginTop: 20 }}>Questions? Email <a href="mailto:hello@offdaydating.com">hello@offdaydating.com</a>.</p>
+      <p className="meta" style={{ marginTop: 20 }}>Questions? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
+      {/* The only screen an applicant can reach: sign out here, as in the app (shared computers, wrong account). */}
+      <div style={{ marginTop: 12 }}><SignOutButton /></div>
     </main>
   );
 }

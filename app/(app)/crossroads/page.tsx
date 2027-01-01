@@ -1,4 +1,5 @@
 'use client';
+import { regionLine } from '@/lib/cityLabel';
 import BreakCard, { useSnoozed } from '@/components/BreakCard';
 import Link from 'next/link';
 import Skeleton from '@/components/Skeleton';
@@ -21,11 +22,6 @@ const fullDay = (iso: string) => { const [y, m, d] = iso.split('-').map(Number);
 type Filter = 'all' | 'off' | 'matches';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const regionName = (() => {
-  let dn: Intl.DisplayNames | null = null;
-  try { dn = new Intl.DisplayNames(['en'], { type: 'region' }); } catch { /* older browsers */ }
-  return (r: { region: string | null; country: string }) => (r.country === 'US' || r.country === 'CA' ? r.region ?? r.country : dn?.of(r.country) ?? r.country);
-})();
 const dayName = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return WD[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]; };
 
 export default function Crossroads() {
@@ -164,7 +160,7 @@ export default function Crossroads() {
                 <section className="xr-stop" id={`run-${r.key}`}>
                   <div className="xr-body">
                     <div className="xr-place">
-                      <b>{r.city_name}</b><small>{regionName(r)} · {runDates(r)}</small>
+                      <b>{r.city_name}</b><small>{regionLine(r)} · {runDates(r)}</small>
                       <span className={`daytag ${r.days.some((d) => d.my_day === 'off') ? 'off' : ''}`}>
                         You: {kinds.length > 1 ? kinds.join(', then ') : DAY_LABEL[r.days[0].my_day]}
                       </span>

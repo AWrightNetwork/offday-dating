@@ -2,6 +2,7 @@
 // so who you see, and why, is identical on web and in the app. Step 2 of the approved motion build (1 Dec 2026):
 // the steady swipe deck, a free 5-second Undo after a pass, and a warm end of the deck instead of an empty screen.
 // Photos come from the private bucket as short-lived signed links, only where the database allows it.
+import { limitMessage } from '../../../lib/errors';
 import BreakScreen, { useSnoozed } from '../components/BreakScreen';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { screenTimer } from '../lib/perf';
@@ -54,7 +55,7 @@ export default function Discover() {
     setBusy(true); setError(null);
     const res = like ? await supabase.rpc('like_member', { target: card.id }) : await supabase.rpc('pass_member', { target: card.id });
     setBusy(false);
-    if (res.error) { setError('That did not save. Try again.'); return false; }
+    if (res.error) { setError(limitMessage(res.error) ?? 'That did not save. Try again.'); return false; }
     setCards((c) => (c ?? []).filter((x) => x.id !== card.id));
     clearTimeout(undoTimer.current);
     if (like) setUndo(null);

@@ -423,3 +423,35 @@ console.log('nativeParity (pasted schedules read as one route): all checks passe
   assert.match(src('lib/usePhotoFailed.ts'), /from '\.\.\/\.\.\/\.\.\/lib\/avatar'/, 'app uses the shared rule');
 }
 console.log('nativeParity (larger photos fall back when they fail to load): all checks passed');
+
+// 31 Dec evening review: web and app say the same thing in the same situations.
+{
+  const web = (rel: string) => readFileSync(new URL('../../' + rel, import.meta.url), 'utf8');
+  // A suspended or removed member is sent to account review from the waiting screen, on both.
+  for (const [what, t] of [['web', web('app/pending/page.tsx')], ['app', src('app/pending.tsx')]] as const) {
+    assert.match(t, /status === 'suspended' \|\| p\.status === 'removed'\) return router\.replace\('\/account-review'\)/, `${what} waiting screen sends suspended/removed members to account review`);
+  }
+  // The waiting screen can be left: sign out on both, and the contact address from lib/legal on the web.
+  assert.match(web('app/pending/page.tsx'), /<SignOutButton \/>/, 'web waiting screen has Sign out');
+  assert.match(src('app/pending.tsx'), /signOutHere\(\)/, 'app waiting screen has Sign out');
+  assert.doesNotMatch(web('app/pending/page.tsx'), /hello@offdaydating\.com/, 'web waiting screen uses CONTACT_EMAIL');
+  // A failed Messages load is an error on both, never "No matches yet".
+  assert.match(web('app/(app)/matches/page.tsx'), /\{ data, error \}, \{ data: notes \}\][\s\S]{0,200}if \(error\) \{ setLoadErr\(/, 'web Messages shows a load error');
+  assert.match(src('app/matches.tsx'), /if \(e\) \{ setError\('Could not load your matches/, 'app Messages shows a load error');
+  // A refused like or pass explains the daily limit in Discover, as Crossroads does.
+  for (const [what, t] of [['web', web('app/(app)/discover/page.tsx')], ['app', src('app/discover.tsx')]] as const) {
+    assert.match(t, /setError\(limitMessage\(res\.error\) \?\?/, `${what} Discover explains the limit`);
+  }
+  // The ended chat's safety line comes from lib/emergency on both, never written by hand.
+  for (const [what, t] of [['web', web('app/(app)/matches/[id]/page.tsx')], ['app', src('app/chat/[id].tsx')]] as const) {
+    assert.match(t, /Reporting also blocks them\. \{dangerLine\(\)\}/, `${what} ended chat uses dangerLine`);
+    assert.doesNotMatch(t, /\(911 in the US\)/, `${what} ended chat has no hand-written emergency line`);
+  }
+  // Crossroads' line under a city: one shared helper (the app showed "GB" where the web said "United Kingdom").
+  assert.match(web('app/(app)/crossroads/page.tsx'), /\{regionLine\(r\)\}/, 'web Crossroads uses regionLine');
+  assert.match(src('app/index.tsx'), /\{regionLine\(r\)\}/, 'app Crossroads uses regionLine');
+  assert.doesNotMatch(src('app/index.tsx'), /r\.region \?\? r\.country : r\.country/, 'no bare country code in the app');
+  // The "more stops have nobody yet" footer offers Edit my route on both.
+  assert.match(src('app/index.tsx'), /nobody yet\. They fill in as more people add their schedules\.<\/Text>\s*<Press onPress=\{\(\) => router\.push\('\/route'\)\}/, 'app Crossroads footer links to the route');
+}
+console.log('nativeParity (31 Dec review: waiting screen, Messages error, Discover limit, ended chat, Crossroads): all checks passed');
