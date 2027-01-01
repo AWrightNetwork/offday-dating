@@ -83,7 +83,7 @@ export default function Discover() {
   return (
     <View style={[s.wrap, full && s.dark]}>
       {cards === null ? <View style={{ paddingTop: insets.top + 80, paddingHorizontal: 16 }}><Skeleton kind="card" /></View>
-        : cards.length ? <SwipeDeck cards={cards} shared={sharedBy} photos={photos} busy={busy} onDecide={decide} onOpen={(c) => router.push({ pathname: '/people/[id]', params: { id: c.id } })} />
+        : cards.length ? <SwipeDeck cards={cards} picks={sharedBy} photos={photos} busy={busy} onDecide={decide} onOpen={(c) => router.push({ pathname: '/people/[id]', params: { id: c.id } })} />
         : <View style={[s.end, { paddingTop: insets.top }]}>
             <Text style={s.endB}>You’ve seen everyone for now</Text>
             <Text style={s.endT}>Add more dates to your route to meet people in more cities. New members show up here as soon as they’re approved.</Text>

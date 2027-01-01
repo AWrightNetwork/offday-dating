@@ -4,12 +4,13 @@ import { strict as assert } from 'node:assert';
 import { readFileSync, readdirSync } from 'node:fs';
 import { profileEditPatch } from '../../lib/profileEdit.ts';
 
-// The latest "grant update (…) on public.profiles to authenticated" across the migrations.
+// Every "grant update (…) on public.profiles to authenticated" across the migrations. Column grants add up in Postgres,
+// so a later grant of one more column (yes_to, 1 Jan 2027) extends the list rather than replacing it.
 const dir = new URL('../../supabase/migrations/', import.meta.url);
 let allowed: string[] = [];
 for (const f of readdirSync(dir).filter((x) => x.endsWith('.sql')).sort()) {
   for (const m of readFileSync(new URL(f, dir), 'utf8').matchAll(/grant\s+update\s*\(([^)]*)\)\s*on\s+public\.profiles\s+to\s+authenticated/gi))
-    allowed = m[1].split(',').map((x) => x.trim());
+    allowed = [...new Set([...allowed, ...m[1].split(',').map((x) => x.trim())])];
 }
 assert.ok(allowed.includes('first_name') && !allowed.includes('verification'), `found the member update grant: ${allowed.join(', ')}`);
 

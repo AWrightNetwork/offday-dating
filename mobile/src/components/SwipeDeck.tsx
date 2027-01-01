@@ -68,8 +68,8 @@ function Photo({ uri, shape, top, width, tone, initial, shown, fail }: { uri?: s
   );
 }
 
-export default function SwipeDeck({ cards, shared = {}, photos, busy, onDecide, onOpen }: {
-  cards: Card[]; shared?: Record<string, string[]>; photos: Record<string, string>; busy: boolean; onDecide: (card: Card, like: boolean) => Promise<boolean>; onOpen?: (card: Card) => void;
+export default function SwipeDeck({ cards, picks = {}, photos, busy, onDecide, onOpen }: {
+  cards: Card[]; picks?: Record<string, string[]>; photos: Record<string, string>; busy: boolean; onDecide: (card: Card, like: boolean) => Promise<boolean>; onOpen?: (card: Card) => void;
 }) {
   const { width: screenW, height: screenH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -166,10 +166,10 @@ export default function SwipeDeck({ cards, shared = {}, photos, busy, onDecide, 
             <Text style={[s.name, L.small && s.nameSmall]} accessible accessibilityLabel={`${top.first_name}, ${top.age}`}>{top.first_name} <Text style={s.age}>{top.age}</Text></Text>
             {(role || top.home_city) ? <Text style={s.role} numberOfLines={1}>{[role, top.home_city ? `based in ${top.home_city}` : ''].filter(Boolean).join(' · ')}</Text> : null}
             {/* Say yes to: shared picks only (the full list is on the profile), at most two plus a count. */}
-            {shared[top.id]?.length ? <View style={s.yesRow} accessible accessibilityLabel={`You both say yes to ${shared[top.id].map(yesLabel).join(', ')}`}>
+            {picks[top.id]?.length ? <View style={s.yesRow} accessible accessibilityLabel={`You both say yes to ${picks[top.id].map(yesLabel).join(', ')}`}>
               <Text style={s.yesK}>YOU BOTH</Text>
-              {shared[top.id].slice(0, 2).map((k) => <Text key={k} style={s.yesChip} numberOfLines={1}>{yesLabel(k)}</Text>)}
-              {shared[top.id].length > 2 ? <Text style={s.yesChip}>+{shared[top.id].length - 2}</Text> : null}
+              {picks[top.id].slice(0, 2).map((k) => <Text key={k} style={s.yesChip} numberOfLines={1}>{yesLabel(k)}</Text>)}
+              {picks[top.id].length > 2 ? <Text style={s.yesChip}>+{picks[top.id].length - 2}</Text> : null}
             </View> : null}
             {top.bio ? <>
               <Text style={s.k}>{top.first_name.toUpperCase()}’S PERFECT OFF DAY</Text>

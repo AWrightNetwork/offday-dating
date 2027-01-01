@@ -87,7 +87,7 @@ export default function Discover() {
         )}
       </div>
       {cards === null ? <Skeleton kind="card" /> : cards.length ? (
-        <SwipeDeck cards={cards} shared={sharedBy} busy={busy} onDecide={decide} />
+        <SwipeDeck cards={cards} picks={sharedBy} busy={busy} onDecide={decide} />
       ) : (
         <div className="deck-end">
           <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="6" cy="18" r="2.2" /><circle cx="18" cy="6" r="2.2" /><path d="M8 17c5 0 3-10 8-10" strokeDasharray="2.5 3" /></svg>

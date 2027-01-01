@@ -12,7 +12,7 @@ for (const [side, onb, editor, view, deck, cross, picker] of [
   assert.ok(r(editor).includes('<YesEditor'), `${side}: editable in Edit profile`);
   assert.ok(r(view).includes('SAYS YES TO') && r(view).includes('yes.shared.includes'), `${side}: profile shows all picks, shared highlighted`);
   const d = r(deck);
-  assert.ok(d.includes('shared[top.id]') && !d.includes('yes.theirs'), `${side}: Discover shows shared picks only`);
+  assert.ok(d.includes('picks[top.id]') && !d.includes('yes.theirs'), `${side}: Discover shows shared picks only`);
   assert.ok(r(cross).includes('crossroadsIdea('), `${side}: Crossroads idea line`);
   assert.ok(r(picker).includes('YES_MAX'), `${side}: five at most`);
 }

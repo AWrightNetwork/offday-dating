@@ -22,8 +22,8 @@ export function overlapLabel(c: Card) {
 
 /** Full-screen Discover (approved 19 Dec): drag or flick right to like, left to pass; tap the photo's right side for the
  *  next photo, its left side to go back; Full profile opens the profile. Arrow keys like and pass on desktop. */
-export default function SwipeDeck({ cards, shared = {}, onDecide, busy }: {
-  cards: Card[]; shared?: Record<string, string[]>; busy: boolean; onDecide: (card: Card, like: boolean) => Promise<boolean>;
+export default function SwipeDeck({ cards, picks = {}, onDecide, busy }: {
+  cards: Card[]; picks?: Record<string, string[]>; busy: boolean; onDecide: (card: Card, like: boolean) => Promise<boolean>;
 }) {
   const router = useRouter();
   const top = cards[0];
@@ -138,8 +138,8 @@ export default function SwipeDeck({ cards, shared = {}, onDecide, busy }: {
             </div>
             <div className="swipe-name" aria-label={`${top.first_name}, ${top.age}`}>{top.first_name}<span className="swipe-age">{top.age}</span></div>
             {(role || top.home_city) && <div className="swipe-role">{[role, top.home_city ? `based in ${top.home_city}` : ''].filter(Boolean).join(' · ')}</div>}
-            {shared[top.id]?.length ? <div className="dz-yes" aria-label={`You both say yes to ${shared[top.id].map(yesLabel).join(', ')}`}>
-              <b>YOU BOTH</b>{shared[top.id].slice(0, 2).map((k) => <span key={k}>{yesLabel(k)}</span>)}{shared[top.id].length > 2 && <span>+{shared[top.id].length - 2}</span>}</div> : null}
+            {picks[top.id]?.length ? <div className="dz-yes" aria-label={`You both say yes to ${picks[top.id].map(yesLabel).join(', ')}`}>
+              <b>YOU BOTH</b>{picks[top.id].slice(0, 2).map((k) => <span key={k}>{yesLabel(k)}</span>)}{picks[top.id].length > 2 && <span>+{picks[top.id].length - 2}</span>}</div> : null}
             {top.bio && <><div className="dz-k">{top.first_name.toUpperCase()}’S PERFECT OFF DAY</div><p className="dz-quote">“{top.bio}”</p></>}
           </> : <>
             <div className="dz-name2">{top.first_name} <span>{top.age}{label && layer === 'name' ? ` · ${label}` : ''}</span></div>
