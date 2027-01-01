@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Brand from '@/components/Brand';
+import PushToggle from '@/components/PushToggle';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate, localDateOf } from '@/lib/format';
 import { ONBOARDING_STEP_KEY, savedStep } from '@/lib/onboardingStep';
@@ -71,6 +72,8 @@ export default function Pending() {
             {dates ? <li className="done">Travel dates added</li> : <li><span><a href="/me/travel">Add your travel dates</a> so people on your route are ready when you&apos;re in</span></li>}
             <li className="now">Review by the Off Day team</li>
           </ol>
+          {/* The page promises a notification when they're in: offer it here, where they're waiting for it (31 Dec). */}
+          <div className="me-group" style={{ marginTop: 16 }}><PushToggle /></div>
         </>
       )}
       <p className="meta" style={{ marginTop: 20 }}>Questions? Email <a href="mailto:hello@offdaydating.com">hello@offdaydating.com</a>.</p>
