@@ -3,7 +3,7 @@
 // 2 Your work (industry, department, role, and who shouldn't see you); 3 Photos (at least one); 4 Where you'll be
 // (the travel schedule editor; can be skipped); 5 Your perfect off day, then the profile goes to the team for review
 // (submit_for_review). The step is remembered on the phone, so leaving and coming back resumes where you were.
-import { OFF_DAY_MAX, offDayExamples, offDayHint, offDayOk } from '../../../lib/offDay';
+import { offDayExamples, offDayHint, offDayOk } from '../../../lib/offDay';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance, Image } from 'react-native';
 import { router } from 'expo-router';
@@ -207,7 +207,7 @@ export default function Onboarding() {
         {step === 4 && <>
           <Text style={s.h1} accessibilityRole="header">Your perfect off day</Text>
           <Text style={s.sub}>Beyond your photos and your route: how you like to spend a free day. It’s what people read first, and the easiest thing to message you about.</Text>
-          <TextInput style={[s.input, s.area]} multiline maxLength={OFF_DAY_MAX} placeholder="Sleep in, find the best tacos in town, catch someone else's show…" placeholderTextColor="#9a9db0" value={bio} onChangeText={setBio} accessibilityLabel="My perfect off day" testID="bio" />
+          <TextInput style={[s.input, s.area]} multiline maxLength={300} placeholder="Sleep in, find the best tacos in town, catch someone else's show…" placeholderTextColor="#9a9db0" value={bio} onChangeText={setBio} accessibilityLabel="My perfect off day" testID="bio" />
           <Text style={[s.hint, offDayOk(bio) && { color: C.good }]} accessibilityLiveRegion="polite">{offDayHint(bio)}</Text>
           <View style={s.examples} accessibilityLabel="Examples">
             <Text style={s.k}>FOR EXAMPLE</Text>

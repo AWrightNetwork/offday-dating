@@ -46,4 +46,6 @@ for (const x of OFF_DAY_EXAMPLES) assert.ok(x.length <= OFF_DAY_MAX);
 assert.deepEqual(offDayQuoteSize('x'.repeat(80)), [27, 35]);
 assert.deepEqual(offDayQuoteSize('x'.repeat(180)), [23, 31]);
 assert.deepEqual(offDayQuoteSize('x'.repeat(400)), [20, 28], 'a long older answer is set smaller');
+for (const p of ['app/onboarding/page.tsx', 'mobile/src/app/onboarding.tsx', 'components/ProfileForm.tsx', 'mobile/src/components/ProfileForm.tsx'])
+  assert.ok(read(p).includes(`maxLength={${OFF_DAY_MAX}}`), `${p}: the box stops at ${OFF_DAY_MAX}`);
 console.log('offDayPrompt: all checks passed');

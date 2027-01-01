@@ -2,7 +2,7 @@
 // off day". Used to edit a profile (Me → Edit profile) and, with isNew, in onboarding: there it also asks for date
 // of birth, the 18+ confirmation, the no-background-checks disclosure and the Terms agreement, exactly as the web.
 import { useEffect, useState } from 'react';
-import { OFF_DAY_MAX, offDayHint, offDayOk, offDaySaveOk } from '../../../lib/offDay';
+import { offDayHint, offDayOk, offDaySaveOk } from '../../../lib/offDay';
 import { Linking, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import Press from './Press';
 import Sheet from './Sheet';
@@ -48,7 +48,7 @@ export default function ProfileForm({ initial, isNew, onSave, saveLabel }: { ini
       </Field>
       <Field label="Your role"><TextInput style={s.input} maxLength={60} placeholder="Monitor engineer, 1st AD, stage manager" placeholderTextColor="#9a9db0" value={v.role_title} onChangeText={(t) => set('role_title', t)} accessibilityLabel="Your role" testID="role-title" /></Field>
       <CityPicker label="Home base" value={v.home_city_id} onChange={(id) => set('home_city_id', id)} />
-      <Field label="My perfect off day"><TextInput style={[s.input, s.area]} multiline maxLength={OFF_DAY_MAX} placeholder="Sleep past call time, find the best tacos in town…" placeholderTextColor="#9a9db0" value={v.bio} onChangeText={(t) => set('bio', t)} accessibilityLabel="My perfect off day" />
+      <Field label="My perfect off day"><TextInput style={[s.input, s.area]} multiline maxLength={300} placeholder="Sleep past call time, find the best tacos in town…" placeholderTextColor="#9a9db0" value={v.bio} onChangeText={(t) => set('bio', t)} accessibilityLabel="My perfect off day" />
         <Text style={[s.bioHint, offDayOk(v.bio) && { color: C.good }]} accessibilityLiveRegion="polite">{offDayHint(v.bio)}</Text></Field>
       {isNew && <>
         <Text style={s.disclosure}>{NO_BACKGROUND_CHECKS}</Text>

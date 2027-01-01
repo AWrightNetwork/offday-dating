@@ -1,7 +1,7 @@
 'use client';
 // Fewer dates than this at the end of setup: invite the rest (31 Dec). Overlap grows with every date added.
 const MORE_DATES_BELOW = 5;
-import { OFF_DAY_MAX, offDayExamples, offDayHint, offDayOk } from '@/lib/offDay';
+import { offDayExamples, offDayHint, offDayOk } from '@/lib/offDay';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -216,7 +216,7 @@ export default function Onboarding() {
           <h1>Your perfect off day</h1>
           <p className="sub">Beyond your photos and your route: how you like to spend a free day. It’s what people read first, and the easiest thing to message you about.</p>
           <label className="field" htmlFor="bio"><span className="sr-only">My perfect off day</span>
-            <textarea id="bio" maxLength={OFF_DAY_MAX} placeholder="Sleep in, find the best tacos in town, catch someone else's show…" value={bio} onChange={(e) => setBio(e.target.value)} aria-describedby="bio-hint" />
+            <textarea id="bio" maxLength={300} placeholder="Sleep in, find the best tacos in town, catch someone else's show…" value={bio} onChange={(e) => setBio(e.target.value)} aria-describedby="bio-hint" />
             <small id="bio-hint" aria-live="polite" className={offDayOk(bio) ? 'ok' : undefined}>{offDayHint(bio)}</small></label>
           <div className="offday-examples" aria-label="Examples"><span className="pv-k">FOR EXAMPLE</span>
             {offDayExamples(ideas).map((x) => <p key={x}>“{x}”</p>)}
