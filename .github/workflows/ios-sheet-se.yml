@@ -68,9 +68,14 @@ jobs:
           # The on-screen keyboard only appears with no hardware keyboard connected (the simulator's default connects one).
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
           RT=$(xcrun simctl list runtimes -j | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s).runtimes.filter(x=>x.isAvailable&&/iOS/.test(x.name));console.log(r[r.length-1].identifier)})')
-          TYPE=$(xcrun simctl list devicetypes -j | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const t=JSON.parse(s).devicetypes.filter(x=>/^iPhone SE/.test(x.name));if(!t.length){console.error("no iPhone SE device type");process.exit(1)}console.log(t[t.length-1].identifier)})')
-          echo "Runtime $RT, device type $TYPE" | tee se/results.txt
-          DEV=$(xcrun simctl create "Off Day SE" "$TYPE" "$RT")
+          # Newest iPhone SE first (3rd generation, 375x667 points); the runtime refuses the older ones (run 53205511282).
+          xcrun simctl list devicetypes -j | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const t=JSON.parse(s).devicetypes.filter(x=>/^iPhone SE/.test(x.name));t.sort((a,b)=>b.name.localeCompare(a.name));t.forEach(x=>console.log(x.identifier+"\t"+x.name))})' > se/types.txt
+          DEV=""
+          while IFS=$'\t' read -r TYPE NAME; do
+            if DEV=$(xcrun simctl create "Off Day SE" "$TYPE" "$RT" 2>>se/results.txt); then echo "Device: $NAME" | tee -a se/results.txt; break; fi; DEV=""
+          done < se/types.txt
+          [ -n "$DEV" ] || { echo "✗ no iPhone SE this runtime accepts: $(cut -f2 se/types.txt | tr '\n' ',')" | tee -a se/results.txt; exit 1; }
+          echo "Runtime $RT" | tee -a se/results.txt
           xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b
           xcrun simctl install "$DEV" "$APP"
           run() { bounded 600 maestro --device "$DEV" test --test-output-dir se mobile/.maestro/ios-flows/90-note-sheet-se.yaml 2>&1 | tee se/maestro.log; }
