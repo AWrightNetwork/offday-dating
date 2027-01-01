@@ -2,6 +2,7 @@
 // register_device_push (database update pending approval, W2); until that exists turning it on fails quietly and
 // nothing else is affected. Signing out forgets this phone first, so a shared or handed-on phone stops getting this
 // member's notifications, and takes the ones already shown off the phone.
+import * as Crypto from 'expo-crypto';
 import { clearPhotoCache } from '../../../lib/photoCache';
 import { forgetPhotosOnPhone } from './photoDisk';
 import * as Device from 'expo-device';
@@ -20,6 +21,9 @@ const TOKEN_KEY = 'offday.pushToken';
 // "<user id>": this member asked for notifications on this phone (Turn on, or the switch in Me). Lets the app finish
 // turning them on when the member allows them later in the phone's settings (31 Dec). Removed when they turn
 // notifications off or sign out, so the next person on a shared phone is never signed up for notifications.
+// This phone's registration and its device code, kept until the registration is confirmed gone (1 Jan 2027, W2 part 4).
+// A phone setting, not personal data: a token and a random code, no account.
+export const FORGET_KEY = 'offday.pushForget';
 export const RELEASE_KEY = 'offday.pushReleasePending';   // the member whose sign-in release hasn't gone through yet
 const WANTED_KEY = 'offday.pushWanted';
 // 'waiting' (1 Jan 2027, found on build 19): the phone allows notifications and the member said yes, but Off Day
@@ -44,7 +48,10 @@ export async function enablePush(): Promise<PushState> {
   const { data: who } = await supabase.auth.getUser();
   if (who.user) await AsyncStorage.setItem(WANTED_KEY, who.user.id).catch(() => {});
   if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('default', { name: 'Off Day', importance: Notifications.AndroidImportance.HIGH });
+    // PRIVATE: on a locked Android phone, the member's own "hide sensitive content" setting decides what shows, as
+    // iPhone's Show Previews does. The text itself never names anyone or anywhere (1 Jan 2027).
+    await Notifications.setNotificationChannelAsync('default', { name: 'Off Day', importance: Notifications.AndroidImportance.HIGH,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE });
   }
   const current = await Notifications.getPermissionsAsync();
   const status = current.granted ? current : await Notifications.requestPermissionsAsync();
@@ -54,6 +61,10 @@ export async function enablePush(): Promise<PushState> {
   const { error } = await supabase.rpc('register_device_push', { push_token: token, device_platform: Platform.OS });
   if (error) return 'waiting';   // they said yes and the phone allows it; retried on launch and return (finishPushIfAllowed)
   await AsyncStorage.setItem(TOKEN_KEY, token).catch(() => {});
+  // The device code lets this phone remove its own registration later, even signed out and after an offline sign-out.
+  const code = [...Crypto.getRandomBytes(32)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const { error: fe } = await supabase.rpc('set_device_push_forget', { push_token: token, code });
+  if (!fe) await AsyncStorage.setItem(FORGET_KEY, JSON.stringify({ token, code })).catch(() => {});
   return 'on';
 }
 
@@ -61,7 +72,12 @@ export async function enablePush(): Promise<PushState> {
 export async function disablePush(): Promise<void> {
   try {
     const token = await AsyncStorage.getItem(TOKEN_KEY);
-    if (token) await supabase.from('device_push_tokens').delete().eq('token', token);
+    if (token) {
+      const { error } = await supabase.from('device_push_tokens').delete().eq('token', token);
+      // Removed: nothing left to forget. Not removed (offline): FORGET_KEY stays, and forgetPhoneIfPending() finishes it
+      // the next time the phone is online, signed in or not.
+      if (!error) await AsyncStorage.removeItem(FORGET_KEY);
+    }
     await AsyncStorage.removeItem(TOKEN_KEY);
     await AsyncStorage.removeItem(WANTED_KEY);
     await AsyncStorage.removeItem(RELEASE_KEY);
@@ -126,4 +142,18 @@ export async function retryPhoneRelease(): Promise<void> {
     if (who.user?.id !== pending) { await AsyncStorage.removeItem(RELEASE_KEY); return; }   // someone else now: their own sign-in releases
     await releasePhoneFromOthers(pending);
   } catch { /* best effort */ }
+}
+
+/** After an offline sign-out: remove this phone's old registration as soon as it's online (launch, return, and a timer
+ *  while the app is open). Works signed out; only the phone's own code can unlock it. */
+export async function forgetPhoneIfPending(): Promise<void> {
+  try {
+    const raw = await AsyncStorage.getItem(FORGET_KEY);
+    if (!raw) return;
+    const saved = await AsyncStorage.getItem(TOKEN_KEY);
+    const { token, code } = JSON.parse(raw) as { token: string; code: string };
+    if (saved === token) return;   // still registered for whoever is signed in: nothing to forget
+    const { error } = await supabase.rpc('forget_device_push', { push_token: token, code });
+    if (!error) await AsyncStorage.removeItem(FORGET_KEY);
+  } catch { /* best effort; tried again later */ }
 }

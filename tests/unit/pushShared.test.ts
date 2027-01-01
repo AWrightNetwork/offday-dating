@@ -52,4 +52,9 @@ assert.ok(/removeItem\(RELEASE_KEY\);\n  \} catch/.test(pushSrc), 'cleared at si
 assert.ok((layout.match(/retryPhoneRelease\(\)/g) ?? []).length >= 2, 'retried on launch and on return');
 const ask = readFileSync(new URL('../../mobile/src/components/NotifyAsk.tsx', import.meta.url), 'utf8');
 assert.ok(ask.includes('aren’t arriving yet') && !ask.includes('you’re set'), 'the waiting card never implies they work');
+// W2 part 4 (1 Jan): the device code. Offline sign-out keeps it; the phone forgets itself once online, signed in or not.
+assert.ok(/if \(!error\) await AsyncStorage\.removeItem\(FORGET_KEY\)/.test(pushSrc), 'an online sign-out clears it; an offline one keeps it');
+assert.ok(/if \(saved === token\) return;/.test(pushSrc), 'never forgets a registration that is still in use');
+assert.ok(/rpc\('forget_device_push'/.test(pushSrc) && /getRandomBytes\(32\)/.test(pushSrc), '32 random bytes, sent only to forget');
+assert.ok(/setInterval\(forgetPhoneIfPending/.test(layout) && (layout.match(/forgetPhoneIfPending\(\)/g) ?? []).length >= 2, 'tried on launch, return and while open');
 console.log('pushShared: all checks passed');

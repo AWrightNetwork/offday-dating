@@ -13,7 +13,7 @@ const read = (f) => readFileSync(new URL(f, MIG), 'utf8').replace(/create extens
 const STANDINS = readFileSync(new URL('./seedOrder.test.mjs', import.meta.url), 'utf8').match(/const STANDINS = `([\s\S]*?)`;/)[1];
 // Held for production (approved sequence), and the 9 Dec pilot tools (status unknown until the preflight): treat as absent.
 const HELD = new Set(['20261218000300_access_audit_no_profile.sql', '20261210000100_device_push_tokens.sql', '20261218000400_device_push_gate.sql',
-  '20261218000500_device_push_release.sql', '20261209000100_pilot_invites_dashboard.sql', '20261209000110_pilot_invites_regate.sql',
+  '20261218000500_device_push_release.sql', '20270101000200_device_push_forget.sql', '20261209000100_pilot_invites_dashboard.sql', '20261209000110_pilot_invites_regate.sql',
   '20261218000200_pilot_dashboard_in_review.sql', '20261228000100_signin_failure_cap.sql', '20261218000100_plan_accept_guards.sql',
   '20261211000100_plan_suggest_time.sql', '20261231000100_snooze_both_ways.sql']);
 // Missing in production today, and what members see until the held change is live. Each entry names text that must be
@@ -22,6 +22,8 @@ const HANDLED = {
   register_device_push: { file: 'mobile/src/lib/push.ts', must: "if (error) return 'waiting'", why: 'W2: "Turn on" records the yes, says "We’re finishing setup on our side", stops asking, and retries on launch and return' },
   release_device_push: { file: 'mobile/src/lib/push.ts', must: 'release_device_push', why: 'W2 part 3: best effort on sign-in, no message' },
   device_push_tokens: { file: 'mobile/src/lib/push.ts', must: '/* best effort */', why: 'W2: removing this phone on sign-out is best effort' },
+  set_device_push_forget: { file: 'mobile/src/lib/push.ts', must: 'if (!fe) await AsyncStorage.setItem(FORGET_KEY', why: 'W2 part 4: only after a registration succeeds, so never reached until W2 is live' },
+  forget_device_push: { file: 'mobile/src/lib/push.ts', must: '/* best effort; tried again later */', why: 'W2 part 4: only with a saved code, which needs W2' },
   suggest_plan_time: { file: 'mobile/src/components/PlanSheet.tsx', must: 'Suggesting another time isn', why: 'W1: explains and offers Can’t make it + a new plan' },
 };
 

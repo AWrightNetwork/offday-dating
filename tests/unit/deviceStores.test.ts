@@ -23,7 +23,7 @@ type Why = 'names its member' | 'cleared at sign-out' | 'the sign-in session its
 const ALLOWED: Record<string, Record<string, Why>> = {
   'app/onboarding/page.tsx': { KEY: 'names its member' },                       // "<user id>:<step>" (lib/onboardingStep)
   'mobile/src/app/onboarding.tsx': { KEY: 'names its member' },
-  'mobile/src/lib/push.ts': { TOKEN_KEY: 'cleared at sign-out', WANTED_KEY: 'names its member', RELEASE_KEY: 'names its member' },   // wanted: "<user id>", also removed by disablePush                 // disablePush, first step of signOutHere
+  'mobile/src/lib/push.ts': { TOKEN_KEY: 'cleared at sign-out', WANTED_KEY: 'names its member', RELEASE_KEY: 'names its member', FORGET_KEY: 'device setting' },   // wanted: "<user id>", also removed by disablePush                 // disablePush, first step of signOutHere
   'mobile/src/lib/secureSession.ts': { 'keyName(name': 'the sign-in session itself', name: 'the sign-in session itself' },
   'mobile/src/lib/motion.ts': { MOTION_KEY: 'device setting' },
   'mobile/src/lib/feedback.ts': { SOUND_KEY: 'device setting', HAPTICS_KEY: 'device setting' },
