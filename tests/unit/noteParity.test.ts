@@ -14,4 +14,13 @@ for (const [side, sheet, view, deck, disc, prof] of [
   assert.ok(r(disc).includes("rpc('my_notes')") && r(disc).includes('notesFirst('), `${side}: note senders first`);
   assert.ok(r(prof).includes("rpc('my_notes')") && r(prof).includes('You sent ${card.first_name} a note'), `${side}: profile shows the incoming note and the sent state`);
 }
+// An ordinary like stays one tap (Aubrey, 1 Jan): Like calls like_member directly, never opens the note sheet,
+// and the Discover deck has no note step. The note is only offered under the answer, as "Reply to this".
+for (const p of ['app/(app)/people/[id]/page.tsx', 'mobile/src/app/people/[id].tsx']) {
+  const t = r(p);
+  const like = t.slice(t.indexOf('async function like('), t.indexOf('async function like(') + 400);
+  assert.ok(like.includes("rpc('like_member'") && !like.includes('setNoteOpen'), `${p}: Like is one tap`);
+}
+for (const p of ['components/SwipeDeck.tsx', 'mobile/src/components/SwipeDeck.tsx', 'app/(app)/discover/page.tsx', 'mobile/src/app/discover.tsx'])
+  assert.ok(!r(p).includes('NoteSheet') && !r(p).includes('like_with_note'), `${p}: no note step when swiping`);
 console.log('noteParity: all checks passed');
