@@ -187,6 +187,9 @@ console.log('nativeParity (day, route, me, plans): all checks passed');
   assert.match(sheetSrc, /onPanResponderTerminate: settle/, 'an interrupted drag springs back');
   assert.match(sheetSrc, /bounces=\{false\}/, 'no bounce at the top, so a downward drag reaches the sheet on iPhone');
   assert.match(sheetSrc, /LayoutAnimation\.configureNext/, 'the sheet moves with the keyboard instead of jumping');
+  // Android: the keyboard's padding must lift the sheet, so it sits in the column (31 Dec: absolute, it stayed under the keyboard).
+  assert.match(sheetSrc, /<KeyboardAvoidingView style=\{\{ flex: 1, justifyContent: 'flex-end' \}\} behavior="padding" enabled=\{!ios\}>/, 'Android sheets sit at the end of the keyboard-avoiding column');
+  assert.match(sheetSrc, /!ios && s\.inFlow/, 'Android sheets are not absolutely placed');
   // Crossroads filters share one rule and one explanation on app and web.
   assert.match(src('app/index.tsx'), /filterRuns\(all, filter\)/); assert.match(src('app/index.tsx'), /FILTER_HINT\[filter\]/);
   assert.match(src('../../app/(app)/crossroads/page.tsx'), /filterRuns\(runs, filter\)/); assert.match(src('../../app/(app)/crossroads/page.tsx'), /FILTER_HINT\[filter\]/);
