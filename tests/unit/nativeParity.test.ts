@@ -458,3 +458,13 @@ console.log('nativeParity (larger photos fall back when they fail to load): all 
   assert.match(src('app/index.tsx'), /nobody yet\. They fill in as more people add their schedules\.<\/Text>\s*<Press onPress=\{\(\) => router\.push\('\/route'\)\}/, 'app Crossroads footer links to the route');
 }
 console.log('nativeParity (31 Dec review: waiting screen, Messages error, Discover limit, ended chat, Crossroads): all checks passed');
+
+// 1 Jan: Cancel plan is a busy button on both (it was a plain button in the app: no progress, could be sent twice).
+{
+  const web = (rel: string) => readFileSync(new URL('../../' + rel, import.meta.url), 'utf8');
+  assert.match(web('components/PlanCard.tsx'), /<ActionButton className="plan-cancel" onAction=\{\(\) => respond\('cancelled'\)\}>Cancel plan<\/ActionButton>/, 'web Cancel plan uses ActionButton');
+  assert.match(src('components/PlanCard.tsx'), /<ActionButton label="Cancel plan" variant="link" onAction=\{\(\) => respond\('cancelled'\)\}/, 'app Cancel plan uses ActionButton');
+  assert.doesNotMatch(src('components/PlanCard.tsx'), /<Press onPress=\{\(\) => respond\(/, 'app: no plan answer on a plain Press');
+  assert.match(src('components/ActionButton.tsx'), /if \(isBusy\(ph\.current\)\) return;/, 'app button ignores taps while saving');
+}
+console.log('nativeParity (Cancel plan is a busy button on web and app): all checks passed');

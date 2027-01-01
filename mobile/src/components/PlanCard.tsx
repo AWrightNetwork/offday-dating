@@ -85,7 +85,8 @@ export default function PlanCard({ plan, me, name, answer, onChange, onSuggest }
         <View style={c.doneRow}><Text style={c.small2}>{met ? 'Glad you met.' : 'Thanks for telling us.'}</Text>
           <Press onPress={() => setMet(undefined)} accessibilityRole="button" style={c.linkish}><Text style={c.linkishT}>Change</Text></Press></View>)}
       {(plan.status === 'accepted' || (plan.status === 'proposed' && mine)) && !due && (
-        <Press onPress={() => respond('cancelled')} accessibilityRole="button" style={c.cancel}><Text style={c.cancelT}>Cancel plan</Text></Press>)}
+        // Same busy button as the website's Cancel plan: answers at once, a spinner if slow, ignores a second tap.
+        <ActionButton label="Cancel plan" variant="link" onAction={() => respond('cancelled')} style={c.cancel} />)}
       {msg ? <Text style={c.small2} accessibilityLiveRegion="polite">{msg}</Text> : null}
     </View>
   );
@@ -111,5 +112,5 @@ const c = StyleSheet.create({
   small2: { fontSize: 13, color: C.mute },
   doneRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
   linkish: { minHeight: 32, justifyContent: 'center', paddingHorizontal: 4 }, linkishT: { fontWeight: '700', color: C.blueInk, textDecorationLine: 'underline' },
-  cancel: { marginTop: 4, alignSelf: 'flex-start', justifyContent: 'center' }, cancelT: { color: C.mute, fontSize: 13, fontWeight: '700', textDecorationLine: 'underline' },
+  cancel: { marginTop: 4 },
 });
