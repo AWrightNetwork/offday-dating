@@ -166,7 +166,48 @@ def run(size, pool_size, method, home_share, trials=30):
     return {k: statistics.mean(o[k] for o in out) for k in out[0]}
 
 
+def trim_to_target(wave, home_visible, need=3):
+    """When the target can't be met: drop whoever has fewer than `need` shared days with the rest and recount, until
+    everyone left meets it. Returns the members kept (possibly none). Those dropped wait for a later wave."""
+    kept = list(wave)
+    while kept:
+        short = [m for m in kept if shared_days(m, kept, home_visible) < need]
+        if not short:
+            break
+        worst = min(short, key=lambda m: shared_days(m, kept, home_visible))
+        kept.remove(worst)
+    return kept
+
+
+def three_chances(size=25, pools=(30, 50, 100, 200), need=3, trials=10):
+    """Aubrey, 1 Jan: how the 'three chances' target works, and what happens when it can't be met.
+    Reading used here: every wave-1 member has at least three shared days (same city, same date, someone not on
+    their own tour) in the first 14 days (14-28 Feb). `pools` = how many people send us their February routes."""
+    print(f'\nThree chances: wave of {size}, target = at least {need} shared days each in the first 14 days')
+    print('scenario      routes in  home-on   meet it (overlap pick)  median days   wave that fully meets it')
+    for scenario in SCENARIOS:
+        use(scenario)
+        for pool_size in pools:
+            for home in (0.0, 0.3):
+                met, med, full = [], [], []
+                for t in range(trials):
+                    rng = random.Random(SEED + t * 101 + pool_size)
+                    pool = population(pool_size, rng)
+                    hv = {m['id']: rng.random() < home for m in pool}
+                    wave = select_by_overlap(pool, min(size, pool_size), hv)
+                    counts = [shared_days(m, wave, hv) for m in wave]
+                    met.append(sum(c >= need for c in counts) / len(wave))
+                    med.append(statistics.median(counts))
+                    full.append(len(trim_to_target(wave, hv, need)))
+                print(f'{scenario:<13} {pool_size:>9}  {int(home * 100):>6}%   {statistics.mean(met):>18.0%}   '
+                      f'{statistics.mean(med):>10.1f}   {statistics.mean(full):>10.1f} of {size}')
+
+
 if __name__ == '__main__':
+    import sys
+    if '--three-chances' in sys.argv:
+        three_chances()
+        sys.exit(0)
     POOL = 400  # waitlist members with dates to choose from (assumption)
     for scenario in SCENARIOS:
         use(scenario)
