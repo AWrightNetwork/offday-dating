@@ -1,0 +1,93 @@
+# W2 website check: the exact website that would go live with W2 (branch w2-website: the live site plus only the phone
+# sender and its three helpers) against a throwaway database built to production's state at W2's turn, in the three
+# states a release can pass through:
+#   1. website first, W2 not yet in the database: the sender must answer normally and send nothing to phones;
+#   2. W2 applied with the paste-ready script (supabase/release/W2/2-apply): the full phone push journey (A4);
+#   3. W2 rolled back with the paste-ready script, website kept: same as 1.
+# Nothing here can reach production: the database is created inside this job and discarded with it, the database's
+# call-out to the live site is switched off, Expo is a stand-in on 127.0.0.1, and the tests refuse non-local addresses.
+# Runs only when the w2-website-check branch is pushed (or by hand).
+name: w2-website-check
+on:
+  push: { branches: [w2-website-check] }
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: The website going live with W2 (w2-website), in site/
+        run: |
+          git worktree add site origin/w2-website
+          echo "website: $(git -C site log --oneline -1)"
+          echo "differs from the live site (f1f2c82) in:"; git diff --stat f1f2c82 origin/w2-website | tail -8
+          cd site && npm ci
+      - uses: supabase/setup-cli@v1
+        with: { version: 2.122.1 }
+      - name: Production's state at W2's turn - leave out W2 and everything after it (W13b, W20, W10, W1, Snooze)
+        run: |
+          mkdir held
+          for f in 20261210000100_device_push_tokens 20261218000400_device_push_gate 20261218000500_device_push_release \
+                   20270101000200_device_push_forget 20261218000200_pilot_dashboard_in_review 20261228000100_signin_failure_cap \
+                   20261218000100_plan_accept_guards 20261211000100_plan_suggest_time 20261231000100_snooze_both_ways; do
+            git mv supabase/migrations/$f.sql held/ ; done
+      - name: Start the throwaway backend (migrations + seed)
+        run: supabase start -x studio,logflare,vector,edge-runtime,supavisor || { sleep 45; supabase stop --no-backup || true; supabase start -x studio,logflare,vector,edge-runtime,supavisor; }
+      - name: Read its local addresses and keys; switch off the call-out to the live site
+        run: |
+          supabase status -o env > .sb.env
+          set -a; . ./.sb.env; set +a
+          { echo "SUPABASE_URL=$API_URL"; echo "SUPABASE_ANON_KEY=$ANON_KEY"; echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"; echo "DB_URL=$DB_URL"; } >> $GITHUB_ENV
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "create or replace function public.on_notification_push() returns trigger language plpgsql as \$\$ begin return new; end \$\$;"
+      - name: Test-only push keys, and Expo replaced by a local stand-in
+        run: |
+          npx web-push generate-vapid-keys --json > vapid.json
+          echo "NEXT_PUBLIC_VAPID_PUBLIC_KEY=$(node -p 'require("./vapid.json").publicKey')" >> $GITHUB_ENV
+          echo "VAPID_PRIVATE_KEY=$(node -p 'require("./vapid.json").privateKey')" >> $GITHUB_ENV
+          echo "EXPO_PUSH_URL=http://127.0.0.1:4555/send" >> $GITHUB_ENV
+          rm vapid.json
+      - name: Build and start the W2 website against the throwaway backend
+        working-directory: site
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ env.SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_SITE_URL: http://localhost:3000
+        run: |
+          npx next build > next-build.log 2>&1 || (tail -50 next-build.log; exit 1)
+          nohup npx next start -p 3000 > next.log 2>&1 &
+          for i in $(seq 1 60); do curl -s -o /dev/null http://localhost:3000/login && break; sleep 1; done
+      - name: Check all three phases
+        env: { SITE_URL: 'http://localhost:3000', EXPO_STAND_IN_PORT: '4555' }
+        shell: bash
+        run: |
+          set +e
+          R=supabase/release/W2
+          reload() { psql "$DB_URL" -qtAc "notify pgrst, 'reload schema'" >/dev/null; sleep 3; }
+          sql() { echo; echo "### $1"; psql "$DB_URL" -X -x -v ON_ERROR_STOP=1 -f "$2" 2>&1 | grep -E '_ok|ERROR|COMMIT|ROLLBACK' ; echo "exit: ${PIPESTATUS[0]}"; }
+          {
+            echo "## Phase 1: website first, W2 not in the database"
+            PHASE=before node tests/e2e/w2-order.test.mjs; echo "exit: $?"
+            sql "Apply W2 (paste-ready script)" $R/2-apply-CHANGES-PRODUCTION.sql
+            sql "Verify after apply" $R/3-verify-after-READ-ONLY.sql
+            reload
+            echo; echo "## Phase 2: W2 applied - the website's own phone push journey"
+            (cd site && node tests/e2e/push.test.mjs); echo "exit: $?"
+            sql "Roll back W2 (paste-ready script)" $R/4-rollback-CHANGES-PRODUCTION.sql
+            sql "Verify rollback" $R/5-verify-rollback-READ-ONLY.sql
+            reload
+            echo; echo "## Phase 3: W2 rolled back, website kept"
+            PHASE=after-rollback node tests/e2e/w2-order.test.mjs; echo "exit: $?"
+          } 2>&1 | tee check.log
+          echo; if grep -qE '^exit: [1-9]|_ok[[:space:]]*\| f[[:space:]]*$' check.log; then echo "SOMETHING FAILED"; exit 1; else echo "ALL PHASES AS EXPECTED"; fi
+      - name: Post the output on the commit
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          { echo "**W2 website check** ($(date -u +%FT%TZ)) on \`${GITHUB_SHA::7}\`, website $(git -C site rev-parse --short HEAD 2>/dev/null)"; echo '```'; head -c 60000 check.log 2>/dev/null || echo "did not run"; echo; tail -30 site/next.log 2>/dev/null; echo '```'; } > body.md
+          gh api repos/${{ github.repository }}/commits/${{ github.sha }}/comments -F body=@body.md > /dev/null
