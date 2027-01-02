@@ -28,9 +28,14 @@ export async function POST(req: Request) {
   if (n.kind === 'match') { body = 'You have a new match'; url = `/matches/${n.match_id}`; }
   if (n.kind === 'message') { body = 'New message'; url = `/matches/${n.match_id}`; }
   if (n.kind === 'plan') {
-    const { data: recent } = await db.from('plans').select('status, created_at, responded_at, replaces').eq('match_id', n.match_id!)
+    // plans.replaces arrives with W1 (suggest another time). Until then that read fails, so read without it: otherwise
+    // an accepted plan would say 'You have a new off-day plan' (W2 website check, 2 Jan, on production's state).
+    const recentPlans = (cols: string) => db.from('plans').select(cols).eq('match_id', n.match_id!)
       .order('created_at', { ascending: false }).limit(10);
-    const pl = (recent ?? []).sort((a, b) => (b.responded_at ?? b.created_at).localeCompare(a.responded_at ?? a.created_at))[0];
+    type RecentPlan = { status: string; created_at: string; responded_at: string | null; replaces?: string | null };
+    const withReplaces = await recentPlans('status, created_at, responded_at, replaces');
+    const recent = withReplaces.error ? (await recentPlans('status, created_at, responded_at')).data : withReplaces.data;
+    const pl = ((recent ?? []) as unknown as RecentPlan[]).sort((a, b) => (b.responded_at ?? b.created_at).localeCompare(a.responded_at ?? a.created_at))[0];
     body = !pl || pl.status === 'proposed' || pl.status === 'countered' || pl.replaces ? 'You have a new off-day plan' : 'An off-day plan was updated';
     url = `/matches/${n.match_id}`;
   }
