@@ -1982,6 +1982,91 @@ await test('Rollback script for the Dec 2 pilot tools runs cleanly (tried inside
   });
 }
 
+// ---------------------------------------------------------------- near dates, level 2 overlap (2 Jan 2027, development)
+{
+  const N = { nia: '00000000-0000-4000-8000-00000003e0a1', noor: '00000000-0000-4000-8000-00000003e0b1', ned: '00000000-0000-4000-8000-00000003e0c1',
+    nell: '00000000-0000-4000-8000-00000003e0d1', nico: '00000000-0000-4000-8000-00000003e0e1', nora: '00000000-0000-4000-8000-00000003e0f1' };
+  for (const id of Object.values(N)) await db.query('insert into auth.users (id) values ($1)', [id]);
+  for (const [k, id] of Object.entries(N)) { await mk(id, k[0].toUpperCase() + k.slice(1)); await db.query("update public.profiles set status = 'approved' where id = $1", [id]); }
+  const OMAHA = await city('Omaha'), CHICAGO = await city('Chicago');
+  const stop = (u, n, c) => as(u, 'insert into public.stops (user_id, stop_date, city_id, day_type) values ($1, $2, $3, $4)', [u, day(n), c, 'off']);
+  await stop(N.nia, 40, OMAHA);
+  await stop(N.noor, 43, OMAHA); await stop(N.noor, 41, CHICAGO);        // near in Omaha; Chicago is the rest of her route
+  await stop(N.ned, 48, OMAHA);                                           // 8 days away: too far
+  await stop(N.nell, 40, OMAHA); await stop(N.nell, 42, OMAHA);           // on Nia's very day: Crossroads, not near dates
+  await stop(N.nico, 38, OMAHA);                                          // will use "reveal my city on the day"
+  await stop(N.nora, 44, OMAHA);                                          // will snooze
+  const mig = '../../supabase/migrations/20270102000200_near_dates.sql';
+  const near = async (u) => as(u, 'select stop_date::text d, people from public.near_dates()');
+  const names = (rows) => rows.flatMap((r) => r.people.map((p) => p.first_name)).sort();
+  const on = (u, v = true) => as(u, 'update public.profiles set show_near_dates = $2 where id = $1', [u, v]);
+  await test('Near dates: not there before the migration', () => fails(as(N.nia, 'select * from public.near_dates()'), /does not exist/));
+  await db.exec(readFileSync(new URL(mig, import.meta.url), 'utf8'));
+  await test('Near dates: off by default for everyone, so nobody sees anyone', async () => {
+    const r = await db.query('select count(*)::int n from public.profiles where show_near_dates');
+    assert.equal(r.rows[0].n, 0);
+    assert.deepEqual(await near(N.nia), []);
+  });
+  await test('Near dates: both switched on, each sees the other’s date in that city only, within 7 days', async () => {
+    for (const u of Object.values(N)) await on(u);
+    const nia = await near(N.nia);
+    assert.equal(nia.length, 1); assert.equal(nia[0].d, day(40));
+    const noor = nia[0].people.find((p) => p.first_name === 'Noor');
+    assert.deepEqual(noor.dates, [day(43)], 'only her Omaha date, never Chicago');
+    assert.deepEqual(Object.keys(noor).sort(), ['dates', 'first_name', 'id', 'match_id', 'photo', 'role_title'], 'nothing else about her');
+    const back = await near(N.noor);
+    assert.deepEqual(back.find((r) => r.d === day(43)).people.find((p) => p.first_name === 'Nia').dates, [day(40)], 'Noor sees Nia’s date');
+  });
+  await test('Near dates: 8 days away, or already on your exact day there, is not a near date', async () => {
+    const seen = names(await near(N.nia));
+    assert.ok(!seen.includes('Ned'), '8 days away');
+    assert.ok(!seen.includes('Nell'), 'on the same day: Crossroads shows her');
+  });
+  await test('Near dates: both ways. Your switch off shows you nothing; theirs off hides them', async () => {
+    await on(N.noor, false);
+    assert.ok(!names(await near(N.nia)).includes('Noor'), 'her switch is off');
+    await on(N.noor, true); await on(N.nia, false);
+    assert.deepEqual(await near(N.nia), [], 'no looking without sharing');
+    await on(N.nia, true);
+  });
+  await test('Near dates: never someone using reveal-on-the-day, snoozed, blocked, or not approved', async () => {
+    await as(N.nico, 'update public.profiles set reveal_city_on_day = true where id = $1', [N.nico]);
+    await as(N.nora, 'update public.profiles set snoozed = true where id = $1', [N.nora]);
+    const seen = names(await near(N.nia));
+    assert.ok(!seen.includes('Nico'), 'reveal on the day'); assert.ok(!seen.includes('Nora'), 'snoozed');
+    await as(N.nico, 'update public.profiles set reveal_city_on_day = false where id = $1', [N.nico]);
+    assert.ok(names(await near(N.nia)).includes('Nico'), 'shown again once reveal-on-the-day is off');
+    await db.query("update public.profiles set status = 'pending' where id = $1", [N.nico]);
+    assert.ok(!names(await near(N.nia)).includes('Nico'), 'not approved');
+    await db.query("update public.profiles set status = 'approved' where id = $1", [N.nico]);
+    await as(N.noor, 'select public.block_member($1, null, null)', [N.nia]);
+    assert.ok(!names(await near(N.nia)).includes('Noor'), 'a block hides her');
+    assert.ok(!names(await near(N.noor)).includes('Nia'), 'both ways');
+  });
+  await test('Near dates: past dates never show, even within 7 days', async () => {
+    await db.query('insert into public.stops (user_id, stop_date, city_id, day_type) values ($1, $2, $3, $4)', [N.ned, day(-2), OMAHA, 'off']);
+    await stop(N.nia, 1, OMAHA);
+    const today = (await near(N.nia)).find((r) => r.d === day(1));
+    assert.ok(!today || !today.people.some((p) => p.dates.includes(day(-2))), 'a past date was shown');
+  });
+  await test('Near dates: you can only change your own switch; signed out or off the list gets nothing', async () => {
+    await on(N.ned, false);
+    await as(N.nia, 'update public.profiles set show_near_dates = true where id = $1', [N.ned]);
+    assert.equal((await db.query('select show_near_dates v from public.profiles where id = $1', [N.ned])).rows[0].v, false);
+    await fails(as(null, 'select * from public.near_dates()'), /permission denied/);
+    const OUT = '00000000-0000-4000-8000-00000003e0ff';
+    await db.query("insert into auth.users (id, email) values ($1, 'near@outsider.test')", [OUT]);
+    await fails(as(OUT, 'select * from public.near_dates()'), /private testing|waitlist/);
+  });
+  await test('Near dates: gated, and the rollback removes it cleanly', async () => {
+    assert.ok((await db.query("select prosrc from pg_proc where proname = 'near_dates'")).rows[0].prosrc.includes('require_app_access'));
+    await db.exec(readFileSync(new URL('../../supabase/rollback/20270102_near_dates_rollback.sql', import.meta.url), 'utf8'));
+    assert.equal((await db.query("select count(*)::int n from information_schema.columns where table_name = 'profiles' and column_name = 'show_near_dates'")).rows[0].n, 0);
+    assert.equal((await db.query("select to_regprocedure('public.near_dates()') f")).rows[0].f, null);
+    await db.exec(readFileSync(new URL(mig, import.meta.url), 'utf8'));
+  });
+}
+
 // ---------------------------------------------------------------- report
 const pass = results.filter((r) => r.ok).length;
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : '\n      ' + r.err}`);
