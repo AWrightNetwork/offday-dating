@@ -56,3 +56,32 @@ for (const withW13a of [true, false]) {
   assert.equal(back, before, 'rollback returns the database exactly to its state before W2');
   console.log(`w2Rehearsal (${withW13a ? 'after W13a' : 'without W13a'}): apply, reapply and rollback all clean`);
 }
+
+// The five release files, run as Aubrey would run them: preflight all true, apply, verify all true, apply refused a
+// second time (already recorded), rollback, verify-rollback all true. Also: the apply file's bodies are the migrations.
+{
+  const REL = new URL('../../supabase/release/W2/', import.meta.url);
+  const apply = readFileSync(new URL('2-apply-CHANGES-PRODUCTION.sql', REL), 'utf8');
+  for (const f of W2) assert.ok(apply.includes(readFileSync(new URL(f, MIG), 'utf8')), `${f} is in the apply file byte for byte`);
+  const db = new PGlite(); await db.exec(STANDINS); await db.exec("set offday.allow_any_status = 'on'");
+  await db.exec('create schema if not exists supabase_migrations; create table if not exists supabase_migrations.schema_migrations (version text primary key, name text)');
+  for (const f of readdirSync(MIG).filter((f) => f.endsWith('.sql') && f !== '20261130000200_storage_realtime.sql' && f <= '20261210999999' && !HELD.has(f)).sort())
+    await db.exec(read(new URL(f, MIG)));
+  const allTrue = async (file) => {
+    const row = (await db.query(readFileSync(new URL(file, REL), 'utf8'))).rows[0];
+    const bad = Object.entries(row).filter(([, v]) => v !== true).map(([k]) => k);
+    assert.deepEqual(bad, [], `${file}: every check true`);
+  };
+  const before = await snapshot(db);
+  await allTrue('1-preflight-READ-ONLY.sql');
+  await db.exec(apply);
+  await allTrue('3-verify-after-READ-ONLY.sql');
+  await assert.rejects(db.exec(apply), 'a second apply is refused (the versions are already recorded) and changes nothing');
+  await db.exec('rollback');   // the refused transaction is ended, as the SQL editor does
+  await allTrue('3-verify-after-READ-ONLY.sql');
+  await db.exec(readFileSync(new URL('4-rollback-CHANGES-PRODUCTION.sql', REL), 'utf8'));
+  await allTrue('5-verify-rollback-READ-ONLY.sql');
+  assert.equal(await snapshot(db), before, 'after the release rollback the database is exactly as before');
+  await allTrue('1-preflight-READ-ONLY.sql');
+  console.log('w2Rehearsal (release files): preflight, apply, verify, rollback, verify-rollback all as expected');
+}
