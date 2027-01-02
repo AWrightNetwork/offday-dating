@@ -121,7 +121,7 @@ const opensChat = async (m) => ok(await admin.from('notifications').update({ rea
     const m = pushesTo(BEA).slice(p)[0];
     assert.equal(m.title, 'You’re in'); assert.equal(m.data.url, '/me');
   });
-  await t('A match reaches both phones, each naming the other person and opening the chat', async () => {
+  await t('A match reaches both phones with no name on the lock screen and opens the chat', async () => {
     ok(await ari.c.rpc('like_member', { target: bea.id }), 'like');
     mid = ok(await bea.c.rpc('like_member', { target: ari.id }), 'match');
     assert.ok(mid, 'matched');
@@ -134,7 +134,7 @@ const opensChat = async (m) => ok(await admin.from('notifications').update({ rea
       assert.equal(p.data.url, `/matches/${mid}`); assert.equal(String(p.collapseId), String(mid));
     }
   });
-  await t('A message goes only to the other person’s phone: sender’s name, never the message text', async () => {
+  await t('A message goes only to the other person’s phone: no name, never the message text', async () => {
     ok(await ari.c.from('messages').insert({ match_id: mid, body: 'Coffee near the venue at 2?' }), 'send');
     const a0 = pushesTo(ARI).length, b0 = pushesTo(BEA).length;
     const r = await dispatch(await latest(bea.id, 'message'));
@@ -166,7 +166,7 @@ const opensChat = async (m) => ok(await admin.from('notifications').update({ rea
     assert.equal((await dispatch(id)).body.skipped, true);
     assert.equal(pushesTo(BEA).length, b0);
   });
-  await t('A plan names the sender and opens the chat; accepting tells the sender', async () => {
+  await t('A plan opens the chat with no name or place on the lock screen; accepting tells the sender, still with no name', async () => {
     const plan = ok(await ari.c.rpc('propose_plan', { target_match: mid, on_date: day(10), at_slot: 'afternoon', at_time: '14:00', what: 'coffee', at_place: 'Union Station café', plan_note: null }), 'propose');
     let b0 = pushesTo(BEA).length;
     await dispatch(await latest(bea.id, 'plan'));
@@ -177,7 +177,8 @@ const opensChat = async (m) => ok(await admin.from('notifications').update({ rea
     b0 = pushesTo(ARI).length;
     await dispatch(await latest(ari.id, 'plan'));
     p = pushesTo(ARI).slice(b0)[0];
-    assert.equal(p?.body, 'Bea accepted your plan');
+    assert.equal(p?.title, 'Off Day'); assert.equal(p.body, 'An off-day plan was updated');   // no name on the lock screen (1 Jan)
+    assert.ok(!/Bea|Ari/.test(JSON.stringify(p)), 'a name on the lock screen');
   });
   await t('Crossroads: only your own city and date on the lock screen, no names', async () => {
     ok(await admin.from('notifications').insert({ user_id: bea.id, kind: 'crossroad', about_date: day(10), about_city: DEN }), 'crossroad');
