@@ -298,3 +298,17 @@ needs to carry on without re-learning: where things are, how to build and test, 
   says so), flow ios-flows/90-note-sheet-se, then scripts/ios-keyboard-check.mjs reads the layout and fails if
   "Send like with note" isn't fully above the top key row. Screenshots: audit-shots-ios-se branch. It uses a
   macos-26 machine, so it can starve ios-sim of one (ios-sim then shows the 15-minute no-machine cancel): rerun ios-sim after.
+- W2 website check (2 Jan): w2-website-check.yml runs on the w2-website-check branch (push native-journey's head there,
+  or dispatch it). It builds the website from w2-website (the live site plus the phone sender and three helpers) in
+  site/, a throwaway database in production's state at W2's turn (same held list as w2-rehearsal), then: phase 1
+  website first (tests/e2e/w2-order.test.mjs), phase 2 W2 applied by the paste-ready script and the site's own
+  push.test.mjs, phase 3 rolled back by the paste-ready script and w2-order again. First pass: run 53278662822 (3/3,
+  13/13, 3/3). It runs the **site's** push test, so after changing tests/e2e/push.test.mjs or the sender on
+  native-journey, copy them to w2-website too (the sender must stay byte-identical: `git diff native-journey
+  origin/w2-website -- app/api/push/dispatch/route.ts lib/pushReceipts.ts lib/pushUrl.ts lib/unread.ts` is empty).
+  Trap it found: plans.replaces arrives with W1; any read of a W1 column must fall back when the column is missing.
+- Near dates, level 2 overlap (2 Jan): private branch near-dates (database only: 20270102000200 + rollback, 9 tests).
+  No UI: a visual proposal goes to Aubrey first. Reciprocal switch (see the migration's header for the choices to
+  confirm). Must not reach a production-backed build; add near_dates to appOnProduction HELD when the app calls it.
+- Three chances (2 Jan): `python3 scripts/density/model.py --three-chances` (~10 s). The route-request package for
+  decision 11 is the Claude Doc https://claude.ai/artifact/S4XCxdQ5Z1cm7W8dfF3Uf4 (nothing sent or stored).
